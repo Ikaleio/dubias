@@ -1,6 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronDown, Loader2 } from 'lucide-react'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { modelListFailure, resolveReasoningEfforts, type ListedModel } from '@lmfpd/shared/model-list'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -48,16 +48,25 @@ export function ModelPicker({ config, update, disabled, models, onModelsChange }
     })
   }, [models, query])
 
+  const activeIndex = highlight < filtered.length ? highlight : 0
   const virtualizer = useVirtualizer({
     count: filtered.length,
+    enabled: open,
     getScrollElement: () => listRef.current,
     estimateSize: () => 36,
     overscan: 8,
+    rangeExtractor: range => {
+      const indices = defaultRangeExtractor(range)
+      // Keep the combobox's active descendant mounted during pointer scrolling.
+      if (activeIndex < indices[0]) indices.unshift(activeIndex)
+      else if (activeIndex > indices[indices.length - 1]) indices.push(activeIndex)
+      return indices
+    },
   })
 
-  useEffect(() => {
-    if (highlight >= filtered.length) setHighlight(0)
-  }, [filtered.length, highlight])
+  useLayoutEffect(() => {
+    if (open) virtualizer.scrollToOffset(0)
+  }, [filtered, open, virtualizer])
 
   useEffect(() => {
     if (!open) return
@@ -79,10 +88,15 @@ export function ModelPicker({ config, update, disabled, models, onModelsChange }
     setLoading(false)
   }, [config.id, config.baseUrl, config.format, config.apiKey])
 
+  function openList() {
+    setHighlight(0)
+    setOpen(true)
+  }
+
   function selectModel(model: ListedModel) {
     update({ model: model.id })
-    setOpen(false)
     inputRef.current?.focus()
+    setOpen(false)
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -97,19 +111,20 @@ export function ModelPicker({ config, update, disabled, models, onModelsChange }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       if (!open) {
-        setOpen(true)
+        openList()
         return
       }
       if (!filtered.length) return
       const delta = event.key === 'ArrowDown' ? 1 : -1
-      const next = (highlight + delta + filtered.length) % filtered.length
+      const next = (activeIndex + delta + filtered.length) % filtered.length
       setHighlight(next)
-      virtualizer.scrollToIndex(next)
+      virtualizer.scrollToIndex(next, { align: 'auto' })
       return
     }
-    if (event.key === 'Enter' && open && filtered[highlight]) {
+    const activeModel = filtered[activeIndex]
+    if (event.key === 'Enter' && open && activeModel) {
       event.preventDefault()
-      selectModel(filtered[highlight])
+      selectModel(activeModel)
     }
   }
 
@@ -140,8 +155,7 @@ export function ModelPicker({ config, update, disabled, models, onModelsChange }
         setOpen(false)
         return
       }
-      setOpen(true)
-      setHighlight(0)
+      openList()
       requestAnimationFrame(() => inputRef.current?.focus())
     } catch (cause) {
       if (abort.signal.aborted) return
@@ -167,7 +181,7 @@ export function ModelPicker({ config, update, disabled, models, onModelsChange }
     <Field data-invalid={error ? true : undefined}>
       <FieldLabel htmlFor="api-model">{t('api.model')}</FieldLabel>
       <div ref={rootRef} className="relative">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-0 flex-1 basis-40">
             <Input
               ref={inputRef}
@@ -181,19 +195,16 @@ export function ModelPicker({ config, update, disabled, models, onModelsChange }
               role="combobox"
               aria-autocomplete="list"
               aria-expanded={open}
-              aria-controls={listId}
-              aria-activedescendant={open && filtered[highlight] ? `${listId}-${highlight}` : undefined}
+              aria-controls={open ? listId : undefined}
+              aria-activedescendant={open && filtered[activeIndex] ? `${listId}-${activeIndex}` : undefined}
               aria-invalid={error ? true : undefined}
               aria-describedby={[statusId, errorId].filter(Boolean).join(' ') || undefined}
               disabled={disabled}
               onChange={e => {
                 update({ model: e.target.value })
-                if (models?.length) {
-                  setOpen(true)
-                  setHighlight(0)
-                }
+                if (models?.length) openList()
               }}
-              onFocus={() => { if (models?.length) setOpen(true) }}
+              onFocus={() => { if (models?.length && !open) openList() }}
               onBlur={() => update({ model: config.model.trim() })}
               onKeyDown={onKeyDown}
             />
@@ -204,9 +215,11 @@ export function ModelPicker({ config, update, disabled, models, onModelsChange }
                 className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                 aria-label={t('api.modelsList')}
                 disabled={disabled}
+                onMouseDown={event => event.preventDefault()}
                 onClick={() => {
-                  setOpen(value => !value)
                   inputRef.current?.focus()
+                  if (open) setOpen(false)
+                  else openList()
                 }}
               >
                 <ChevronDown className={cn('size-4 transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
@@ -226,50 +239,46 @@ export function ModelPicker({ config, update, disabled, models, onModelsChange }
               : models ? t('api.fetchModelsAgain') : t('api.fetchModels')}
           </Button>
         </div>
+        <p id="api-fetch-models-help" className="sr-only">{t('api.fetchModelsHelp')}</p>
         {open && models && (
-          <div
-            ref={listRef}
-            id={listId}
-            role="listbox"
-            aria-label={t('api.modelsList')}
-            className="absolute z-50 mt-1 max-h-64 w-full min-w-32 overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10"
-          >
-            {filtered.length === 0
-              ? <p className="px-1.5 py-1 text-sm text-muted-foreground">{t('api.modelsNoMatch')}</p>
-              : (
+          <div className="absolute z-50 mt-1 w-full min-w-32 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10">
+            <div ref={listRef} id={listId} role="listbox" aria-label={t('api.modelsList')} className="max-h-62 overflow-y-auto">
+              {filtered.length === 0 ? (
+                <p className="px-1.5 py-1 text-sm text-muted-foreground">{t('api.modelsNoMatch')}</p>
+              ) : (
                 <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
                   {virtualizer.getVirtualItems().map(item => {
                     const model = filtered[item.index]
                     const selected = model.id === config.model.trim()
-                    const active = item.index === highlight
+                    const active = item.index === activeIndex
                     return (
                       <div
                         key={model.id}
                         id={`${listId}-${item.index}`}
                         role="option"
                         aria-selected={selected}
+                        aria-posinset={item.index + 1}
+                        aria-setsize={filtered.length}
                         className={cn(
-                          'absolute top-0 left-0 w-full cursor-pointer rounded-md px-1.5 py-1 text-sm outline-hidden',
+                          'absolute top-0 left-0 flex w-full cursor-pointer items-center gap-2 rounded-md px-1.5 text-sm outline-hidden',
                           active && 'bg-accent text-accent-foreground',
                         )}
                         style={{ height: item.size, transform: `translateY(${item.start}px)` }}
-                        onMouseEnter={() => setHighlight(item.index)}
+                        onMouseMove={() => setHighlight(item.index)}
                         onMouseDown={event => event.preventDefault()}
                         onClick={() => selectModel(model)}
                       >
-                        <div className="flex min-w-0 items-baseline gap-2">
-                          <span className="fp-mono min-w-0 truncate">{model.id}</span>
-                          {model.name && <span className="min-w-0 truncate text-meta text-muted-foreground">{model.name}</span>}
-                        </div>
+                        <span className="fp-mono min-w-0 truncate" title={model.id}>{model.id}</span>
+                        {model.name && <span className="min-w-0 truncate text-meta text-muted-foreground" title={model.name}>{model.name}</span>}
                       </div>
                     )
                   })}
                 </div>
               )}
+            </div>
           </div>
         )}
       </div>
-      <p id="api-fetch-models-help" className="sr-only">{t('api.fetchModelsHelp')}</p>
       {status && (
         <p id={statusId} role="status" aria-live="polite" className={cn('text-meta', models && models.length ? 'text-success' : 'text-muted-foreground')}>
           {status}
