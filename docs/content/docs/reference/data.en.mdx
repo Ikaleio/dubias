@@ -57,6 +57,15 @@ Tokenizer classes are grouped by authoring lab and series. Tokenizers with ident
 ## Change log
 
 <Accordions type="multiple">
+  <Accordion title="2026-12-12 Add GPT-6.3 Astra" id="2026-12-12-gpt-6-3-astra">
+    The 36 reference answers for `gpt-6.3-astra` bring the bank to 84 fingerprint identities and 3,601 answers. Reference and holdout requests used the OpenRouter streaming Responses API with `openai/gpt-6.3-astra` (catalog version `openai/gpt-6.3-astra-20261211`), the pinned `openrouter/openai` route, fallback disabled, and `low` reasoning effort. All 36 reference answers and six independent holdout answers finished naturally and passed validation on the first attempt. Every response reported OpenAI as the provider.
+
+    Both holdout groups ranked GPT-6.3 Astra first, with closed-set confidence of 95.34% and 91.96%. GPT-6.2 Astra ranked second in both and remained first in its own two groups. On the same 166 complete historical groups, top-1 hits fell from 154 to 153. Only `deepseek-v4-flash-0731` group 2 changed, ranking `deepseek-v4-flash` first and the correct model second. With the new groups, the holdout covers 168/170 groups and 504/510 answers, with 155/168 complete groups correct.
+
+    Retraining yielded 944/1,008 top-1 hits on the nested holdout, with temperature τ of 5.168. Top-candidate confidence had binary NLL of 0.1291, ECE of 0.0123, and AUC of 0.9465.
+
+    [Reference samples and enrollment receipt](https://github.com/Ikaleio/lm-detector-collections/releases/download/gpt-6.3-astra-openrouter-openai-low-20261212/gpt-6.3-astra-openrouter-openai-low-20261212.tar.zst) (SHA-256 `9ad42b9c89698c4479c373a20a89cf50e09553b140d67062394c5c4e85719d6b`) · [Raw holdout requests and responses](https://github.com/Ikaleio/lm-detector-collections/releases/download/gpt-6.3-astra-openrouter-openai-low-20261212/holdout-gpt-6.3-astra.tar.zst) (SHA-256 `ed34403d6213f6d027bcec60eeb89d24455282404b16bc6fe9752c38cfbaa793`)
+  </Accordion>
   <Accordion title="2026-12-09 Add Muse Ember 1.1" id="2026-12-09-muse-ember-1-1">
     The 36 reference answers for `muse-ember-1.1` bring the bank to 83 fingerprint identities and 3,565 answers. Both reference and holdout requests used OpenRouter streaming Chat Completions with `meta/muse-ember-1.1:free`, the pinned `openrouter/meta` route, fallback disabled, and `low` reasoning effort. All 36 reference answers and six holdout answers finished naturally and passed validation on the first attempt. Every response reported Meta as the provider.
 

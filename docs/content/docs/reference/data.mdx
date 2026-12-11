@@ -57,6 +57,15 @@ data
 ## 变更记录
 
 <Accordions type="multiple">
+  <Accordion title="2026-12-12 新增 GPT-6.3 Astra" id="2026-12-12-gpt-6-3-astra">
+    新增 `gpt-6.3-astra` 的 36 条参考回答，参考库增至 84 个指纹身份、3,601 条回答。参考采样和固定评估均通过 OpenRouter 流式 Responses 请求 `openai/gpt-6.3-astra`（目录版本 `openai/gpt-6.3-astra-20261211`），固定 `openrouter/openai`、关闭回退，推理档位为 `low`。36 条参考回答和 6 条独立评估回答均在首次尝试自然完成并通过校验，每条回包都标明供应商为 OpenAI。
+
+    两个固定评估组均将 GPT-6.3 Astra 排在第一，闭集置信度分别为 95.34% 和 91.96%，第二候选均为 GPT-6.2 Astra。GPT-6.2 Astra 的两个旧组仍将自身排在第一。回放 166 个旧完整组，Top-1 命中从 154 组降至 153 组。唯一变化是 `deepseek-v4-flash-0731` 第 2 组将 `deepseek-v4-flash` 排在第一，正确型号降至第二。加入新组后，固定评估完成 168/170 组、504/510 条回答，完整组命中 155/168。
+
+    重训的嵌套留出 Top-1 为 944/1,008，温度 τ 为 5.168。第一候选置信度的二元 NLL 为 0.1291、ECE 为 0.0123、AUC 为 0.9465。
+
+    [参考采样与入库收据](https://github.com/Ikaleio/lm-detector-collections/releases/download/gpt-6.3-astra-openrouter-openai-low-20261212/gpt-6.3-astra-openrouter-openai-low-20261212.tar.zst)（SHA-256 `9ad42b9c89698c4479c373a20a89cf50e09553b140d67062394c5c4e85719d6b`） · [固定评估原始请求与回包](https://github.com/Ikaleio/lm-detector-collections/releases/download/gpt-6.3-astra-openrouter-openai-low-20261212/holdout-gpt-6.3-astra.tar.zst)（SHA-256 `ed34403d6213f6d027bcec60eeb89d24455282404b16bc6fe9752c38cfbaa793`）
+  </Accordion>
   <Accordion title="2026-12-09 新增 Muse Ember 1.1" id="2026-12-09-muse-ember-1-1">
     新增 `muse-ember-1.1` 的 36 条参考回答，参考库增至 83 个指纹身份、3,565 条回答。参考采样和两组固定评估均通过 OpenRouter 流式 Chat Completions 请求 `meta/muse-ember-1.1:free`，固定 `openrouter/meta`、关闭回退，推理档位为 `low`。36 条参考回答和 6 条评估回答均在首次尝试自然结束并通过校验，供应商均回报为 Meta。
 
