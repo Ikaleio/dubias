@@ -6,7 +6,7 @@
 
 **Identify the large language model behind an API from a few hundred first-instinct integers**
 
-[简体中文](./README.md) · English
+[简体中文](./README.md) · English · [Русский](./README.ru.md)
 
 [![npm](https://img.shields.io/npm/v/lmfpd?logo=npm&label=lmfpd&color=cb3837)](https://www.npmjs.com/package/lmfpd)
 [![npm SDK](https://img.shields.io/npm/v/lmfpd-sdk?logo=npm&label=lmfpd-sdk&color=cb3837)](https://www.npmjs.com/package/lmfpd-sdk)

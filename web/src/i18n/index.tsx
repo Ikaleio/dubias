@@ -3,6 +3,7 @@ import { en, zh, type Messages } from './messages'
 import { zhHant } from './zh-hant'
 import { ja } from './ja'
 import { fr } from './fr'
+import { ru } from './ru'
 
 /** `tag` is the BCP 47 tag for `<html lang>` and `Intl`; `name` is the language's own name in the picker. */
 export const LOCALES = [
@@ -11,6 +12,7 @@ export const LOCALES = [
   { id: 'en', tag: 'en-US', name: 'English', catalog: en },
   { id: 'ja', tag: 'ja-JP', name: '日本語', catalog: ja },
   { id: 'fr', tag: 'fr-FR', name: 'Français', catalog: fr },
+  { id: 'ru', tag: 'ru-RU', name: 'Русский', catalog: ru },
 ] as const satisfies readonly { id: string; tag: string; name: string; catalog: Messages }[]
 
 export type Locale = (typeof LOCALES)[number]['id']

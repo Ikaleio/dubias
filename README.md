@@ -6,7 +6,7 @@
 
 **让模型随手写几百个整数，识别 API 背后的大语言模型**
 
-简体中文 · [English](./README.en.md)
+简体中文 · [English](./README.en.md) · [Русский](./README.ru.md)
 
 [![npm](https://img.shields.io/npm/v/lmfpd?logo=npm&label=lmfpd&color=cb3837)](https://www.npmjs.com/package/lmfpd)
 [![npm SDK](https://img.shields.io/npm/v/lmfpd-sdk?logo=npm&label=lmfpd-sdk&color=cb3837)](https://www.npmjs.com/package/lmfpd-sdk)
