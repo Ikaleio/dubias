@@ -42,8 +42,11 @@ Explicit flags override environment variables. Credentials do not appear in the 
 
 | Option | Behavior |
 | --- | --- |
-| `-m`, `--model` | Requested model. Accepts a comma-separated list or repeated flags for sequential multi-model detection. Reads `MODEL` if omitted. |
+| `-m`, `--model` | Requested model. Accepts a comma-separated list or repeated flags for sequential multi-model detection. Reads `MODEL` if omitted outside profile mode. |
 | `--codex-cli` | Use independent local `codex exec` processes instead of an HTTP API. |
+| `-L, --codex-profiles` | List local Codex profile names without requests |
+| `-P, --codex-profile NAME` | Select one or more profiles by name, comma-separated or repeated |
+| `-A, --codex-profile-all` | Run every listed profile sequentially. Usage charges may apply |
 | `--codex-cli-path` | Codex executable. Reads `CODEX_CLI`, defaults to `codex`, and implies `--codex-cli`. |
 | `-k`, `--apikey` | API key. Reads `API_KEY` if omitted. |
 | `-b`, `--baseurl` | HTTP or HTTPS base URL, or the complete endpoint. Reads `BASE_URL` if omitted. |
@@ -76,7 +79,22 @@ Detection requests omit the optional output token limit for Responses and Chat C
 
 With `--codex-cli`, every challenge uses a fresh `codex exec --json` process in an empty temporary directory. The collector uses the existing Codex login, passes the prompt over stdin, disables web search, and applies `--effort` as `model_reasoning_effort`. API connection, service tier, streaming, image, and tokenizer flags are rejected in this mode.
 
-On Windows, `--codex-cli` requires an explicit path to the native `codex.exe`; npm `.cmd` shims and bare `codex` command resolution are not supported.
+To use the same profile as `codex -p work`, run `fpd -P work`. Uppercase `-P` selects a profile. Lowercase `-p` controls sample concurrency.
+
+```sh
+fpd -L
+fpd -P work
+fpd -P work,backup -m gpt-6.2-sol -p 1
+fpd -A --output profiles.json
+```
+
+`-L` lists names from `$CODEX_HOME/<name>.config.toml` (default directory `~/.codex`) without reading file contents or sending requests. Use `-L --json` for a JSON object with a `profiles` array. Use separate profile files with Codex 0.134.0 or later. Legacy `[profiles.name]` tables are not scanned.
+
+`-P` and `-A` enable `--codex-cli` and pass each name to `codex exec --profile`. Codex resolves the provider, credentials and model. The CLI ignores `MODEL` in profile mode. Pass `-m` to override the configured model. Repeat `-P` or use commas to select multiple profiles. The CLI checks all names before sampling, skips duplicates and runs all requested models for each profile in order. Each combination uses three samples by default and may incur charges. Check `-L` before running `-A`.
+
+Reports include `request.profile` and set `request.model` to `null` when Codex chooses the model. Batch counters count profile and model combinations. A pre-turn warning about fallback metadata for a custom model is saved in `transportWarning` on the sample.
+
+On Windows the CLI looks for native `codex.exe` on `PATH`. You can also supply its path with `--codex-cli-path`. npm `.cmd` shims are unsupported.
 
 The last `agent_message` is scored. Tool calls, unknown items, errors, nonzero exits, and incomplete turns are rejected. Relaxed mode trims excess integers after completion rather than stopping a stream at the requested count. The timeout covers the whole child process, including Codex's own connection retries. Reports identify `request.transport` as `codex-cli` and save the Codex thread ID as `transportSessionId`; an unobservable `responseModel` is not inferred. The original rollout is under `$CODEX_HOME/sessions/` (default `~/.codex/sessions/`). These results describe the Codex environment and should not be treated as controlled bare-API samples.
 

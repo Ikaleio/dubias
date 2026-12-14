@@ -1,11 +1,62 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { mkdtemp, readdir, rm, stat } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
+import { delimiter, isAbsolute, join, resolve } from 'node:path'
 import { cleanText, errorMessage, minimumNumbers, type DetectionOptions, type Sample } from '@lmfpd/shared/detect-request'
 import { parseNumbers } from '@lmfpd/shared/fingerprint-core.js'
 import type { Challenge } from '@lmfpd/shared/types'
+
+const metadataFallback = /^Model metadata for `[^`\r\n]+` not found\. Defaulting to fallback metadata; this can degrade performance and cause issues\.$/
+const profileSuffix = '.config.toml'
+const validProfile = /^[a-zA-Z0-9_-]+$/
+const codexHome = () => process.env.CODEX_HOME ? resolve(process.env.CODEX_HOME) : join(homedir(), '.codex')
+
+// Codex can start with base settings if the requested file is missing. Check the
+// whole selection before launching any processes. Leave TOML and auth to Codex.
+export async function selectCodexProfiles(selection: string[] | 'all' | 'list'): Promise<string[]> {
+  let profiles: string[]
+  if (Array.isArray(selection)) {
+    if (selection.some(name => !validProfile.test(name))) {
+      throw new Error('Use a nonempty Codex profile name with letters, digits, underscores or hyphens. See fpd -L.')
+    }
+    const seen = new Set<string>()
+    profiles = selection.filter(name => {
+      const key = process.platform === 'win32' ? name.toLowerCase() : name
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  } else {
+    const files = await readdir(codexHome(), { withFileTypes: true }).catch(error => {
+      if (error.code === 'ENOENT') return []
+      throw error
+    })
+    profiles = files.filter(file => file.isFile() && file.name.endsWith(profileSuffix))
+      .map(file => file.name.slice(0, -profileSuffix.length)).filter(name => validProfile.test(name)).sort()
+    if (!profiles.length && selection === 'all') throw new Error('No Codex profiles found. Check CODEX_HOME or ~/.codex.')
+  }
+  for (const profile of profiles) await checkProfile(profile)
+  return profiles
+}
+
+async function checkProfile(profile: string) {
+  const file = await stat(join(codexHome(), profile + profileSuffix)).catch(() => undefined)
+  if (!file?.isFile()) throw new Error(`Cannot find Codex profile "${profile}". Run fpd -L to list local profiles.`)
+}
+
+export async function codexExecutable(command: string) {
+  if (process.platform !== 'win32') return command
+  if (command === 'codex') {
+    for (const entry of (process.env.PATH ?? '').split(delimiter)) {
+      const directory = entry.replace(/^"(.*)"$/, '$1')
+      if (!isAbsolute(directory)) continue
+      const path = join(directory, 'codex.exe')
+      if ((await stat(path).catch(() => undefined))?.isFile()) return path
+    }
+  } else if (command.toLowerCase().endsWith('.exe')) return command
+  throw new Error('Windows requires a native codex.exe on PATH or --codex-cli-path pointing to it. npm .cmd shims are unsupported.')
+}
 
 interface ProcessResult {
   code: number | null
@@ -21,6 +72,7 @@ function record(value: unknown): Record<string, unknown> {
 
 export async function requestCodexCliSample(
   executable: string,
+  profile: string | undefined,
   options: Pick<DetectionOptions, 'config' | 'strict' | 'timeoutMs'>,
   challenge: Challenge,
   signal: AbortSignal,
@@ -39,11 +91,18 @@ export async function requestCodexCliSample(
     const args = [
       'exec', '--strict-config', '--json', '--skip-git-repo-check',
       '--sandbox', 'read-only', '--color', 'never', '--cd', directory,
-      '--model', options.config.model, '-c', 'tools.web_search=false',
+      '-c', 'tools.web_search=false',
     ]
+    if (profile) {
+      await checkProfile(profile)
+      args.push(`--profile=${profile}`)
+    }
+    if (options.config.model) args.push('--model', options.config.model)
     if (options.config.effort) args.push('-c', `model_reasoning_effort=${JSON.stringify(options.config.effort)}`)
     args.push('-')
-    const child = spawn(executable, args, { cwd: directory, env: process.env, stdio: ['pipe', 'pipe', 'pipe'] })
+    const env = process.env.CODEX_HOME ? { ...process.env, CODEX_HOME: codexHome() } : process.env
+    signal.throwIfAborted()
+    const child = spawn(executable, args, { cwd: directory, env, stdio: ['pipe', 'pipe', 'pipe'] })
     let stdout = '', stderr = '', timedOut = false, exited = false
     let killTimer: NodeJS.Timeout | undefined
     const stop = () => {
@@ -72,7 +131,7 @@ export async function requestCodexCliSample(
       signal.removeEventListener('abort', stop)
     }
 
-    let finalText = '', turnCompleted = false
+    let finalText = '', turnStarted = false, turnCompleted = false
     const errors: string[] = []
     for (const [index, line] of result.stdout.split('\n').entries()) {
       if (!line.trim()) continue
@@ -83,6 +142,8 @@ export async function requestCodexCliSample(
       }
       if (event.type === 'thread.started' && typeof event.thread_id === 'string') {
         sample.transportSessionId = event.thread_id
+      } else if (event.type === 'turn.started') {
+        turnStarted = true
       } else if (event.type === 'turn.completed') {
         turnCompleted = true
       } else if (event.type === 'turn.failed') {
@@ -94,8 +155,12 @@ export async function requestCodexCliSample(
         const item = record(event.item)
         if (item.type === 'agent_message' && typeof item.text === 'string') finalText = item.text
         else if (item.type === 'reasoning') continue
-        else if (item.type === 'error') errors.push(cleanText(typeof item.message === 'string' ? item.message : 'Codex CLI item failed.'))
-        else errors.push(`Unexpected Codex CLI item type: ${String(item.type ?? 'missing')}.`)
+        else if (item.type === 'error') {
+          const message = typeof item.message === 'string' ? item.message : 'Codex CLI item failed.'
+          // Codex emits this advisory as an error item before starting a custom model's turn.
+          if (profile && !turnStarted && !turnCompleted && metadataFallback.test(message)) sample.transportWarning = cleanText(message)
+          else errors.push(cleanText(message))
+        } else errors.push(`Unexpected Codex CLI item type: ${String(item.type ?? 'missing')}.`)
       }
     }
     const numbers = parseNumbers(finalText) as number[]

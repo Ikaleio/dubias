@@ -54,6 +54,7 @@ export interface Sample {
   responseId?: string
   /** Process transport session, such as the Codex CLI thread ID. */
   transportSessionId?: string
+  transportWarning?: string
   error?: string
 }
 

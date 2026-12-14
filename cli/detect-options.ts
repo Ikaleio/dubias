@@ -17,6 +17,11 @@ export function parseApi(value: string): CliApi {
   return api
 }
 
+export interface DetectionTarget {
+  model: string
+  profile?: string
+}
+
 export interface DetectOptions extends DetectionOptions {
   api: CliApi
   models: string[]
@@ -31,6 +36,7 @@ export interface DetectOptions extends DetectionOptions {
   image: boolean
   codexCli: boolean
   codexCliPath: string
+  codexProfiles?: string[] | 'all' | 'list'
 }
 
 function parseModels(values: string[] | undefined, envModel: string | undefined): string[] {
@@ -60,14 +66,24 @@ export function parseOptions(args: string[], env = process.env, command: 'detect
     'no-update-check': { type: 'boolean' }, tokenizer: { type: 'boolean' },
     'max-probes': { type: 'string' }, 'tokenizer-bank': { type: 'string' }, image: { type: 'boolean' },
     'codex-cli': { type: 'boolean' }, 'codex-cli-path': { type: 'string' },
+    'codex-profile': { type: 'string', short: 'P', multiple: true },
+    'codex-profile-all': { type: 'boolean', short: 'A' },
+    'codex-profiles': { type: 'boolean', short: 'L' },
   }, strict: true, allowPositionals: false })
   if (values.help) return undefined
   if (standalone) {
-    const unsupported = (['count', 'repeat', 'strict', 'bank', 'challenges', 'tokenizer', 'no-update-check', 'image', 'codex-cli', 'codex-cli-path'] as const)
+    const unsupported = (['count', 'repeat', 'strict', 'bank', 'challenges', 'tokenizer', 'no-update-check', 'image',
+      'codex-cli', 'codex-cli-path', 'codex-profile', 'codex-profile-all', 'codex-profiles'] as const)
       .filter(name => values[name] !== undefined)
     if (unsupported.length) throw new Error(`fpd tokenizer does not use ${unsupported.map(name => `--${name}`).join(', ')}. Use fpd detect for number fingerprint detection.`)
   }
-  const codexCli = !!values['codex-cli'] || values['codex-cli-path'] !== undefined
+  if (values['codex-profiles'] && Object.keys(values).some(name => !['codex-profiles', 'json', 'no-update-check'].includes(name))) {
+    throw new Error('--codex-profiles only lists local names. Use -P NAME or -A to run detection.')
+  }
+  if (values['codex-profile-all'] && values['codex-profile']) throw new Error('Choose either -P NAME or -A.')
+  const codexProfiles = values['codex-profiles'] ? 'list' : values['codex-profile-all'] ? 'all'
+    : values['codex-profile']?.flatMap(value => value.split(',').map(name => name.trim()))
+  const codexCli = !!codexProfiles || !!values['codex-cli'] || values['codex-cli-path'] !== undefined
   if (codexCli && values.input) throw new Error('--codex-cli cannot be combined with --input; it uses local Codex CLI processes for live sampling.')
   if (codexCli) {
     const unsupported = (['api', 'apikey', 'api-key', 'baseurl', 'base-url', 'service-tier', 'no-stream', 'image', 'tokenizer', 'max-probes', 'tokenizer-bank'] as const)
@@ -106,7 +122,8 @@ export function parseOptions(args: string[], env = process.env, command: 'detect
       ? `${names} ${verb} only to live detection. --input sends no requests. It shows the tokenizer probe saved in the file, if any. Remove ${names}.`
       : `${names} ${verb} only to the tokenizer probe. Add --tokenizer to run the probe, or remove ${names}.`)
   }
-  const models = parseModels(values.model, env.MODEL)
+  // A shell-wide MODEL must not silently override every selected profile.
+  const models = parseModels(values.model, codexProfiles ? undefined : env.MODEL)
   if (standalone && models.length > 1) {
     throw new Error('fpd tokenizer checks one model at a time.')
   }
@@ -125,7 +142,8 @@ export function parseOptions(args: string[], env = process.env, command: 'detect
     config.baseUrl = ''
   }
   if (!values.input) {
-    if (!config.model) throw new Error('Set --model or the MODEL environment variable.')
+    if (codexProfiles && values.model && !config.model) throw new Error('Pass a nonempty --model or omit it to use the Codex profile model.')
+    if (!config.model && !codexProfiles) throw new Error('Set --model or the MODEL environment variable.')
     if (!codexCli) {
       for (const [name, value, variable] of [['apikey', config.apiKey, 'API_KEY'], ['baseurl', config.baseUrl, 'BASE_URL']]) {
         if (!value) throw new Error(`Set --${name} or the ${variable} environment variable.`)
@@ -138,7 +156,7 @@ export function parseOptions(args: string[], env = process.env, command: 'detect
     updateCheck: !values['no-update-check'] && !env.FPD_NO_UPDATE_CHECK && !env.NO_UPDATE_NOTIFIER,
     input: values.input, output: values.output, bank: values.bank, challenges: values.challenges,
     tokenizer: standalone ? !values.input : !!values.tokenizer, maxProbes, tokenizerBank: values['tokenizer-bank'],
-    image: !!values.image, codexCli,
+    image: !!values.image, codexCli, codexProfiles,
     codexCliPath: (values['codex-cli-path'] ?? env.CODEX_CLI ?? 'codex').trim() || 'codex',
   }
 }

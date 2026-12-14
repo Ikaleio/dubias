@@ -6,9 +6,9 @@ import { PROBE_OUTPUT_TOKENS, PROBE_TIMEOUT_MS } from '@lmfpd/shared/tokenizer-p
 const sections = [
   { title: 'CONNECTION', options: [
     ['-b, --baseurl URL', 'Base URL or complete endpoint. Env: BASE_URL.'],
-    ['-m, --model MODEL', 'Model to request. Comma-separated or repeated for sequential multi-model detection. Env: MODEL.'],
+    ['-m, --model MODEL', 'Model to request. Comma-separated or repeated for sequential multi-model detection. Env: MODEL except with Codex profiles.'],
     ['--codex-cli', 'Sample through independent local codex exec processes instead of an HTTP API.'],
-    ['--codex-cli-path PATH', 'Codex executable. Env: CODEX_CLI. Default: codex. Implies --codex-cli. Windows requires an explicit native codex.exe; .cmd shims are unsupported.'],
+    ['--codex-cli-path PATH', 'Codex executable. Env: CODEX_CLI. Default: codex. Implies --codex-cli. Windows looks for native codex.exe on PATH. No .cmd shims.'],
     ['-k, --apikey KEY', 'API key. Env: API_KEY. Flags override environment variables.'],
     ['-a, --api TYPE', 'responses (default), chatcompletion, message, or gemini; any prefix or cc.'],
     ['-e, --effort LEVEL', 'Omitted by default. none/minimal/low/medium/high/xhigh/max, or any provider value. Tokenizer probes omit it for Messages.'],
@@ -16,6 +16,9 @@ const sections = [
     ['-ns, --no-stream', 'Use JSON instead of SSE. SSE is enabled by default.'],
   ] },
   { title: 'DETECTION (fpd / fpd detect)', options: [
+    ['-L, --codex-profiles', 'List local Codex profile names without requests. Supports --json.'],
+    ['-P, --codex-profile NAME', 'Run codex exec with a profile. Repeat or separate names with commas. Uses the configured model unless you pass -m. Lowercase -p sets concurrency.'],
+    ['-A, --codex-profile-all', 'Run every listed profile in order. Each profile and model incurs separate usage.'],
     ['--count NUMBER', 'Samples per round: 1–3. Default: 3. One or two samples rank without confidence.'],
     ['-p, --parallel NUMBER', 'Concurrent samples within each round: 1–3. Default: 3, capped at --count.'],
     ['-n, --repeat NUMBER', 'Sequential detection rounds. Default: 1.'],
@@ -47,6 +50,7 @@ const examples = [
   ['Repeat five rounds with three concurrent samples per round', 'npx lmfpd@latest -b https://api.example.com/v1 \\\n  -k sk-xxx -m gpt-6-astra -p 3 -n 5'],
   ['Use API_KEY, MODEL, and BASE_URL from your environment', 'npx lmfpd@latest -a chatcompletion -e high'],
   ['Rank with a single API request using environment credentials', 'npx lmfpd@latest --count 1'],
+  ['Compare two Codex profiles with their configured models', 'fpd -P work,backup'],
   ['Sample through the local Codex CLI without an API key', 'npx lmfpd@latest --codex-cli -m gpt-6.2-sol -e low'],
   ['Require complete responses and disable streaming', 'npx lmfpd@latest -s -ns --timeout 180 --output result.json'],
   ['Analyze a saved report without calling a model', 'npx lmfpd@latest --input result.json --json'],
@@ -75,6 +79,7 @@ function Help() {
       <Text bold color="cyan">USAGE</Text>
       <Text>npx lmfpd@latest -b URL -k KEY -m MODEL [options]</Text>
       <Text>npx lmfpd@latest --codex-cli -m MODEL [options]</Text>
+      <Text>fpd -L | fpd -P NAME[,NAME...] | fpd -A</Text>
       <Text>fpd tokenizer -b URL -k KEY -m MODEL [options]</Text>
       <Text>fpd tokenizer --input FILE [--json]</Text>
       <Text dimColor>With npm: npx lmfpd@latest [command] [options]</Text>

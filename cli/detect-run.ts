@@ -10,7 +10,7 @@ import type { TokenizerBank } from '@lmfpd/shared/tokenizer-bank'
 import { tokenizerPosterior, tokenizerVerdict, type TokenizerObservation } from '@lmfpd/shared/tokenizer-posterior'
 import { tokenizerReport, type TokenizerRun } from '@lmfpd/shared/tokenizer-probe'
 import type { Bank, Challenge, Output } from '@lmfpd/shared/types'
-import type { DetectOptions } from './detect-options'
+import type { DetectionTarget, DetectOptions } from './detect-options'
 
 export async function readJson(path: string): Promise<unknown> {
   try { return JSON.parse(await readFile(path, 'utf8')) } catch {
@@ -135,19 +135,18 @@ export async function analyzeInput(options: DetectOptions, bank: Bank, detector:
   return state
 }
 
-export interface ModelDetectionEntry {
-  model: string
+export interface ModelDetectionEntry extends DetectionTarget {
   state: DetectionState
 }
 
-function buildResult(state: DetectionState, options: DetectOptions, bank: Bank, tokenizerBank?: TokenizerBank) {
+function buildResult({ state, profile, model }: ModelDetectionEntry, options: DetectOptions, bank: Bank, tokenizerBank?: TokenizerBank) {
   const { apiKey: _apiKey, ...config } = options.config
   const only = state.rounds.length === 1 ? state.rounds[0] : undefined
   return {
     schema: 'fpd-detection-v1', created_at: new Date(state.startedAt).toISOString(),
     request: options.input ? undefined : {
-      ...(options.codexCli ? { transport: 'codex-cli', model: config.model, effort: config.effort }
-        : { ...config, transport: 'api', api: options.api }),
+      ...(options.codexCli ? { transport: 'codex-cli', profile, model: model || null, effort: config.effort }
+        : { ...config, model, transport: 'api', api: options.api }),
       count: options.count, parallel: options.parallel, repeat: options.repeat,
       strict: options.strict, timeout_seconds: options.timeoutMs / 1000, image: options.image, tokenizer: options.tokenizer,
       max_probes: options.tokenizer ? options.maxProbes : undefined },
@@ -168,21 +167,20 @@ function stringifyRedacted(value: unknown, apiKey: string) {
     ? entry.replaceAll(apiKey, '[REDACTED]') : entry, 2) + '\n'
 }
 
-export function serializeResult(state: DetectionState, options: DetectOptions, bank: Bank, tokenizerBank?: TokenizerBank) {
-  return stringifyRedacted(buildResult(state, options, bank, tokenizerBank), options.config.apiKey)
+export function serializeResult(entry: ModelDetectionEntry, options: DetectOptions, bank: Bank, tokenizerBank?: TokenizerBank) {
+  return stringifyRedacted(buildResult(entry, options, bank, tokenizerBank), options.config.apiKey)
 }
 
 export function serializeMultiResult(
-  entries: ModelDetectionEntry[], options: DetectOptions, bank: Bank, tokenizerBank?: TokenizerBank, startedAt = Date.now(),
+  entries: ModelDetectionEntry[], total: number, options: DetectOptions, bank: Bank, tokenizerBank?: TokenizerBank, startedAt = Date.now(),
 ) {
-  const results = entries.map(({ model, state }) =>
-    buildResult(state, { ...options, config: { ...options.config, model } }, bank, tokenizerBank))
+  const results = entries.map(entry => buildResult(entry, options, bank, tokenizerBank))
   const batch = {
     schema: 'fpd-detection-batch-v1',
     created_at: new Date(startedAt).toISOString(),
     bank: { reference_sha256: bank.reference_sha256, models: bank.models.length },
-    cancelled: entries.some(({ state }) => state.cancelled) || entries.length < options.models.length,
-    requested_models: options.models.length,
+    cancelled: entries.some(({ state }) => state.cancelled) || entries.length < total,
+    requested_models: total,
     completed_models: entries.filter(({ state }) => state.finishedAt && !state.cancelled).length,
     scored_models: entries.filter(({ state }) => state.rounds.some(round => round.analysis?.results.length)).length,
     results,

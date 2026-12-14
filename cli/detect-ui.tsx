@@ -6,7 +6,7 @@ import type { TokenizerBank } from '@lmfpd/shared/tokenizer-bank'
 import type { Analysis } from '@lmfpd/shared/types'
 import { acceptedSample, cleanText, type Sample } from '@lmfpd/shared/detect-request'
 import type { DetectionState } from '@lmfpd/shared/detect-run'
-import type { DetectOptions } from './detect-options'
+import type { DetectionTarget, DetectOptions } from './detect-options'
 import type { ModelDetectionEntry } from './detect-run'
 import type { UpdateNotice } from './detect-update'
 import { StarNote } from './detect-help'
@@ -52,10 +52,13 @@ function Ranking({ analysis, compact, safe }: { analysis: Analysis; compact: boo
   </Box>
 }
 
-export interface BatchDisplayState {
+function targetLabel({ profile, model }: DetectionTarget) {
+  return profile ? [profile, model || 'Codex default'].join(' · ') : model
+}
+
+export interface BatchDisplayState extends DetectionTarget {
   index: number
   total: number
-  model: string
   startedAt: number
   finishedAt?: number
   entries: ModelDetectionEntry[]
@@ -77,8 +80,8 @@ function modelHeadline(state: DetectionState) {
   return { label: top[0], probability: null as number | null, scored: scored.length, total: state.total }
 }
 
-function Dashboard({ state, options, bankSize, tokenizerBank, cancel, saved, fatal, updateNotice, batch }: {
-  state: DetectionState; options: DetectOptions; bankSize: number; tokenizerBank?: TokenizerBank; cancel: () => void; saved?: string; fatal?: string; updateNotice?: UpdateNotice; batch?: BatchDisplayState
+function Dashboard({ state, options, target, bankSize, tokenizerBank, cancel, saved, fatal, updateNotice, batch }: {
+  state: DetectionState; options: DetectOptions; target: DetectionTarget; bankSize: number; tokenizerBank?: TokenizerBank; cancel: () => void; saved?: string; fatal?: string; updateNotice?: UpdateNotice; batch?: BatchDisplayState
 }) {
   const [now, setNow] = useState(Date.now())
   const { columns, rows } = useWindowSize()
@@ -93,8 +96,10 @@ function Dashboard({ state, options, bankSize, tokenizerBank, cancel, saved, fat
     isActive: !!process.stdin.isTTY && !done,
   })
   const safe = (value: string) => cleanText(options.config.apiKey ? value.replaceAll(options.config.apiKey, '[REDACTED]') : value)
-  const activeModel = batch?.model ?? options.config.model
+  const active = batch ?? target
+  const unit = active.profile ? 'target' : 'model'
   const latest = state.rounds.at(-1)
+  const transportWarning = latest?.samples.find(sample => sample.transportWarning)?.transportWarning
   const completed = state.rounds.filter(round => round.finishedAt).length
   const scored = state.rounds.filter(round => round.analysis?.results.length).length
   const elapsed = seconds((state.finishedAt ?? now) - state.startedAt)
@@ -120,7 +125,7 @@ function Dashboard({ state, options, bankSize, tokenizerBank, cancel, saved, fat
   return <Box flexDirection="column" width={Math.max(30, Math.min(columns || 80, 100))} paddingX={1}>
     <Box borderStyle="round" borderColor="cyan" paddingX={1} flexDirection="column">
       <Text><Text bold color="cyan">Dubias</Text><Text dimColor> / MODEL FINGERPRINT DETECTOR (</Text><Text color="cyan">{terminalLink('lm.ikale.io', 'https://lm.ikale.io', { fallback: false })}</Text><Text dimColor>)</Text></Text>
-      <Text wrap="truncate-end" bold>{options.input ? `Offline · ${safe(options.input)}` : safe(activeModel)}{batch && <Text dimColor> · model {batch.index}/{batch.total}</Text>}</Text>
+      <Text wrap="truncate-end" bold>{options.input ? `Offline · ${safe(options.input)}` : safe(targetLabel(active))}{batch && <Text dimColor> · {unit} {batch.index}/{batch.total}</Text>}</Text>
       {!compact && !options.input && <Text dimColor wrap="truncate-middle">{safe(options.codexCli ? options.codexCliPath : options.config.baseUrl)}</Text>}
       <Text dimColor>{options.input ? 'Saved outputs' : `${options.codexCli ? 'codex-cli · codex exec' : `${options.api}${options.config.serviceTier === 'default' ? '' : ` · ${options.config.serviceTier}`} · ${options.config.stream ? 'SSE' : 'JSON'}`} · count ${options.count} · parallel ${options.parallel}`} · {options.strict ? 'strict' : 'relaxed'}{options.image ? ' · image' : ''} · {bankSize} models{options.tokenizer ? ' · tokenizer probe' : ''}</Text>
     </Box>
@@ -152,10 +157,11 @@ function Dashboard({ state, options, bankSize, tokenizerBank, cancel, saved, fat
         </Box>
       })}
     </Box>}
+    {transportWarning && <Text color="yellow">{safe(transportWarning)}</Text>}
     {latest?.error && <Text color="yellow">{safe(latest.error)}</Text>}
     {anomalous.length > 0 && <Text color="yellow">Sample {anomalous.map(index => index + 1).join(', ')}: abnormal distribution. This result is unreliable. The prompt causes it, so {options.challenges ? 'replace these prompts in the --challenges file' : 'rerun to draw new prompts'}.</Text>}
     {latest?.analysis && latest.analysis.results.length > 0 && <Ranking analysis={latest.analysis} compact={compact} safe={safe} />}
-    {tokenizerBank && <TokenizerResult run={state.tokenizer} bank={tokenizerBank} model={state.tokenizerModel ?? activeModel}
+    {tokenizerBank && <TokenizerResult run={state.tokenizer} bank={tokenizerBank} model={state.tokenizerModel ?? active.model}
       settled={state.tokenizerSettled !== false} warning={state.tokenizerWarning} spinner={spinner} safe={safe} referenceOnly />}
     {state.total > 1 && history.length > 0 && <Box flexDirection="column" marginTop={1}>
       <Text bold color="cyan">ROUNDS <Text dimColor> · {completed}/{state.total} settled · {scored} scored</Text></Text>
@@ -169,12 +175,12 @@ function Dashboard({ state, options, bankSize, tokenizerBank, cancel, saved, fat
       {final && consensus && <Text>{tied ? 'Tied lead' : 'Most frequent'}: <Text bold>{safe(consensus[0])}</Text>{tied ? ' and others' : ''} · {consensus[1]}/{scored} scored rounds</Text>}
     </Box>}
     {batch && batch.entries.length > 0 && <Box flexDirection="column" marginTop={1}>
-      <Text bold color="cyan">MODELS <Text dimColor> · {batch.entries.length}/{batch.total} completed · {batchScored} scored</Text></Text>
+      <Text bold color="cyan">{active.profile ? 'PROFILE · MODEL' : 'MODELS'} <Text dimColor> · {batch.entries.length}/{batch.total} completed · {batchScored} scored</Text></Text>
       {batch.entries.map((entry, index) => {
         const summary = modelHeadline(entry.state)
         return <Box key={`${index}:${entry.model}`}>
           <Box width={4}><Text dimColor>#{index + 1}</Text></Box>
-          <Box flexGrow={1} flexBasis={0} marginRight={1}><Text wrap="truncate-end" bold>{safe(entry.model)}</Text></Box>
+          <Box flexGrow={1} flexBasis={0} marginRight={1}><Text wrap="truncate-end" bold>{safe(targetLabel(entry))}</Text></Box>
           <Box flexGrow={1} flexBasis={0}><Text wrap="truncate-end" color={summary.scored ? undefined : 'yellow'}>{safe(summary.label)}</Text></Box>
           <Box width={10} justifyContent="flex-end"><Text>{summary.total > 1 ? `${summary.scored}/${summary.total}` : percentage(summary.probability)}</Text></Box>
         </Box>
@@ -183,7 +189,7 @@ function Dashboard({ state, options, bankSize, tokenizerBank, cancel, saved, fat
     <Box marginTop={1} flexDirection="column">
       {fatal && <Text color="red">{safe(fatal)}</Text>}
       {saved && <Text color="green">Saved {safe(saved)}</Text>}
-      <Text dimColor>{done ? (batch ? `${batchScored}/${batch.total} models scored · ${batchElapsed}` : `${scored}/${state.total} rounds scored · ${elapsed}`)
+      <Text dimColor>{done ? (batch ? `${batchScored}/${batch.total} ${unit}s scored · ${batchElapsed}` : `${scored}/${state.total} rounds scored · ${elapsed}`)
         : final && !state.cancelled ? 'q / Ctrl+C stops the tokenizer probe and exits · the ranking stays'
         : 'q / Ctrl+C to cancel · each round waits for all requested samples'}</Text>
       {done && (batch ? batchScored > 0 : scored > 0) && !fatal && <StarNote />}
@@ -201,19 +207,19 @@ export interface DetectionDisplay {
   finish(saved?: string, fatal?: string, updateNotice?: UpdateNotice): Promise<void>
 }
 
-export function createDisplay(options: DetectOptions, bankSize: number, cancel: () => void, tokenizerBank?: TokenizerBank): DetectionDisplay {
+export function createDisplay(options: DetectOptions, target: DetectionTarget, bankSize: number, cancel: () => void, tokenizerBank?: TokenizerBank): DetectionDisplay {
   let state: DetectionState = { rounds: [], total: options.repeat, startedAt: Date.now(), cancelled: false }
   let batch: BatchDisplayState | undefined
   let batchIndex = 0
   const terminal = !!process.stdout.isTTY && !process.env.CI && process.env.TERM !== 'dumb'
-  const view = render(<Dashboard state={state} options={options} bankSize={bankSize} tokenizerBank={tokenizerBank} cancel={cancel} />, {
+  const view = render(<Dashboard state={state} options={options} target={target} bankSize={bankSize} tokenizerBank={tokenizerBank} cancel={cancel} />, {
     exitOnCtrlC: false, patchConsole: false, maxFps: 10, interactive: terminal,
   })
   const settled = new Set<string>()
   const clean = (text: string) => cleanText(options.config.apiKey ? text.replaceAll(options.config.apiKey, '[REDACTED]') : text)
-  const prefix = () => batch ? `[${clean(batch.model)}] ` : ''
+  const prefix = () => batch || target.profile ? `[${clean(targetLabel(batch ?? target))}] ` : ''
   const rerender = (saved?: string, fatal?: string, updateNotice?: UpdateNotice) =>
-    view.rerender(<Dashboard state={state} options={options} bankSize={bankSize} tokenizerBank={tokenizerBank} cancel={cancel} saved={saved} fatal={fatal} updateNotice={updateNotice} batch={batch} />)
+    view.rerender(<Dashboard state={state} options={options} target={target} bankSize={bankSize} tokenizerBank={tokenizerBank} cancel={cancel} saved={saved} fatal={fatal} updateNotice={updateNotice} batch={batch} />)
   return {
     setBatch(next: BatchDisplayState) {
       if (next.index !== batchIndex) {

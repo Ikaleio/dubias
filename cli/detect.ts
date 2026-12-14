@@ -5,8 +5,8 @@ import { supportsSharedDetector } from '@lmfpd/shared/shared-detector'
 import { assertTokenizerBank, type TokenizerBank } from '@lmfpd/shared/tokenizer-bank'
 import { errorMessage, requestEndpoint } from '@lmfpd/shared/detect-request'
 import { runDetection } from '@lmfpd/shared/detect-run'
-import { parseOptions } from './detect-options'
-import { requestCodexCliSample } from './codex-cli'
+import { parseOptions, type DetectionTarget } from './detect-options'
+import { codexExecutable, requestCodexCliSample, selectCodexProfiles } from './codex-cli'
 import { analyzeInput, loadChallenges, readDetector, readJson, serializeMultiResult, serializeResult, type ModelDetectionEntry } from './detect-run'
 import { startUpdateCheck } from './detect-update'
 import type { UpdateCheck } from './detect-update'
@@ -36,9 +36,18 @@ export async function runDetectionCommand(args: string[]) {
       await printHelp()
     } else {
       key = options.config.apiKey
-      if (options.codexCli && process.platform === 'win32' && !options.codexCliPath.toLowerCase().endsWith('.exe')) {
-        throw new Error('Windows requires --codex-cli-path pointing to the native codex.exe; npm .cmd shims are not supported.')
+      const profiles = options.codexProfiles && await selectCodexProfiles(options.codexProfiles)
+      if (options.codexProfiles === 'list') {
+        if (options.json) console.log(JSON.stringify({ profiles }))
+        else if (profiles?.length) console.log(profiles.join('\n'))
+        else process.stderr.write('No Codex profiles found. Check CODEX_HOME or ~/.codex.\n')
+        return
       }
+      if (options.codexCli) options.codexCliPath = await codexExecutable(options.codexCliPath)
+      const models = options.models.length ? options.models : ['']
+      const targets: DetectionTarget[] = profiles
+        ? profiles.flatMap(profile => models.map(model => ({ profile, model })))
+        : models.map(model => ({ model }))
       if (!options.input && !options.codexCli) {
         for (const model of options.models) requestEndpoint({ ...options.config, model })
       }
@@ -67,49 +76,34 @@ export async function runDetectionCommand(args: string[]) {
       }
       process.on('SIGINT', cancel)
       process.on('SIGTERM', terminate)
-      if (!options.json) display = createDisplay(options, bank.models.length, cancel, tokenizerBank)
-      const codexRequest = options.codexCli
-        ? (sampleOptions: Parameters<typeof requestCodexCliSample>[1], challenge: Parameters<typeof requestCodexCliSample>[2], signal: AbortSignal, update: Parameters<typeof requestCodexCliSample>[4]) =>
-            requestCodexCliSample(options.codexCliPath, sampleOptions, challenge, signal, update)
-        : undefined
-      if (!options.input && options.models.length > 1) {
-        const batchStartedAt = Date.now()
-        const entries: ModelDetectionEntry[] = []
-        for (let index = 0; index < options.models.length; index++) {
-          if (abort.signal.aborted) break
-          const model = options.models[index]
-          const modelOptions = { ...options, config: { ...options.config, model } }
-          display?.setBatch({ index: index + 1, total: options.models.length, model, startedAt: batchStartedAt, entries })
-          const state = await runDetection(modelOptions, bank, detector, next => display?.update(next), abort.signal, challenges, tokenizerBank, codexRequest)
-          entries.push({ model, state })
-          display?.setBatch({ index: index + 1, total: options.models.length, model, startedAt: batchStartedAt, entries })
-          if (display) display.update(state)
-          else if (state.tokenizerWarning) process.stderr.write(`Warning: ${state.tokenizerWarning}\n`)
-        }
-        const cancelled = entries.some(({ state }) => state.cancelled) || abort.signal.aborted
-        const serialized = serializeMultiResult(entries, options, bank, tokenizerBank, batchStartedAt)
-        if (options.output) await writeFile(options.output, serialized, { mode: 0o600 })
-        if (options.json) process.stdout.write(serialized)
-        const updateNotice = stopUpdateCheck?.()
-        await display?.finish(options.output, undefined, cancelled ? undefined : updateNotice)
-        display = undefined
-        if (cancelled) process.exitCode = process.exitCode || 130
-        else if (entries.some(({ state }) => state.rounds.some(round => round.error))) process.exitCode = 1
-      } else {
+      if (!options.json) display = createDisplay(options, targets[0], bank.models.length, cancel, tokenizerBank)
+      const batch = targets.length > 1
+      const startedAt = Date.now()
+      const entries: ModelDetectionEntry[] = []
+      for (const [index, target] of targets.entries()) {
+        if (batch && abort.signal.aborted) break
+        const progress = { index: index + 1, total: targets.length, ...target, startedAt, entries }
+        if (batch) display?.setBatch(progress)
+        const modelOptions = { ...options, config: { ...options.config, model: target.model } }
+        const codexRequest = options.codexCli ? requestCodexCliSample.bind(null, options.codexCliPath, target.profile) : undefined
         const state = options.input ? await analyzeInput(options, bank, detector, tokenizerBank)
-          : await runDetection(options, bank, detector, state => display?.update(state), abort.signal, challenges, tokenizerBank, codexRequest)
+          : await runDetection(modelOptions, bank, detector, next => display?.update(next), abort.signal, challenges, tokenizerBank, codexRequest)
+        entries.push({ ...target, state })
+        if (batch) display?.setBatch(progress)
         if (display) display.update(state)
         else if (state.tokenizerWarning) process.stderr.write(`Warning: ${state.tokenizerWarning}\n`)
-        const serialized = serializeResult(state, options, bank, tokenizerBank)
-        if (options.output) await writeFile(options.output, serialized, { mode: 0o600 })
-        if (options.json) process.stdout.write(serialized)
-        const updateNotice = stopUpdateCheck?.()
-        await display?.finish(options.output, undefined, state.cancelled ? undefined : updateNotice)
-        display = undefined
-        // Stopping only the trailing tokenizer probe keeps every round but still exits as a cancellation.
-        if (state.cancelled || abort.signal.aborted) process.exitCode = process.exitCode || 130
-        else if (state.rounds.some(round => round.error)) process.exitCode = 1
       }
+      const serialized = batch ? serializeMultiResult(entries, targets.length, options, bank, tokenizerBank, startedAt)
+        : serializeResult(entries[0], options, bank, tokenizerBank)
+      if (options.output) await writeFile(options.output, serialized, { mode: 0o600 })
+      if (options.json) process.stdout.write(serialized)
+      const updateNotice = stopUpdateCheck?.()
+      const cancelled = entries.some(({ state }) => state.cancelled) || (batch && abort.signal.aborted)
+      await display?.finish(options.output, undefined, cancelled ? undefined : updateNotice)
+      display = undefined
+      // Stopping only the trailing tokenizer probe keeps every round but still exits as a cancellation.
+      if (cancelled || abort.signal.aborted) process.exitCode = process.exitCode || 130
+      else if (entries.some(({ state }) => state.rounds.some(round => round.error))) process.exitCode = 1
     }
   } catch (error) {
     stopUpdateCheck?.()

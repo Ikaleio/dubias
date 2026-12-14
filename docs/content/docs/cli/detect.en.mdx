@@ -44,8 +44,11 @@ npx lmfpd@latest -a cc --tokenizer
 | --- | --- | --- |
 | `-b, --baseurl URL` | Base URL or complete endpoint. The CLI adds the endpoint path if it is missing | `$BASE_URL` |
 | `-k, --apikey KEY` | API key | `$API_KEY` |
-| `-m, --model MODEL` | Model to request. Accepts a comma-separated list or repeated `-m` flags to scan multiple models sequentially | `$MODEL` |
+| `-m, --model MODEL` | Model to request. Accepts a comma-separated list or repeated `-m` flags to scan multiple models sequentially | `$MODEL` outside profile mode |
 | `--codex-cli` | Sample through independent local `codex exec` processes instead of a compatible HTTP API | Off |
+| `-L, --codex-profiles` | List local Codex profile names without requests | Off |
+| `-P, --codex-profile NAME` | Select one or more profiles by name, comma-separated or repeated | Off |
+| `-A, --codex-profile-all` | Run every listed profile sequentially. Usage charges may apply | Off |
 | `--codex-cli-path PATH` | Codex executable. Implies `--codex-cli` | `$CODEX_CLI` or `codex` |
 | `-a, --api TYPE` | `responses`, `chatcompletion` (or `cc`), `message`, or `gemini`. Any prefix works | `responses` |
 | `-e, --effort LEVEL` | Reasoning effort, such as `low` or `high`, or a provider-specific value | Not sent |
@@ -79,7 +82,22 @@ The last `agent_message` is the scored reply. Tool calls, unknown items, CLI err
 
 Codex's system instructions and tool environment affect the number distribution. A result describes the model in the Codex CLI environment and is not a controlled comparison with a bare API sample. A report sets `request.transport` to `codex-cli`. Each sample's `transportSessionId` contains the Codex thread ID, which maps to the original session under `$CODEX_HOME/sessions/` (default `~/.codex/sessions/`). The CLI does not invent an unobservable `responseModel`.
 
-On Windows, `--codex-cli-path` must explicitly point to the native `codex.exe`. npm `.cmd` shims and bare `codex` command resolution are not supported.
+To use the same profile as `codex -p work`, run `fpd -P work`. Uppercase `-P` selects a profile. Lowercase `-p` controls sample concurrency.
+
+```sh
+fpd -L
+fpd -P work
+fpd -P work,backup -m gpt-6.2-sol -p 1
+fpd -A --output profiles.json
+```
+
+`-L` lists names from `$CODEX_HOME/<name>.config.toml` (default directory `~/.codex`) without reading file contents or sending requests. Use `-L --json` for a JSON object with a `profiles` array. Use separate profile files with Codex 0.134.0 or later. Legacy `[profiles.name]` tables are not scanned.
+
+`-P` and `-A` enable `--codex-cli` and pass each name to `codex exec --profile`. Codex resolves the provider, credentials and model. The CLI ignores `MODEL` in profile mode. Pass `-m` to override the configured model. Repeat `-P` or use commas to select multiple profiles. The CLI checks all names before sampling, skips duplicates and runs all requested models for each profile in order. Each combination uses three samples by default and may incur charges. Check `-L` before running `-A`.
+
+Reports include `request.profile` and set `request.model` to `null` when Codex chooses the model. Batch counters count profile and model combinations. A pre-turn warning about fallback metadata for a custom model is saved in `transportWarning` on the sample.
+
+On Windows the CLI looks for native `codex.exe` on `PATH`. You can also supply its path with `--codex-cli-path`. npm `.cmd` shims are unsupported.
 
 `--codex-cli` cannot be combined with an API address, API key, API protocol, service tier, `--no-stream`, image mode, tokenizer probing, or `--input`. These combinations fail before a process starts.
 
