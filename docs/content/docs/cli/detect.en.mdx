@@ -95,7 +95,7 @@ fpd -A --output profiles.json
 
 `-P` and `-A` enable `--codex-cli` and pass each name to `codex exec --profile`. Codex resolves the provider, credentials and model. The CLI ignores `MODEL` in profile mode. Pass `-m` to override the configured model. Repeat `-P` or use commas to select multiple profiles. The CLI checks all names before sampling, skips duplicates and runs all requested models for each profile in order. Each combination uses three samples by default and may incur charges. Check `-L` before running `-A`.
 
-Reports include `request.profile` and set `request.model` to `null` when Codex chooses the model. Batch counters count profile and model combinations. A pre-turn warning about fallback metadata for a custom model is saved in `transportWarning` on the sample.
+Reports include `request.profile` and set `request.model` to `null` when Codex chooses the model. Batch counters count profile and model combinations. Profile mode uses the same configuration validation as `codex -p`. Each sample records pre-turn warnings about ignored settings or fallback model metadata in `transportWarning`. Invalid TOML still fails the sample.
 
 On Windows the CLI looks for native `codex.exe` on `PATH`. You can also supply its path with `--codex-cli-path`. npm `.cmd` shims are unsupported.
 

@@ -95,7 +95,7 @@ fpd -A --output profiles.json
 
 `-P` 和 `-A` 自动启用 `--codex-cli`，把配置名传给 `codex exec --profile`。供应商、认证和模型由 Codex 解析。此时忽略环境变量 `MODEL`，可用 `-m` 覆盖配置中的模型。重复传入 `-P` 或用逗号分隔多个配置名，CLI 会在采样前检查所有名称并去重，再按配置顺序逐个检测指定的模型。每个配置与模型的组合默认采样三次，可能产生费用。建议先用 `-L` 确认范围，再运行 `-A`。
 
-报告的 `request.profile` 记录配置名。由 Codex 选择模型时，`request.model` 为 `null`。批量报告按配置与模型的组合计数。若 Codex 在回合开始前提示自定义模型使用了备用元数据，样本的 `transportWarning` 会保留这条警告。
+报告的 `request.profile` 记录配置名。由 Codex 选择模型时，`request.model` 为 `null`。批量报告按配置与模型的组合计数。配置模式沿用 `codex -p` 的默认配置校验方式。若 Codex 在回合开始前提示已忽略未知设置或自定义模型使用了备用元数据，样本的 `transportWarning` 会记录警告摘要。TOML 语法错误仍会导致采样失败。
 
 Windows 下自动在 `PATH` 中查找原生 `codex.exe`。也可以用 `--codex-cli-path` 指定路径。不支持 npm 的 `.cmd` 启动脚本。
 

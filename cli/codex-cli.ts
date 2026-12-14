@@ -8,6 +8,7 @@ import { parseNumbers } from '@lmfpd/shared/fingerprint-core.js'
 import type { Challenge } from '@lmfpd/shared/types'
 
 const metadataFallback = /^Model metadata for `[^`\r\n]+` not found\. Defaulting to fallback metadata; this can degrade performance and cause issues\.$/
+const ignoredSettings = /^Codex is ignoring \d+ unrecognized configuration settings?\. Check for typos or deprecated settings\.(?=\r?\n|$)/
 const profileSuffix = '.config.toml'
 const validProfile = /^[a-zA-Z0-9_-]+$/
 const codexHome = () => process.env.CODEX_HOME ? resolve(process.env.CODEX_HOME) : join(homedir(), '.codex')
@@ -89,14 +90,14 @@ export async function requestCodexCliSample(
     signal.throwIfAborted()
     directory = await mkdtemp(join(tmpdir(), 'fpd-codex-cli-'))
     const args = [
-      'exec', '--strict-config', '--json', '--skip-git-repo-check',
+      'exec', '--json', '--skip-git-repo-check',
       '--sandbox', 'read-only', '--color', 'never', '--cd', directory,
       '-c', 'tools.web_search=false',
     ]
     if (profile) {
       await checkProfile(profile)
       args.push(`--profile=${profile}`)
-    }
+    } else args.push('--strict-config')
     if (options.config.model) args.push('--model', options.config.model)
     if (options.config.effort) args.push('-c', `model_reasoning_effort=${JSON.stringify(options.config.effort)}`)
     args.push('-')
@@ -133,6 +134,7 @@ export async function requestCodexCliSample(
 
     let finalText = '', turnStarted = false, turnCompleted = false
     const errors: string[] = []
+    const warnings = new Set<string>()
     for (const [index, line] of result.stdout.split('\n').entries()) {
       if (!line.trim()) continue
       let event: Record<string, unknown>
@@ -157,18 +159,27 @@ export async function requestCodexCliSample(
         else if (item.type === 'reasoning') continue
         else if (item.type === 'error') {
           const message = typeof item.message === 'string' ? item.message : 'Codex CLI item failed.'
-          // Codex emits this advisory as an error item before starting a custom model's turn.
-          if (profile && !turnStarted && !turnCompleted && metadataFallback.test(message)) sample.transportWarning = cleanText(message)
+          // Match normal codex -p startup. Codex reports these advisories as error items.
+          // Only keep the summary of ignored settings since details include local paths.
+          const advisory = metadataFallback.test(message) ? message : ignoredSettings.exec(message)?.[0]
+          if (profile && !turnStarted && !turnCompleted && advisory) warnings.add(cleanText(advisory))
           else errors.push(cleanText(message))
         } else errors.push(`Unexpected Codex CLI item type: ${String(item.type ?? 'missing')}.`)
       }
     }
+    if (warnings.size) sample.transportWarning = [...warnings].join(' ')
     const numbers = parseNumbers(finalText) as number[]
     sample.rawText = finalText
     sample.text = finalText
     sample.count = numbers.length
     if (signal.aborted) throw new Error('Cancelled.')
     if (result.timedOut) throw new Error(`Timed out after ${options.timeoutMs / 1000}s waiting for codex exec.`)
+    // Put the cause first in narrow terminals. TOML source lines can contain credentials.
+    const configError = /Error loading config\.toml:\s*([^\r\n]+\.toml):(\d+):(\d+): ([^\r\n]+)/.exec(result.stderr)
+    if (result.code !== 0 && configError) {
+      const [, file, line, column, detail] = configError
+      throw new Error(`Codex config: ${detail} (${file}:${line}:${column})`)
+    }
     if (result.code !== 0) errors.unshift(`codex exec exited with status ${result.code ?? result.signal ?? 'unknown'}.`)
     if (!turnCompleted) errors.push('Codex CLI did not complete its turn.')
     if (!finalText) errors.push('Codex CLI returned no final agent message.')
