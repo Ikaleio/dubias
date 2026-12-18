@@ -1,10 +1,10 @@
 ---
 title: API
-description: 四种语言的函数对照、检测参数、取样规则、结果字段和错误处理。
+description: SDK 函数对照、检测参数、取样规则、结果字段和错误处理。
 icon: SquareFunction
 ---
 
-四种语言的函数一一对应，结果字段名也相同。TypeScript、Rust 和 Python 的字段名和 JSON 一样用 snake_case；Go 的结构体字段用 Go 的命名，序列化成 JSON 后和其他语言相同。
+各 SDK 的结果字段一致。TypeScript、Rust 和 Python 的字段名和 JSON 一样用 snake_case；Go 的结构体字段用 Go 的命名，序列化成 JSON 后和其他语言相同。
 
 ## 函数 [#functions]
 
@@ -212,3 +212,18 @@ result = detector.detect(base_url, api_key, model,
 ## 取消
 
 TypeScript 的 `detect` 用 `options.signal` 取消，Go 的 `Detect` 和 `RequestSample` 跟随 `ctx`。取消时，进行中的请求立即中止，还没发出的挑战不再发送，样本状态为 `cancelled`，这一轮不评分。Rust 和 Python 的 `detect` 不能中途取消，只能靠 `timeout` 结束卡住的请求，所以在这两种语言里把 `timeout` 设为 0 时，一个连上后不返回数据的请求会让 `detect` 和 `request_sample` 永久阻塞。
+
+## .NET 10
+
+使用 `Lmfpd.Detector`。公共记录的属性采用 PascalCase。将 `JsonSerializerOptions.PropertyNamingPolicy` 设为 `JsonNamingPolicy.SnakeCaseLower` 即可输出共用的 JSON 格式。
+
+| 方法 | 用法 |
+| --- | --- |
+| `detector.Analyze(Output[] outputs, bool strict = false)` | 传入一到三条 `new Output(text, expectedCount)` 记录。输入无效时抛出 `ArgumentException`。 |
+| `Detector.ParseNumbers(text)` | 提取最长有效数字序列。 |
+| `Detector.GenerateChallenges(count)` | 生成一到三道挑战。也可用 `Detector.GenerateChallenge(300)` 指定 292 到 332 之间的长度。 |
+| `Detector.BuildRequest(config, prompt)` | 生成带认证信息的请求，不发送。请保护请求头。 |
+| `Detector.RequestSampleAsync(config, challenge)` | 发送一道挑战，返回 `Sample`。失败原因见 `Sample.Error`。 |
+| `detector.DetectAsync(config, onSample, cancellationToken)` | 取样并评分，按顺序调用进度回调。取消后停止取样，跳过评分。 |
+
+`new DetectConfig(baseUrl, apiKey, model)` 默认用流式 Responses 并行采样三次。只有最后两个方法发出 HTTP 请求。等待首个 SSE 字节或解析完整 JSON 的超时默认是 120 秒。可用取消令牌限制整轮耗时。

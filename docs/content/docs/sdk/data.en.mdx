@@ -4,7 +4,9 @@ description: The SDKs download the detector at runtime. Sources, local folders, 
 icon: CloudDownload
 ---
 
-No SDK package contains reference data. The SDK downloads `shared_detector.bin` at runtime. The December 19, 2026 build is about 7.5 MB compressed and 12.5 MB uncompressed. The cache refreshes automatically after a bank update. The scoring algorithm ships with the SDK. Starting with 0.4.0, all four SDKs use the new [shortlist ranking](../principles/ranking.mdx). It weights each candidate equally and compares lagged pairs, consecutive triples and changes in step size. Update both the SDK and the reference data. With this data build, 0.3.0 still runs the original reranker and 0.2.x uses only the first pass. Each version uses its own calibration temperature.
+No SDK package contains reference data. The TypeScript, Rust, Go and Python SDKs download `shared_detector.bin` at runtime. The December 19, 2026 build is about 7.5 MB compressed and 12.5 MB uncompressed. The cache refreshes automatically after a bank update. The scoring algorithm ships with the SDK. Starting with 0.4.0, these four SDKs use the new [shortlist ranking](../principles/ranking.mdx). It weights each candidate equally and compares lagged pairs, consecutive triples and changes in step size. Update both the SDK and the reference data. With this data build, 0.3.0 still runs the original reranker and 0.2.x uses only the first pass. Each version uses its own calibration temperature.
+
+**.NET 10** loads data from a local directory with `Detector.Load("data")` or from two open streams with `Detector.Load(bankStream, detectorStream)`. Both streams remain open. Supply `unified_bank.json` and `shared_detector.bin` from the same build. Check `detector.BuiltAt` for its timestamp. The download and cache settings below apply to TypeScript, Rust, Go and Python.
 
 A load takes three settings: where the data comes from (`source`), where downloaded data is cached (`cache`), and how often the cache is checked for updates (`ttl`).
 

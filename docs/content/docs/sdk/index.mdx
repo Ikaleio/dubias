@@ -1,12 +1,12 @@
 ---
 title: SDK
-description: 在 TypeScript、Rust、Go 和 Python 程序里给回答评分、生成挑战，或检测一个 API 渠道。
+description: 在 TypeScript、Rust、Go、Python 和 .NET 程序里给回答评分、生成挑战，或检测一个 API 渠道。
 icon: Package
 ---
 
 import { CloudDownload, SquareFunction } from 'lucide-react'
 
-SDK 把检测器放进你自己的程序：给已经收集的回答评分，生成随机挑战，或者向一个 API 渠道发一轮挑战再评分。四种语言提供同样的功能：
+SDK 把检测器放进你自己的程序：给已经收集的回答评分，生成随机挑战，或者向一个 API 渠道发一轮挑战再评分。各语言都支持以下功能。
 
 - **离线评分**：给一到三条回答评分，结果和 `fpd --input FILE --json` 相同。
 - **生成挑战**：和网页、命令行用同一个生成器，每道挑战随机选语言和措辞，要求 292–332 个整数。
@@ -41,7 +41,21 @@ pip install lmfpd
 
 TypeScript 版在 Node.js 22+ 和 Bun 1.4.4+ 上运行，打包后没有依赖。Rust 版的调用都是阻塞的。Go 版要求 Go 1.23+。从 0.2.1 或更早版本升级时，请把旧模块路径 `github.com/Ikaleio/lm-detector/sdk/go` 改为 `github.com/Ikaleio/dubias/sdk/go`。Python 版要求 Python 3.10+，依赖 `httpx` 和 NumPy。下载数据时优先用标准库的 `compression.zstd`。Python 3.14 以前会自动安装 `zstandard`，如果所用的 Python 3.14+ 发行版缺少该可选模块，需另装 `zstandard`。
 
-安装包里不带参考数据。第一次加载时，SDK 下载约 7.5 MB 的压缩数据并缓存，后续参考数据自动更新，评分算法的更新需要对应版本的 SDK，见[参考数据](./data.mdx)。
+安装包里不带参考数据。TypeScript、Rust、Go 和 Python 首次加载时下载约 7.5 MB 的压缩数据并缓存，后续参考数据自动更新，评分算法的更新需要对应版本的 SDK，见[参考数据](./data.mdx)。
+
+### .NET 10
+
+在本地仓库中添加对 `sdk/dotnet/Lmfpd.csproj` 的项目引用。项目内嵌挑战模板和 WebAssembly 重排内核，使用 Wasmtime 执行重排。.NET SDK 从本地加载[参考数据](./data.mdx)，不会自动下载或缓存。
+
+```csharp
+using Lmfpd;
+
+var detector = Detector.Load("data");
+var result = detector.Analyze([
+    new Output(reply1, 300), new Output(reply2, 311), new Output(reply3, 296)
+]);
+Console.WriteLine($"{result.Decision} {result.Prediction} {result.Probability}");
+```
 
 ## 给回答评分
 
@@ -182,4 +196,4 @@ Go 和 Python SDK 分别用 Go 和 NumPy 做重排。TypeScript SDK 内嵌由 Ru
 
 ## 结果一致性
 
-四种语言的实现都对照同一组测试数据检查：数字解析、请求构造、13 种流式和 JSON 响应的处理，以及 14 组评分结果。评分结果的相对误差不超过 10⁻⁹，文字和状态必须完全相同。在仓库里运行 `bun run sdk:check` 会依次检查四种语言。
+各 SDK 用同一组数据检查数字解析、请求构造、13 种流式和 JSON 响应的处理，以及 14 组评分结果。评分结果的相对误差不超过 10⁻⁹，文字和状态必须完全相同。在仓库根目录运行 `bun run sdk:check` 检查 TypeScript、Rust、Go 和 Python。运行 `dotnet run --project sdk/dotnet/Conformance -c Release -- sdk/conformance data` 检查 .NET 10。
