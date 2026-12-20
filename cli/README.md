@@ -1,6 +1,6 @@
 # Dubias CLI
 
-Dubias uses Ink for live detection, standalone tokenizer probing, reference collection, and enrollment. The published package runs with Node.js 22+ or Bun 1.4.4+ and does not require a repository checkout. Detection shows candidate rankings and repeated results; collection shows setup, request progress, saved evidence, and enrollment previews. Compatible terminals display `lm.ikale.io` as a clickable link in the detection header.
+Dubias uses Ink for live detection, standalone tokenizer probing, reference collection, and enrollment. The published package runs with Node.js 22+ or Bun 1.5.0+ and does not require a repository checkout. Detection shows candidate rankings and repeated results; collection shows setup, request progress, saved evidence, and enrollment previews. Compatible terminals display `lm.ikale.io` as a clickable link in the detection header.
 
 The full documentation, in English and Chinese, is at [lm.ikale.io/docs/en/cli](https://lm.ikale.io/docs/en/cli).
 
