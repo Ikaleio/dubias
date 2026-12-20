@@ -1,6 +1,6 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronDown, Copy, Loader2, MoreVertical, TriangleAlert } from 'lucide-react'
+import { Check, ChevronDown, Copy, Loader2, MoreVertical, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -19,6 +19,8 @@ import type { Throughput } from '@lmfpd/shared/throughput'
 export interface SampleUI {
   text: string
   state: 'idle' | SampleState
+  /** Set only for replies collected through the site proxy with domain statistics enabled. */
+  apiHost?: string
   draftText?: string
   errorCode?: ErrorCode
   httpStatus?: number
@@ -70,15 +72,20 @@ interface SampleCardProps {
   onResample: () => void
   onStop: () => void
   onShowError: () => void
+  onCopied?: () => void
+  poll?: ReactNode
   onCollapse?: () => void
   anomalous?: boolean
 }
 
-export function SampleCard({ index, challenge, sample, mode, canSample, locked, onChange, onResample, onStop, onShowError, onCollapse, anomalous }: SampleCardProps) {
+export function SampleCard({ index, challenge, sample, mode, canSample, locked, onChange, onResample, onStop, onShowError, onCopied, poll, onCollapse, anomalous }: SampleCardProps) {
   const i18n = useI18n()
   const { t, number } = i18n
   const replyId = useId()
   const replyRef = useRef<HTMLTextAreaElement>(null)
+  const [confirmation, setConfirmation] = useState<{ challenge: Challenge } | null>(null)
+  const copied = confirmation?.challenge === challenge
+  const CopyIcon = copied ? Check : Copy
   const busy = isBusyState(sample.state)
   const visibleText = sample.draftText ?? sample.text
   const count = parseNumbers(visibleText).length
@@ -95,20 +102,29 @@ export function SampleCard({ index, challenge, sample, mode, canSample, locked, 
   )
   const min = minimumNumbers(challenge.expected_count)
   const promptNote = t('detect.promptNote')
-  const { smooth, reduced } = useMotionPreset()
+  const { smooth, snappy, reduced } = useMotionPreset()
 
   useLayoutEffect(() => {
     const reply = replyRef.current
     if (reply && mode === 'api' && (busy || sample.state === 'done' || sample.state === 'capped')) reply.scrollTop = reply.scrollHeight
   }, [visibleText, mode, busy, sample.state])
 
+  useEffect(() => {
+    if (!confirmation) return
+    const timeout = window.setTimeout(() => setConfirmation(null), 2000)
+    return () => window.clearTimeout(timeout)
+  }, [confirmation])
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(challenge.prompt)
-      toast.success(t('detect.copied', { n: index + 1 }))
     } catch {
+      setConfirmation(null)
       toast.error(t('detect.copyFailed'))
+      return
     }
+    setConfirmation({ challenge })
+    onCopied?.()
   }
 
   return (
@@ -142,25 +158,43 @@ export function SampleCard({ index, challenge, sample, mode, canSample, locked, 
       <div className="flex flex-col gap-1">
         <div className="flex h-6 items-center justify-between">
           <span className="text-meta text-muted-foreground">{t('detect.prompt')}</span>
-          <Button variant="ghost" size="sm" className="h-6 px-2 text-primary hover:text-primary" onClick={copy}>
-            <Copy data-icon="inline-start" />
-            {t('detect.copy')}
+          <Button variant="ghost" size="sm" onClick={copy}
+            className={cn('h-6 px-2', copied ? 'text-success hover:text-success' : 'text-primary hover:text-primary')}>
+            <CopyIcon data-icon="inline-start" aria-hidden />
+            <span className="grid" aria-live="polite" aria-atomic="true">
+              <span className={cn('col-start-1 row-start-1', copied && 'invisible')}>{t('detect.copy')}</span>
+              <span className={cn('col-start-1 row-start-1', !copied && 'invisible')}>{t('detect.copied')}</span>
+            </span>
           </Button>
         </div>
-        <div className="relative">
-          <AnimatePresence initial={false} mode="popLayout">
-            <motion.div
-              key={challenge.id}
-              initial={reduced ? false : { opacity: 0, y: 8, filter: 'blur(4px)' }}
-              animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
-              exit={{ opacity: 0, y: -8, filter: 'blur(4px)' }}
-              transition={{ ...smooth, delay: reduced ? 0 : index * 0.06 }}
-            >
-              <PromptText text={challenge.prompt} />
-            </motion.div>
+        {/* The original prompt reserves its space while the optional question is visible. */}
+        <div className="grid min-w-0 grid-cols-1">
+          <motion.div className="relative col-start-1 row-start-1 flex min-w-0 flex-col gap-1"
+            inert={!!poll} initial={false} animate={{ opacity: poll ? 0 : 1 }}
+            transition={reduced ? snappy : { duration: 0.1, delay: poll ? 0 : 0.1 }}>
+            <AnimatePresence initial={false} mode="popLayout">
+              <motion.div
+                key={challenge.id}
+                initial={reduced ? false : { opacity: 0, y: 8, filter: 'blur(4px)' }}
+                animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
+                exit={{ opacity: 0, y: -8, filter: 'blur(4px)' }}
+                transition={{ ...smooth, delay: reduced ? 0 : index * 0.06 }}
+              >
+                <PromptText text={challenge.prompt} />
+              </motion.div>
+            </AnimatePresence>
+            {promptNote && <p className="text-meta text-muted-foreground">{promptNote}</p>}
+          </motion.div>
+          <AnimatePresence key={challenge.id}>
+            {poll && <motion.div key="poll" className="col-start-1 row-start-1 flex min-w-0 flex-col gap-1 overflow-clip"
+              initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0, transition: reduced ? snappy : { duration: 0.1 } }}
+              transition={reduced ? snappy : { height: snappy, opacity: { duration: 0.14, delay: 0.1 } }}>
+              {poll}
+              <p className="mt-auto text-body text-muted-foreground">{t('detect.pollLength', { count: number(challenge.expected_count) })}</p>
+            </motion.div>}
           </AnimatePresence>
         </div>
-        {promptNote && <p className="text-meta text-muted-foreground">{promptNote}</p>}
       </div>
       <div className="h-px bg-border" />
       <div className="flex min-h-0 flex-col gap-1">

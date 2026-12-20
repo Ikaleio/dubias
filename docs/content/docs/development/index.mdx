@@ -61,7 +61,10 @@ icon: Code
 - 网站没有入库功能，也不合并或重建参考数据。
 - 界面和文档站按需加载 Twemoji Country Flags 字体，覆盖国旗字符，补齐 Windows 浏览器的国旗显示。字体优先从 jsDelivr 加载固定版本 `country-flag-emoji-polyfill@0.1.10`，加载失败时回退到站内副本。原始项目为 [Twemoji](https://github.com/twitter/twemoji)，字体图案按 CC BY 4.0 分发，完整许可随站点放在 `fonts/twemoji-country-flags-LICENSE.txt`。
 - 构建前的 `scripts/sync-data.ts` 校验并脱敏正式数据，把参考库、派生库与检测器压缩成 zstd 静态分段，并生成数据清单。
-- 生产构建按 `telemetry.json` 加载自托管的 Rybbit 脚本。API 模式每次检测发送 `detect`，记录请求的模型 `model`、排名第一的模型 `top` 和结果 `outcome`。检测结果与请求模型匹配并达到置信阈值时，另发带 `model` 的 `detect-genuine`。按模型计算两者之比可得真货率。检测页的两个赞助文字按位置 `slot`（提示条 `promo`、结果区 `result`）记录：每次出现且至少一半进入视口时发送一次 `sponsor-view`，每次点击（含中键）发送 `sponsor-click`；按 `slot` 计算两者之比即点击率。
+- 生产构建按 `telemetry.json` 加载自托管的 Rybbit 脚本。API 检测统计开启时，每次符合条件的检测发送 `detect`，记录请求的模型 `model`、排名第一的模型 `top` 和结果 `outcome`。检测结果与请求模型匹配并达到置信阈值时，另发带 `model` 的 `detect-genuine`。两种事件都带有 `detector_version`（本次评分使用的 `model_version.base_sha256`）和 `web_commit`（网页构建的短提交号）。字段无法取得时记为 `unknown`。按相同的请求模型和版本分组，用 `detect-genuine` 次数除以 `detect` 次数可得高置信匹配率。
+- 两种 API 事件均要求 `api_host_hash`。将固定前缀 `dubias:api-host:v1:` 和不含端口、去掉末尾点的规范域名拼接，按 UTF-8 编码后取 SHA-256 的小写十六进制值。所有采纳的样本须通过本站代理从同一接口域名、同一请求模型取得。采纳了手动编辑的回复、来源混杂或缺失、哈希计算失败时均跳过这两种事件。取样与发送时都会检查开关。
+- 手动模式下，每组第三条提示词首次复制成功时有 10% 概率展示选填问题，展示记为 `manual-poll-view`。选完两项并运行检测后才发 `detect-manual`，其中 `source` 为自报来源（`codex`、`claude_code`、`antigravity`、`grokbot` 或 `other`），`model` 为预期模型（不确定时记为 `unknown`），另带 `top` 和 `outcome`。选“不是官方订阅”会直接收起问题，不记录该选择。自报来源不能验证订阅身份。手动事件不参与 API 匹配率统计。三种检测事件均带有上述版本字段和数字字段 `used_outputs`，后者为评分器采纳的回复数（0–3）。
+- 检测页的两个赞助文字按位置 `slot`（提示条 `promo`、结果区 `result`）记录：每次出现且至少一半进入视口时发送一次 `sponsor-view`，每次点击（含中键）发送 `sponsor-click`；按 `slot` 计算两者之比即点击率。
 
 ## 本文档
 

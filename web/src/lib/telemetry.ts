@@ -1,30 +1,45 @@
 import type { Analysis } from '@lmfpd/shared/types'
 import { NORMAL_CONFIDENCE_THRESHOLD } from '@/lib/result-confidence'
 import { canonicalModel, isModelMatch } from '@/lib/use-model-match-celebration'
+import { apiHostHash, apiStatsEnabled, detectionStatsEnabled } from '@/lib/detection-stats'
+
+type EventProperties = Record<string, string | number>
 
 declare global {
   interface Window {
     /** Rybbit tracker, injected only by the production build. */
-    rybbit?: { event(name: string, properties: Record<string, string>): void }
+    rybbit?: { event(name: string, properties: EventProperties): void }
   }
 }
 
-export function trackEvent(name: string, properties: Record<string, string>) {
-  if (window.rybbit) window.rybbit.event(name, properties)
+export function trackEvent(name: string, properties: EventProperties) {
+  // Check again at dispatch in case the user opted out while hashing or waiting for the tracker.
+  const send = () => {
+    if ((name === 'detect' || name === 'detect-genuine') && (!apiStatsEnabled() || !properties.api_host_hash)) return
+    if ((name === 'detect-manual' || name === 'manual-poll-view') && !detectionStatsEnabled()) return
+    window.rybbit?.event(name, properties)
+  }
+  if (window.rybbit) send()
   else if (import.meta.env.PROD && document.readyState !== 'complete') {
-    window.addEventListener('load', () => window.rybbit?.event(name, properties), { once: true })
+    window.addEventListener('load', send, { once: true })
   }
 }
 
 /**
- * Counts one API-mode detection under the requested model in reference-bank form.
+ * A manual poll answer is self-reported and must stay out of the API match rate.
  * `top` is the first-ranked model (`unscorable` or `not_model` when nothing was ranked); `outcome` is
  * `match` (confident top equals the requested model), `mismatch` (confident top is another model),
  * `low` (top below normal confidence), `not_model` (the replies do not look like a language model's) or
  * `unscorable`. Crossing `model` with `top` gives the A→B spread.
- * A `match` also counts as `detect-genuine`, so the genuine rate per model is `detect-genuine / detect`.
+ * API matches also count as `detect-genuine`. A manual answer of "not sure" cannot be a mismatch.
  */
-export function trackDetection(requested: string, analysis: Analysis) {
+export async function trackDetection(requested: string, analysis: Analysis, origin: { source: string } | { apiHost: string }) {
+  // The page and the detector can be cached independently.
+  const context = {
+    used_outputs: analysis.used_outputs,
+    detector_version: analysis.model_version?.base_sha256 ?? 'unknown',
+    web_commit: __BUILD__.commit ?? 'unknown',
+  }
   const model = canonicalModel(requested)
   const first = analysis.decision === 'unscorable' ? undefined : analysis.results[0]
   const confidence = first?.probability ?? null
@@ -33,7 +48,14 @@ export function trackDetection(requested: string, analysis: Analysis) {
   const outcome = !first ? empty
     : genuine ? 'match'
       : confidence === null || !Number.isFinite(confidence) || confidence < NORMAL_CONFIDENCE_THRESHOLD ? 'low'
-        : 'mismatch'
-  trackEvent('detect', { model, top: first ? canonicalModel(first.model) : empty, outcome })
-  if (genuine) trackEvent('detect-genuine', { model })
+        : 'source' in origin && model === 'unknown' ? 'unknown' : 'mismatch'
+  const properties = { model, top: first ? canonicalModel(first.model) : empty, outcome, ...context }
+  if ('source' in origin) {
+    trackEvent('detect-manual', { ...properties, source: origin.source })
+  } else {
+    const hash = await apiHostHash(origin.apiHost)
+    if (!hash) return
+    trackEvent('detect', { ...properties, api_host_hash: hash })
+    if (genuine) trackEvent('detect-genuine', { model, ...context, api_host_hash: hash })
+  }
 }

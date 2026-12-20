@@ -1,0 +1,59 @@
+import { useEffect, useState } from 'react'
+import { isLocalApiUrl } from '@lmfpd/shared/api-url'
+import { connectionSetting, type ConnectionMode } from '@/lib/route'
+
+const key = 'dubias-detection-stats'
+let storageFailed = false
+
+// One preference for the browser, independent of saved and imported API profiles.
+export function detectionStatsEnabled(): boolean {
+  try { return !storageFailed && localStorage.getItem(key) !== 'off' }
+  catch { return false }
+}
+
+/** Auto may fall back to the site proxy. Each reply still has to come through that proxy. */
+export function allowsApiStats(mode: ConnectionMode) {
+  return mode === 'site' || mode === 'auto'
+}
+
+export function apiStatsEnabled() {
+  return allowsApiStats(connectionSetting().mode) && detectionStatsEnabled()
+}
+
+export function useDetectionStats() {
+  const [enabled, setEnabled] = useState(detectionStatsEnabled)
+  useEffect(() => {
+    const refresh = () => setEnabled(detectionStatsEnabled())
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [])
+
+  function change(next: boolean) {
+    try {
+      localStorage.setItem(key, next ? 'on' : 'off')
+      storageFailed = false
+    } catch { storageFailed = true }
+    setEnabled(detectionStatsEnabled())
+  }
+  return [enabled, change] as const
+}
+
+export function apiHostname(baseUrl: string): string | undefined {
+  try {
+    const url = new URL(baseUrl)
+    const host = url.hostname.replace(/\.$/, '')
+    if (url.protocol !== 'https:' || url.username || url.password || isLocalApiUrl(url)) return
+    if (host.startsWith('[') || /^[\d.]+$/.test(host) || /\.(?:localdomain|corp|intranet|home|arpa|test|invalid|onion)$/.test(host)) return
+    return host
+  } catch { return }
+}
+
+export async function apiHostHash(host: string): Promise<string | undefined> {
+  if (!apiStatsEnabled()) return
+  try {
+    // Stable public salt for this project. This groups hosts and does not anonymize known domains.
+    const input = new TextEncoder().encode('dubias:api-host:v1:' + host)
+    const hash = await crypto.subtle.digest('SHA-256', input)
+    return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('')
+  } catch { return }
+}

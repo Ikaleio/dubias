@@ -1,7 +1,7 @@
 ---
 name: dubias-design
 description: 用于 Dubias 的网页工具界面（多卡片工作台、数据长列表、主从浏览）、文档站长文页、浏览器导出的结果图片和链接预览图。读者是逐条核对数字、标识符和百分比的技术用户；目标是中性灰阶表面、单一蓝色强调、像素指纹装饰和无回弹弹簧动效，中英文混排，浅色与深色主题。
-version: 2026-12-16
+version: 2026-12-21
 ---
 
 ## 1. 范围与优先级
@@ -51,6 +51,8 @@ version: 2026-12-16
 - [SHOULD] 命令片段用 `fp-cli-command`，可执行名和参数为 primary 600 字重。点击命令复制全文并用 toast 反馈。`fp-cli-links` 依次放 CLI 用法和 SDK 文档两个 primary 文字链接，间隔 12px。
 - [SHOULD] 卡片网格 1024px 起为三列等宽，1024px 以下为一列。
 - [SHOULD] 输入卡片 `SampleCard` 自上而下：标题行（`text-card-title` 编号标题、状态徽标、更多菜单）、参考原文（默认显示四行，可展开全文）、输入区、底部 `text-meta` 计数。
+- [SHOULD] 卡内可跳过的选择区与参考原文共用一个网格位置。原文保留占位，切换时先淡出再淡入，短按钮按内容换行。关闭入口靠右，长期隐藏入口在末行。选择区不覆盖输入区，不自动聚焦，不改变结果摘要。（来源：2026-12-21 手动检测交互要求。）
+- [SHOULD] 选择区内的长列表用 `PollModelPicker`。浮层在触发按钮上方，搜索栏固定在顶部，下面的候选列表独立滚动。过滤后保持搜索栏原位。当前项使用 `accent` 表面和 `accent-foreground` 文字。
 - [SHOULD] 输入区 `fp-reply` 固定 12rem 高，保留原始换行，内容超出时在区内滚动，不随内容增高，不可拖拽改变大小；空白等待区保持同一高度。流式追加文本时滚到底部，手动编辑时跟随光标。
 - [SHOULD] 操作行左侧是次要链接 `fp-star-link`，右侧是操作栏 `fp-actionbar`，两端与网格左右边缘对齐，同高 36px。
 - [SHOULD] 768px 以下操作栏固定在视口底部（最小高 64px，避开 safe-area-inset-bottom），页面底部留出同样的空间；次要链接留在内容流末尾。
@@ -121,8 +123,9 @@ version: 2026-12-16
 
 ### 链接预览图
 
-- [MUST] 1200×630，深色主题。顶部一行：左侧品牌，右侧主机名（22px，muted-foreground）。中间垂直居中依次为分组行、标题、描述。底部为 128px 高的数字雨像素带，上边 2px border 分隔：`rain` 效果，每格 8px，muted-foreground/30，`mask-image: linear-gradient(90deg, transparent 25%, #000 70%)` 向左渐隐。
-- [SHOULD] 字号只用于预览图：品牌为顶栏尺寸的 1.5 倍（指纹 48px、标题 21px、署名 18px）；分组行 24px、行高 1.4、muted；标题 68px、行高 1.12、600 字重、`text-balance`，最多 2 行；描述 30px、行高 1.5、muted、`text-pretty`，最多 2 行。（决策：预览图在链接卡片里约缩小到 0.4 倍，字号需要放大。来源：2026-10-02 预览图改版时确定。）
+- [MUST] 检测站首页分享图使用 1200×630 深色画布。左上角为网站头像与两行品牌署名，左侧中部为两行标题和两行说明，左下角为主机名。右边的 PixelFingerprint 按 32×32 网格绘制，每格 14px。标题 94px，说明 32px，主机名 26px。（来源：2026-12-21 用户要求首页头像与像素指纹。）
+- [MUST] 文档页预览图为 1200×630，深色主题。顶部一行：左侧品牌，右侧主机名（22px，muted-foreground）。中间垂直居中依次为分组行、标题、描述。底部为 128px 高的数字雨像素带，上边 2px border 分隔：`rain` 效果，每格 8px，muted-foreground/30，`mask-image: linear-gradient(90deg, transparent 25%, #000 70%)` 向左渐隐。
+- [SHOULD] 文档页预览图的字号：品牌为顶栏尺寸的 1.5 倍（指纹 48px、标题 21px、署名 18px）；分组行 24px、行高 1.4、muted；标题 68px、行高 1.12、600 字重、`text-balance`，最多 2 行；描述 30px、行高 1.5、muted、`text-pretty`，最多 2 行。（决策：预览图在链接卡片里约缩小到 0.4 倍，字号需要放大。来源：2026-10-02 预览图改版时确定。）
 - [MUST] 限制行数的文字同时使用 `line-clamp-*` 和 `text-ellipsis`，截断处显示省略号。
 - [MUST] 文字框离左右边缘至少 48px、离上下边缘至少 20px，文字框之间不重叠，装饰不压在文字上。检查方法：对全部预览图用 Takumi `measure()` 比较文字框与装饰框。
 - [SHOULD] 分组行显示页面所在的上级分组，用“ / ”连接；末级分组与标题相同时不显示它；没有分组或没有描述时，不输出对应的行。
@@ -183,7 +186,7 @@ version: 2026-12-16
 - [SHOULD] 空状态、未找到、无法评分：`Empty` 加 `static` 像素效果；载入失败时改用 destructive/35，并给出重试按钮。
 - [SHOULD] 错误：字段错误用 `FieldError`；区块级错误用 `Alert variant="destructive"`；需要注意的整行提示用 `Alert variant="warning"`；原始错误详情放在用户主动打开的 `Dialog` 里。
 - [SHOULD] 禁用：50% 不透明度、`not-allowed` 光标；运行中被锁定的区域整体禁用，不隐藏。
-- [SHOULD] 复制、保存等即时操作用 `Sonner` toast 反馈结果。
+- [SHOULD] 样本提示词复制成功时，原按钮短暂显示 `Check` 和“已复制”，用 `success` 色。两种文案共用网格位置，按钮宽度保持不变。复制失败和其他即时操作用 `Sonner` toast 反馈。（来源：2026-12-21 提示词复制反馈要求。）
 - [SHOULD] 请求读者行动的 toast 用 `toastWithStar` 的 `fp-star-toast`：外观与 Sonner 默认 toast 相同（`popover` 表面、1px 边框、`--radius`、13px 文字，成功时标题前加 `CircleCheck`）；文字下方右对齐一行操作，依次为 muted ghost `sm` 的拒绝、ghost `sm` 的忽略，最右为 `fp-star-link[data-size="sm"]`。拒绝和忽略的文案写明各自的隐藏时长（一周、一次）。读者点过 Star 入口后，同一操作只显示普通 toast；拒绝后一周内也是如此。（来源：2026-10-06 用户要求 Star 请求带忽略和拒绝按钮，并给出两者的文案。）
 - [SHOULD] 须知弹窗用 `DisclaimerDialog`：短说明宽 `sm:max-w-md`，带确认题的长表单宽 `sm:max-w-xl`，不显示右上角关闭按钮。标题下一句 muted 说明，正文为前景色 `text-body` 要点列表。弹窗高度最多为视口动态高度减 32px，正文独立滚动，标题和底部操作区保持可见。`DialogFooter` 的次要操作用 `outline` 链接，primary 确认按钮在最右；短说明初始焦点放确认按钮，长表单放标题。（来源：2026-11-02 用户要求首次访问免责提示和简体中文加强阅读确认。）
 - [SHOULD] 确认题使用原生 `fieldset`、`legend` 和单选框，按一列排列；选项整行可点击，点击区域至少高 44px，单选框使用 primary 强调色。错误提示在对应题目下方用 destructive 正文，进度放在底部操作区上方，用 `text-meta` muted 文字和可访问的状态提示。（来源：2026-11-02 确认表单实现决策，兼顾鼠标、触屏和键盘操作。）
@@ -251,7 +254,7 @@ version: 2026-12-16
 | 网站标识 | 透明插画、`fp-brand-mark` | `web/public/branding/logo.png`、`web/src/assets/branding/` | 网站图标、工具页和文档页顶栏 | 已实现 |
 | 浮层 | `Dialog` `DropdownMenu` `Tooltip` `Sonner` `toastWithStar`（`fp-star-toast`） `DisclaimerDialog` | `web/src/components/ui/`、`web/src/components/star-prompt.tsx`、`web/src/components/disclaimer-dialog.tsx` | 详情、菜单、提示、toast、首次访问须知 | 已实现 |
 | 数据反馈 | `Table` `Badge` `Empty` `Skeleton` `Alert`（`default` `warning` `destructive`） `Separator` | `web/src/components/ui/` | 表格、状态、空状态、警告 | 已实现 |
-| 工作台组件 | `SampleCard` `SampleStrip` `StateBadge` `toneClass` `ResultPanel` `ConfidenceBar` `AnimatedPercent` `ApiConfigPanel` `ProxySettings` `RecentModels` | `web/src/components/` | 多卡片工作台 | 已实现 |
+| 工作台组件 | `SampleCard` `SampleStrip` `StateBadge` `toneClass` `ResultPanel` `ConfidenceBar` `AnimatedPercent` `ApiConfigPanel` `ProxySettings` `RecentModels` `ManualPoll` `PollModelPicker` | `web/src/components/` | 多卡片工作台 | 已实现 |
 | 证据详情 | `TokenizerCard` `TokenizerStripButton` `TokenizerDetails` `ModelCheck`；`fp-custom-tokenizer-candidates` | `web/src/components/tokenizer-panel.tsx`、`web/src/components/tokenizer-claim.tsx`、`web/src/index.css` | 两列证据详情 | 已实现 |
 | 动效 | `spring` `useMotionPreset` `listStagger` `listItem` | `web/src/lib/motion.ts` | 所有动画 | 已实现 |
 | 赞助文字 | `SponsorLink`（`fp-highlight-link`） | `web/src/components/sponsor-link.tsx`、`web/src/index.css` | 提示条文档链接左侧、结果区说明行尾 | 已实现 |
@@ -259,7 +262,7 @@ version: 2026-12-16
 | 下载进度 | `DetectorProgress` `ProgressCells`（`value` `active` `label`） `downloadFraction` `downloadBytes`；`fp-progress-cells` `fp-detector-progress` | `web/src/components/detector-progress.tsx`、`web/src/index.css` | 顶栏检测器下载、计算等待下载 | 已实现 |
 | 像素装饰 | `PixelShader`（`effect` `cell` `image`） `PixelSpinner` `fp-pixel` | `web/src/components/pixel-shader.tsx`、`web/src/lib/pixel-effects.ts`、`web/src/lib/pixel-renderer.ts`、`web/src/shell.css` | 链接预览图、加载、等待、空状态 | 已实现 |
 | 文档组件 | `SiteHeader` `DocsBar` `Card` `Callout` `Mermaid` `TokenizerClasses` | `docs/app/components/` | 文档站 | 已实现 |
-| 预览图 | `OgImage` `ogResponse` `ogRenderer` `ogFontFamilies` | `docs/app/lib/og-image.tsx`、`docs/app/lib/og-response.ts`、`docs/app/lib/og.server.ts` | 链接预览图 | 已实现 |
+| 预览图 | `DetectorCard` `OgImage` `ogResponse` `ogRenderer` `ogFontFamilies` | `docs/app/lib/og-image.tsx`、`docs/app/lib/og-response.ts`、`docs/app/lib/og.server.ts` | 链接预览图 | 已实现 |
 | 图标 | lucide-react | `web/package.json`、`docs/package.json` | 所有图标 | 已实现 |
 
 - [MUST] 公开原语是本表列出的 token、类、组件和 prop；页面只使用这些名称，使用前确认 API 存在，不猜测未列出的名称。

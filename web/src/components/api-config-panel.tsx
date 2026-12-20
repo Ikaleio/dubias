@@ -15,10 +15,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field'
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
-import { Switch } from '@/components/ui/switch'
+import { SwitchRow } from '@/components/switch-row'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Segmented } from '@/components/segmented'
 import { EffortSuggestions, ModelPicker } from '@/components/model-picker'
@@ -40,18 +40,6 @@ const placeholders: Record<WebApiConfig['format'], string> = {
   gemini: 'https://generativelanguage.googleapis.com/v1beta',
 }
 const MotionButton = motion.create(Button)
-
-function SwitchRow({ id, label, help, checked, onChange, disabled }: { id: string; label: string; help?: string; checked: boolean; onChange: (v: boolean) => void; disabled: boolean }) {
-  return (
-    <Field orientation="horizontal" data-disabled={disabled}>
-      <FieldContent>
-        <FieldLabel htmlFor={id}>{label}</FieldLabel>
-        {help && <FieldDescription id={`${id}-help`}>{help}</FieldDescription>}
-      </FieldContent>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} disabled={disabled} aria-describedby={help ? `${id}-help` : undefined} />
-    </Field>
-  )
-}
 
 interface Props {
   open: boolean

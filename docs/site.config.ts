@@ -15,6 +15,12 @@ export const siteOrigin = normalizeOrigin(process.env.SITE_ORIGIN ?? 'https://lm
  */
 export const detectorImage = 'og/detector.png'
 
+/** The landing page shares one English card. Arrays preserve the line breaks in the PNG. */
+export const detectorCard = {
+  title: ['Which model', 'answered?'],
+  description: ['Dubious? Even “random” numbers', 'betray a model’s bias.'],
+} as const
+
 function normalizeBase(value: string) {
   const base = value.replace(/\/+$/, '')
   if (!/^(\/[\w.-]+)*\/docs$/.test(base)) throw new Error(`DOCS_BASE must be an absolute path ending in "/docs", got "${value}".`)
