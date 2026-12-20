@@ -30,7 +30,8 @@ export function trackEvent(name: string, properties: EventProperties) {
  * `top` is the first-ranked model (`unscorable` or `not_model` when nothing was ranked); `outcome` is
  * `match` (confident top equals the requested model), `mismatch` (confident top is another model),
  * `low` (top below normal confidence), `not_model` (the replies do not look like a language model's) or
- * `unscorable`. Crossing `model` with `top` gives the A→B spread.
+ * `unscorable`. Keep `top` as the first model for existing reports. Scores are raw ranking
+ * values. Only calibrated results have probabilities, including valid zeroes.
  * API matches also count as `detect-genuine`. A manual answer of "not sure" cannot be a mismatch.
  */
 export async function trackDetection(requested: string, analysis: Analysis, origin: { source: string } | { apiHost: string }) {
@@ -49,7 +50,17 @@ export async function trackDetection(requested: string, analysis: Analysis, orig
     : genuine ? 'match'
       : confidence === null || !Number.isFinite(confidence) || confidence < NORMAL_CONFIDENCE_THRESHOLD ? 'low'
         : 'source' in origin && model === 'unknown' ? 'unknown' : 'mismatch'
-  const properties = { model, top: first ? canonicalModel(first.model) : empty, outcome, ...context }
+  const properties: EventProperties = { model, top: first ? canonicalModel(first.model) : empty, outcome, ...context }
+  if (first) {
+    for (const [i, candidate] of analysis.results.slice(0, 4).entries()) {
+      const rank = i + 1
+      if (rank > 1) properties[`top${rank}`] = canonicalModel(candidate.model)
+      if (Number.isFinite(candidate.score)) properties[`score${rank}`] = candidate.score
+      if (candidate.probability !== null && Number.isFinite(candidate.probability)) {
+        properties[`probability${rank}`] = candidate.probability
+      }
+    }
+  }
   if ('source' in origin) {
     trackEvent('detect-manual', { ...properties, source: origin.source })
   } else {

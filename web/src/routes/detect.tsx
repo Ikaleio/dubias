@@ -436,7 +436,7 @@ export default function DetectRoute() {
     pollDrawn.current = true
     if (!offerManualPoll()) return
     setPoll('open')
-    trackEvent('manual-poll-view', {})
+    trackEvent('manual-poll-view', { web_commit: __BUILD__.commit ?? 'unknown' })
   }
 
   function renderSample(index: number, collapsible = false) {
