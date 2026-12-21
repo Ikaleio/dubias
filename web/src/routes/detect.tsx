@@ -12,6 +12,7 @@ import { downloadBytes, downloadFraction, ProgressCells } from '@/components/det
 import { useDetectorDownload } from '@/lib/detector'
 import { Segmented } from '@/components/segmented'
 import { RecentModels } from '@/components/recent-models'
+import { DetectionHistory } from '@/components/detection-history'
 import { ManualPoll, offerManualPoll, type ManualAnswer } from '@/components/manual-poll'
 import { ResultPanel } from '@/components/result-panel'
 import { SponsorLink } from '@/components/sponsor-link'
@@ -20,7 +21,7 @@ import { TokenizerCard, TokenizerDetails, TokenizerStripButton } from '@/compone
 import { useI18n } from '@/i18n'
 import * as client from '@/lib/client'
 import { configComplete, useApiConfig, type WebApiConfig } from '@/lib/config'
-import { describeError } from '@/lib/errors'
+import { describeError, redactSecrets } from '@/lib/errors'
 import { exportResultImage } from '@/lib/export-image'
 import { useMotionPreset } from '@/lib/motion'
 import { useModelMatchCelebration } from '@/lib/use-model-match-celebration'
@@ -28,6 +29,7 @@ import { trackDetection, trackEvent } from '@/lib/telemetry'
 import { apiEffortLabel, apiHostname, apiStatsEnabled } from '@/lib/detection-stats'
 import { SITE_PROXY } from '@/lib/route'
 import { useTokenizerProbe } from '@/lib/use-tokenizer-probe'
+import { useDetectionHistory } from '@/lib/detection-history'
 import { useConnectionRoute } from '@/lib/use-connection-route'
 import { docsHref } from '@/lib/docs'
 import { markStarVisited, REPOSITORY_URL, starPromptAllowed } from '@/lib/star'
@@ -46,11 +48,7 @@ const MotionRefresh = motion.create(RefreshCw)
 
 function safeError(message: string | undefined, key: string): string | undefined {
   if (!message) return undefined
-  const redacted = key ? message.replaceAll(key, '[REDACTED]') : message
-  return redactPrivateMetadata(redacted
-    .replace(/\b(?:Bearer|Basic)\s+[^\s"',;]+/gi, '[REDACTED]')
-    .replace(/\bsk-[\w-]+/g, '[REDACTED]')
-    .replace(/((?:api[_-]?key|authorization|access_token|refresh_token)["']?\s*[:=]\s*["']?)[^\s"',;}]+/gi, '$1[REDACTED]'))
+  return redactPrivateMetadata(redactSecrets(message, key))
 }
 
 export default function DetectRoute() {
@@ -74,7 +72,10 @@ export default function DetectRoute() {
   const [challenges, setChallenges] = useState<Challenge[]>(() => client.generateChallenges(3))
   const [samples, setSamples] = useState<SampleUI[]>(() => [idle(), idle(), idle()])
   const [computing, setComputing] = useState(false)
-  const [result, setResult] = useState<Analysis | null>(null)
+  const [detection, setResult] = useState<{ result: Analysis; anomalous: number[] } | null>(null)
+  const result = detection?.result ?? null
+  const anomalous = detection?.anomalous ?? []
+  const history = useDetectionHistory(result, tokenizer.session)
   /** Palette of the answers behind `result`; it arrives after the result and stays null when it cannot be drawn. */
   const [palette, setPalette] = useState<string[] | null>(null)
   const [resultModel, setResultModel] = useState<string | null>(null)
@@ -290,7 +291,9 @@ export default function DetectRoute() {
     const token = {}
     verifying.current = token
     const run = ++generation.current
-    const outputs = samplesRef.current.map((sample, i) => ({ text: sample.text, expected_count: challengesRef.current[i].expected_count }))
+    const prompts = challengesRef.current
+    const replies = samplesRef.current
+    const outputs = replies.map((sample, i) => ({ text: sample.text, expected_count: prompts[i].expected_count }))
     setComputing(true)
     setExpanded(null)
     setPalette(null)
@@ -300,7 +303,16 @@ export default function DetectRoute() {
       if (!mounted.current || verifying.current !== token) return
       const model = mode === 'api' ? config.model : null
       setResultModel(model)
-      setResult(analysis)
+      const anomalies = anomalousSamples(outputs.map((output, i) => analysis.diagnostics[i]?.accepted ? output.text : ''))
+      setResult({ result: analysis, anomalous: anomalies })
+      const requests = mode === 'api' ? sampled.current.filter((request, i): request is WebApiConfig =>
+        !!request && !!outputs[i].text.trim() && replies[i].state !== 'idle') : []
+      const savedSamples = prompts.map((challenge, i) => ({
+        ...challenge,
+        text: redactSecrets(replies[i].text, sampled.current[i]?.apiKey ?? config.apiKey),
+        capped: replies[i].state === 'capped',
+      }))
+      const savePalette = history.save({ result: analysis, mode, anomalous: anomalies, samples: savedSamples }, requests)
       if (model) {
         const origin = sampledOrigin(analysis)
         if (origin) void trackDetection(model, analysis, origin)
@@ -310,6 +322,7 @@ export default function DetectRoute() {
       setPoll(null)
       // The palette only illustrates the result; a failed download leaves it out without delaying the ranking.
       client.answerPalette(outputs, analysis).then(cells => {
+        if (cells) savePalette(cells)
         if (mounted.current && generation.current === run) setPalette(cells)
       }, () => {})
     } catch (error) {
@@ -388,13 +401,6 @@ export default function DetectRoute() {
     catch { if (mounted.current) toast.error(t('detect.imageFailed')) }
   }
 
-  /** The JSON carries the settled probe on screen as reference information next to the number-only candidates. */
-  function exportJson(analysis: Analysis) {
-    const { phase: probePhase, bank: probeBank, run, startedAt, config: probeConfig } = tokenizer.session
-    const probe = probeShown && probePhase === 'result' && probeBank && run ? { run, bank: probeBank, startedAt, model: probeConfig?.model.trim() ?? '' } : undefined
-    client.exportAnalysis(analysis, probe)
-  }
-
   async function copyCliCommand() {
     try {
       await navigator.clipboard.writeText(cliCommand)
@@ -406,9 +412,6 @@ export default function DetectRoute() {
 
   const emptyIndexes = samples.map((s, i) => (s.text.trim() ? -1 : i)).filter(i => i >= 0)
   const showStrip = phase === 'computing' || phase === 'result'
-  const anomalous = phase === 'result' && result
-    ? anomalousSamples(samples.map((sample, i) => result.diagnostics[i]?.accepted ? sample.text : ''))
-    : []
   const showProbeError = (detail: string) => setErrorDetail(safeError(detail, tokenizer.session.config?.apiKey ?? config.apiKey) ?? '')
   // The probe bills requests, so it can be stopped in every phase; while sampling, the action bar's Stop covers it.
   const stopProbe = tokenizer.busy && <Button variant="outline" className="h-9" onClick={tokenizer.stop}>{t('tokenizer.stop')}</Button>
@@ -472,7 +475,10 @@ export default function DetectRoute() {
         <h1 className="text-h1">{t('detect.title')}</h1>
         {/* Between the title and the mode switch from 1280px; below that it takes its own line under them. */}
         <RecentModels className="order-last basis-full xl:order-none xl:flex-1 xl:basis-0" />
-        <Segmented label={t('detect.modeLabel')} value={mode} onChange={changeMode} disabled={locked} options={[{ value: 'manual', label: t('detect.modeManual') }, { value: 'api', label: t('detect.modeApi') }]} />
+        <div className="flex items-center gap-2">
+          {active && <DetectionHistory records={history.records} onRemove={history.remove} />}
+          <Segmented label={t('detect.modeLabel')} value={mode} onChange={changeMode} disabled={locked} options={[{ value: 'manual', label: t('detect.modeManual') }, { value: 'api', label: t('detect.modeApi') }]} />
+        </div>
       </div>
 
       <aside className="fp-cli-panel relative isolate overflow-hidden" aria-label={t('detect.cliTitle')}>
@@ -573,7 +579,7 @@ export default function DetectRoute() {
               {stopProbe}
               {result && <DropdownMenu>
                 <DropdownMenuTrigger render={<Button variant="ghost" size="icon-lg" aria-label={t('detect.more')} />}><MoreVertical /></DropdownMenuTrigger>
-                <DropdownMenuContent align="end"><DropdownMenuGroup><DropdownMenuItem onClick={() => exportJson(result)}>{t('detect.exportJson')}</DropdownMenuItem></DropdownMenuGroup></DropdownMenuContent>
+                <DropdownMenuContent align="end"><DropdownMenuGroup><DropdownMenuItem onClick={() => client.exportAnalysis(result, probeShown ? client.resultTokenizer(tokenizer.session) : undefined)}>{t('detect.exportJson')}</DropdownMenuItem></DropdownMenuGroup></DropdownMenuContent>
               </DropdownMenu>}
               {result && result.results.length > 0 && <Button variant="outline" className="h-9" onClick={saveImage}>{t('detect.saveImage')}</Button>}
               <Button className="h-9" onClick={restartAfterResult}>{t('detect.restart')}</Button>

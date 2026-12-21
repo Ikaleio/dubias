@@ -282,7 +282,7 @@ function PromptText({ text }: { text: string }) {
 
 
 /** `extra` is a fourth entry after the samples, such as the tokenizer probe. */
-export function SampleStrip({ samples, challenges, expanded, anomalous, onToggle, extra }: { samples: SampleUI[]; challenges: Challenge[]; expanded: number | null; anomalous: number[]; onToggle: (i: number) => void; extra?: ReactNode }) {
+export function SampleStrip({ samples, challenges, expanded, anomalous, onToggle, extra, idPrefix = 'sample' }: { samples: Pick<SampleUI, 'text'>[]; challenges: Challenge[]; expanded: number | null; anomalous: number[]; onToggle: (i: number) => void; extra?: ReactNode; idPrefix?: string }) {
   const { t } = useI18n()
   return (
     <div className={cn('grid gap-2', extra ? 'grid-cols-4' : 'grid-cols-3')}>
@@ -290,11 +290,11 @@ export function SampleStrip({ samples, challenges, expanded, anomalous, onToggle
         <button
           key={challenges[i].id}
           type="button"
-          id={`sample-trigger-${i}`}
+          id={`${idPrefix}-trigger-${i}`}
           className={cn('fp-card flex h-11 min-w-0 items-center justify-between gap-2 px-3 text-left text-body hover:bg-muted', expanded === i && 'bg-muted')}
           data-warning={anomalous.includes(i) || undefined}
           aria-expanded={expanded === i}
-          aria-controls={expanded === i ? `sample-panel-${i}` : undefined}
+          aria-controls={expanded === i ? `${idPrefix}-panel-${i}` : undefined}
           onClick={() => onToggle(i)}
         >
           <span className="truncate">

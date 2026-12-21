@@ -1,7 +1,7 @@
 ---
 name: dubias-design
 description: 用于 Dubias 的网页工具界面（多卡片工作台、数据长列表、主从浏览）、文档站长文页、浏览器导出的结果图片和链接预览图。读者是逐条核对数字、标识符和百分比的技术用户；目标是中性灰阶表面、单一蓝色强调、像素指纹装饰和无回弹弹簧动效，中英文混排，浅色与深色主题。
-version: 2026-12-21
+version: 2026-12-21.1
 ---
 
 ## 1. 范围与优先级
@@ -177,6 +177,8 @@ version: 2026-12-21
 - [SHOULD] 断点只用以下四个：640px（容器内边距、顶栏双行）、768px（固定操作栏、候选行两行、列表与表格切换、触控尺寸）、1024px（三列网格、文档侧栏、主从分栏、证据两列）、1280px（文档本页目录、顶栏下载进度的方格与横线切换、检测页页头的新增模型列表位置、提示条的赞助文字位置）。文档站 Fumadocs 的 `md` 断点设为 1024px。
 
 ### 控件与状态
+
+- [SHOULD] 二次确认浮层使用 `DialogContent variant="confirmation"`，单独显示遮罩和 `--shadow-overlay` 阴影。标题使用 `text-section-title`，前置 20px 的 destructive 色 `TriangleAlert`。底部取消按钮用 `outline` 并优先获得焦点，最终确认危险操作用实底 `Button variant="destructiveSolid"`。（来源：用户反馈叠放的确认框与底层面板难以区分。）
 
 - [SHOULD] 按钮 `Button`：每个操作区只有一个 `default`（primary）主按钮，放在最右；次要操作用 `outline`；工具栏和行内低优先级操作用 `ghost`；危险操作用 `destructive`。操作栏用默认尺寸（36px），行内用 `sm`，图标按钮用 `icon-*`。
 - [SHOULD] 状态徽标：`Badge` 高 22px、`--radius-badge`、`text-meta` font-medium，色调取 `toneClass` 的 muted、success、warning、destructive；进行中时在文字前加旋转的 lucide `Loader2`。
