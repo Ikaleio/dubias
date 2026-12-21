@@ -57,6 +57,18 @@ Tokenizer classes are grouped by authoring lab and series. Tokenizers with ident
 ## Change log
 
 <Accordions type="multiple">
+  <Accordion title="2026-12-22 Added Mistral 5 Flash and Nano" id="2026-12-22-mistral-5">
+    Streaming Chat Completions requested `mistral-5-flash` and `mistral-5-nano` through the contributor's `mistral-vibe/self-hosted-relay` with default reasoning and an 8,192-token output limit. Responses reported `mistral-vibe/mistral-5-flash` and `mistral-vibe/mistral-5-nano`. The contributor identified Mistral Vibe as the upstream. This was not independently verified. The archives replace the private hostname with `private.invalid`.
+
+    Each model contributed 36 references and six independent holdout answers. The bank now has 4,141 references across 86 identities. Flash passed every challenge on its first attempt. Nano retained eight failed reference attempts and four failed holdout attempts, including two and three output-limit stops respectively. Retries used the same settings. All 84 accepted answers finished naturally without manual selection or trimming.
+
+    Both Flash groups ranked first at 99.99% and 98.72% closed-set confidence. Both Nano groups ranked first at 96.42% and 96.26%. Hits on the 168 previously complete groups fell from 156 to 155. Group 2 of `deepseek-v4-flash` changed from correct to `deepseek-v4-flash-0731`. Group 2 of `deepseek-v4-flash-0731` changed from `deepseek-v4-flash` to `mistral-5-nano` and remained incorrect. Overall, 159 groups were correct with 172/174 groups complete and 516/522 valid answers. Nested holdout Top-1 was 1,278/1,357 with temperature τ 4.299, binary NLL 0.1374, ECE 0.0127 and AUC 0.9280.
+
+    [Download collection evidence](https://github.com/handsomezhuzhu/dubias/releases/tag/mistral-5-vibe-default-20261221)
+
+    - References and enrollment receipts `mistral-5-vibe-default-20261221.tar.zst` · SHA-256 `198fbc95a660eb5fe1e7dcb338294c2a4a93b9431262ec379b3dab278d8ed0ea`
+    - Fixed holdout `holdout-mistral-5-vibe.tar.zst` · SHA-256 `42092532c0449d354b748d5e8b060856b4fdd7f54c490b434d12394d71b416ff`
+  </Accordion>
   <Accordion title="2026-12-19 Added 108 AI Studio references for Gemini Helium" id="2026-12-19-helium-supplement">
     The reference count for `gemini-helium` rose from 36 to 144. The bank now contains 4,069 answers across 84 identities. Three more rounds used the same 36 challenges and requested `google/gemini-helium` via OpenRouter streaming Chat Completions, with `google-ai-studio` pinned, fallback disabled, low reasoning effort and an 8,192-token limit. All four rounds came from AI Studio.
 

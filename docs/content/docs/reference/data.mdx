@@ -57,6 +57,18 @@ data
 ## 变更记录
 
 <Accordions type="multiple">
+  <Accordion title="2026-12-22 新增 Mistral 5 Flash 和 Nano" id="2026-12-22-mistral-5">
+    通过贡献者自建的 `mistral-vibe/self-hosted-relay` 中转，使用流式 Chat Completions 请求 `mistral-5-flash` 和 `mistral-5-nano`，沿用默认推理设置，输出上限为 8,192 token。回包型号分别为 `mistral-vibe/mistral-5-flash` 和 `mistral-vibe/mistral-5-nano`。贡献者说明上游为 Mistral Vibe，未独立核验。归档中私有域名已替换为 `private.invalid`。
+
+    每款新增 36 条参考和 6 条独立评估回答，全库共 86 个身份、4,141 条参考。Flash 全部首次通过。Nano 参考与评估分别保留了 8 次和 4 次失败，其中 2 次和 3 次达到输出上限。沿用原参数重试，采用的 84 条回答均自然结束，无截断采用或人工选择。
+
+    Flash 两组均排第一，闭集置信度为 99.99% 和 98.72%，Nano 两组也均排第一，为 96.42% 和 96.26%。168 个旧完整组的命中从 156 降至 155。`deepseek-v4-flash` 第 2 组由正确变为 `deepseek-v4-flash-0731`，`deepseek-v4-flash-0731` 第 2 组从 `deepseek-v4-flash` 变为 `mistral-5-nano`，仍未命中。共完成 172/174 组、516/522 条回答，命中 159 组。重训的嵌套留出 Top-1 为 1,278/1,357，温度 τ 为 4.299，二元 NLL 为 0.1374，ECE 为 0.0127，AUC 为 0.9280。
+
+    [下载采样证据](https://github.com/handsomezhuzhu/dubias/releases/tag/mistral-5-vibe-default-20261221)
+
+    - 参考与入库收据 `mistral-5-vibe-default-20261221.tar.zst` · SHA-256 `198fbc95a660eb5fe1e7dcb338294c2a4a93b9431262ec379b3dab278d8ed0ea`
+    - 固定评估 `holdout-mistral-5-vibe.tar.zst` · SHA-256 `42092532c0449d354b748d5e8b060856b4fdd7f54c490b434d12394d71b416ff`
+  </Accordion>
   <Accordion title="2026-12-19 Gemini Helium 补采 108 条 AI Studio 参考" id="2026-12-19-helium-supplement">
     `gemini-helium` 的参考回答从 36 条增至 144 条，全库共 84 个身份、4,069 条回答。沿用原来的 36 道固定挑战再采三轮，通过 OpenRouter 流式 Chat Completions 请求 `google/gemini-helium`，固定 `google-ai-studio`，关闭回退，推理档位为 `low`，输出上限为 8,192 token。四轮均来自 AI Studio。
 
