@@ -64,6 +64,7 @@ icon: Code
 - 生产构建按 `telemetry.json` 加载自托管的 Rybbit 脚本。API 检测统计开启时，每次符合条件的检测发送 `detect`，记录请求的模型 `model`、排名第一的模型 `top` 和结果 `outcome`。检测结果与请求模型匹配并达到置信阈值时，另发带 `model` 的 `detect-genuine`。两种事件都带有 `detector_version`（本次评分使用的 `model_version.base_sha256`）和 `web_commit`（网页构建的短提交号）。字段无法取得时记为 `unknown`。按相同的请求模型和版本分组，用 `detect-genuine` 次数除以 `detect` 次数可得高置信匹配率。
 - 两种 API 事件均要求 `api_host_hash`。将固定前缀 `dubias:api-host:v1:` 和不含端口、去掉末尾点的规范域名拼接，按 UTF-8 编码后取 SHA-256 的小写十六进制值。所有采纳的样本须通过本站代理从同一接口域名、同一请求模型取得。采纳了手动编辑的回复、来源混杂或缺失、哈希计算失败时均跳过这两种事件。取样与发送时都会检查开关。
 - 手动模式下，每组第三条提示词首次复制成功时有 10% 概率展示选填问题，展示记为 `manual-poll-view`。选完两项并运行检测后才发 `detect-manual`，其中 `source` 为自报来源（`codex`、`claude_code`、`antigravity`、`grokbot` 或 `other`），`model` 为预期模型（不确定时记为 `unknown`），另带 `top` 和 `outcome`。选“不是官方订阅”会直接收起问题，不记录该选择。自报来源不能验证订阅身份。手动事件不参与 API 匹配率统计。三种检测事件均带有上述版本字段和数字字段 `used_outputs`，后者为评分器采纳的回复数（0–3）。
+- 三种检测事件的 `reasoning_effort` 记录请求档位或用户自报档位，不能验证上游实际采用的推理强度。API 只看评分采纳的回复，按各自采样时的配置记录 `none`、`minimal`、`low`、`medium`、`high`、`xhigh` 或 `max`。未指定为 `default`，数字预算为 `budget`，其余自定义值为 `other`，档位类别不一致为 `mixed`。手动选择 Codex 和具体模型后可选填档位，选择默认记为 `default`，跳过、不确定或未询问时记为 `unknown`。旧版本缺少该字段。
 - `detect` 和 `detect-manual` 按检测器返回顺序记录前四名。模型 ID 为 `top`、`top2`、`top3`、`top4`，原始排名分为 `score1` 至 `score4`，校准后的置信度为 `probability1` 至 `probability4`（0 到 1）。缺失值省略；没有排名时保留原来的 `top` 状态值。 `detect-genuine` 不重复记录排名。比较时应固定检测器版本、网页版本和有效回复数。请求模型或用户自报的预期模型可能有误，匹配率不能直接当作检测准确率。
 - 检测页的两个赞助文字按位置 `slot`（提示条 `promo`、结果区 `result`）记录：每次出现且至少一半进入视口时发送一次 `sponsor-view`，每次点击（含中键）发送 `sponsor-click`；按 `slot` 计算两者之比即点击率。
 

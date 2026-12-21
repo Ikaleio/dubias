@@ -34,10 +34,11 @@ export function trackEvent(name: string, properties: EventProperties) {
  * values. Only calibrated results have probabilities, including valid zeroes.
  * API matches also count as `detect-genuine`. A manual answer of "not sure" cannot be a mismatch.
  */
-export async function trackDetection(requested: string, analysis: Analysis, origin: { source: string } | { apiHost: string }) {
+export async function trackDetection(requested: string, analysis: Analysis, origin: { source: string; effort?: string } | { apiHost: string; effort: string }) {
   // The page and the detector can be cached independently.
   const context = {
     used_outputs: analysis.used_outputs,
+    reasoning_effort: origin.effort ?? 'unknown',
     detector_version: analysis.model_version?.base_sha256 ?? 'unknown',
     web_commit: __BUILD__.commit ?? 'unknown',
   }

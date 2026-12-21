@@ -25,7 +25,7 @@ import { exportResultImage } from '@/lib/export-image'
 import { useMotionPreset } from '@/lib/motion'
 import { useModelMatchCelebration } from '@/lib/use-model-match-celebration'
 import { trackDetection, trackEvent } from '@/lib/telemetry'
-import { apiHostname, apiStatsEnabled } from '@/lib/detection-stats'
+import { apiEffortLabel, apiHostname, apiStatsEnabled } from '@/lib/detection-stats'
 import { SITE_PROXY } from '@/lib/route'
 import { useTokenizerProbe } from '@/lib/use-tokenizer-probe'
 import { useConnectionRoute } from '@/lib/use-connection-route'
@@ -270,16 +270,19 @@ export default function DetectRoute() {
   }
 
   // An edited reply or a mix of upstreams cannot be attributed to one API host.
-  function sampledHost(analysis: Analysis): string | undefined {
+  function sampledOrigin(analysis: Analysis) {
     if (!apiStatsEnabled() || !apiHostname(config.baseUrl)) return
     let host: string | undefined
+    const efforts = new Set<string>()
     for (const { index, accepted } of analysis.diagnostics) {
       if (!accepted) continue
       const { apiHost } = samplesRef.current[index]
-      if (!apiHost || sampled.current[index]?.model !== config.model || (host && host !== apiHost)) return
+      const request = sampled.current[index]
+      if (!apiHost || !request || request.model !== config.model || (host && host !== apiHost)) return
       host = apiHost
+      efforts.add(apiEffortLabel(request.effort))
     }
-    return host
+    if (host) return { apiHost: host, effort: efforts.size === 1 ? [...efforts][0] : 'mixed' }
   }
 
   async function verify() {
@@ -299,10 +302,10 @@ export default function DetectRoute() {
       setResultModel(model)
       setResult(analysis)
       if (model) {
-        const apiHost = sampledHost(analysis)
-        if (apiHost) void trackDetection(model, analysis, { apiHost })
+        const origin = sampledOrigin(analysis)
+        if (origin) void trackDetection(model, analysis, origin)
       }
-      if (mode === 'manual' && poll && poll !== 'open') void trackDetection(poll.model, analysis, { source: poll.source })
+      if (mode === 'manual' && poll && poll !== 'open') void trackDetection(poll.model, analysis, poll)
       pollDrawn.current = true
       setPoll(null)
       // The palette only illustrates the result; a failed download leaves it out without delaying the ranking.
@@ -441,13 +444,15 @@ export default function DetectRoute() {
 
   function renderSample(index: number, collapsible = false) {
     const manualThird = index === 2 && mode === 'manual' && !collapsible
+    // The source and model already count if the user goes straight to verification.
+    const pending = poll !== 'open' && poll?.source === 'codex' && poll.model !== 'unknown' && !poll.effort ? poll : null
     // Keyed by slot, so a new prompt crossfades inside the card that stays.
     return <SampleCard
       key={index}
       index={index}
       challenge={challenges[index]}
       onCopied={manualThird ? onThirdCopy : undefined}
-      poll={manualThird && poll === 'open' && <ManualPoll onAnswer={setPoll} onDismiss={() => setPoll(null)} />}
+      poll={manualThird && (poll === 'open' || pending) && <ManualPoll pending={pending} onAnswer={setPoll} onDismiss={() => setPoll(null)} />}
       sample={samples[index]}
       mode={mode}
       canSample={canSample}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isLocalApiUrl } from '@lmfpd/shared/api-url'
+import { KNOWN_EFFORTS } from '@lmfpd/shared/model-list'
 import { connectionSetting, type ConnectionMode } from '@/lib/route'
 
 const key = 'dubias-detection-stats'
@@ -18,6 +19,14 @@ export function allowsApiStats(mode: ConnectionMode) {
 
 export function apiStatsEnabled() {
   return allowsApiStats(connectionSetting().mode) && detectionStatsEnabled()
+}
+
+// The effort field accepts arbitrary text. Only report known levels or a category.
+export function apiEffortLabel(effort: string) {
+  const value = effort.trim().toLowerCase().replace(/^x[-_ ]high$/, 'xhigh')
+  if (!value || value === 'default') return 'default'
+  if (/^(-1|\d+)$/.test(value)) return 'budget'
+  return KNOWN_EFFORTS.find(level => level === value) ?? 'other'
 }
 
 export function useDetectionStats() {

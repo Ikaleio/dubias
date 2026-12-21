@@ -16,7 +16,8 @@ const sources = {
   other: '',
 }
 type Source = keyof typeof sources
-export type ManualAnswer = { source: Source; model: string }
+export type ManualAnswer = { source: Source; model: string; effort?: string }
+const codexEfforts = ['low', 'medium', 'high', 'xhigh', 'max', 'default'] as const
 
 const shortcuts: Record<Source, string[]> = {
   codex: ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.2-astra'],
@@ -44,8 +45,9 @@ export function offerManualPoll() {
   return true
 }
 
-export function ManualPoll({ onAnswer, onDismiss }: {
-  onAnswer: (answer: ManualAnswer) => void
+export function ManualPoll({ pending, onAnswer, onDismiss }: {
+  pending: ManualAnswer | null
+  onAnswer: (answer: ManualAnswer | 'open') => void
   onDismiss: () => void
 }) {
   const { t } = useI18n()
@@ -55,7 +57,7 @@ export function ManualPoll({ onAnswer, onDismiss }: {
   const name = (key: Source) => key === 'codex' ? t('detect.pollCodex') : sources[key] || t('detect.pollOther')
   const quick = source ? shortcuts[source].filter(id => models.some(m => m.id === id)) : []
   const options = [...quick, ...models.map(m => m.id).filter(id => !quick.includes(id)).sort()]
-  const question = t(source ? 'detect.pollModel' : 'detect.pollSource')
+  const question = t(pending ? 'api.effort' : source ? 'detect.pollModel' : 'detect.pollSource')
 
   function hide() {
     try { localStorage.setItem(hiddenKey, '1') } catch { /* Keep it hidden for this page. */ }
@@ -65,15 +67,20 @@ export function ManualPoll({ onAnswer, onDismiss }: {
   return (
     <section aria-label={question} className="flex min-w-0 flex-col gap-1">
       <div className="flex items-center gap-1">
-        {source && <Button variant="ghost" size="sm" onClick={() => setSource(null)}>
-          <ArrowLeft data-icon="inline-start" />{name(source)}
+        {source && <Button variant="ghost" size="sm" className="min-w-0 max-w-1/2 shrink" onClick={() => pending ? onAnswer('open') : setSource(null)}>
+          <ArrowLeft data-icon="inline-start" /><span className="truncate">{pending ? labels[pending.model] ?? pending.model : name(source)}</span>
         </Button>}
         <span className="min-w-0 text-body font-medium [overflow-wrap:anywhere]" aria-live="polite">{question}</span>
         <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label={t('app.close')} onClick={onDismiss}><X /></Button>
       </div>
-      <motion.div key={source} className={source ? 'flex flex-wrap gap-x-1.5 gap-y-1' : 'grid grid-cols-3 gap-x-1.5 gap-y-1'}
+      <motion.div key={pending ? 'effort' : source} className={source ? 'flex flex-wrap gap-x-1.5 gap-y-1' : 'grid grid-cols-3 gap-x-1.5 gap-y-1'}
         initial={reduced ? false : { opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} transition={snappy}>
-        {!source ? <>
+        {pending ? <>
+          {codexEfforts.map(effort => <Button key={effort} variant="outline" size="sm" onClick={() => onAnswer({ ...pending, effort })}>
+            {effort === 'default' ? t('api.effortDefault') : effort}
+          </Button>)}
+          <Button variant="ghost" size="sm" onClick={() => onAnswer({ ...pending, effort: 'unknown' })}>{t('detect.pollUnknown')}</Button>
+        </> : !source ? <>
           {(Object.keys(sources) as Source[]).map(key => (
             <Button key={key} variant="outline" size="sm" className="h-auto min-h-7 whitespace-normal px-1 [overflow-wrap:anywhere]" onClick={() => setSource(key)}>{name(key)}</Button>
           ))}
