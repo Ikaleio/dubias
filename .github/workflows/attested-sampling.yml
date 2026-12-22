@@ -49,7 +49,6 @@ jobs:
     env:
       PLATFORM: ${{ inputs.platform }}
       MODEL: ${{ inputs.model }}
-      SAMPLER_SHA: ${{ job.workflow_sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,6 +73,7 @@ jobs:
       - if: steps.previous.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
+          SAMPLER_SHA: ${{ job.workflow_sha }}
         run: |
           gh attestation verify attested.tar.zst --repo "$GITHUB_REPOSITORY" --signer-digest "$SAMPLER_SHA" \
             --signer-workflow Ikaleio/dubias/.github/workflows/attested-sampling.yml
@@ -82,6 +82,7 @@ jobs:
 
       - name: Collect answers
         env:
+          SAMPLER_SHA: ${{ job.workflow_sha }}
           DEPLOYMENT: ${{ inputs.deployment }}
           EFFORT: ${{ inputs.effort }}
           HIGH_EFFORT: ${{ inputs.high_effort }}
