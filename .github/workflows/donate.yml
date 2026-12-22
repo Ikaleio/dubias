@@ -1,0 +1,57 @@
+name: Collect a Dubias reference and paired holdouts
+
+on:
+  workflow_call:
+    secrets:
+      provider_key:
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+jobs:
+  terra:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out the sampler at the signing workflow commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Ikaleio/dubias
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - name: Verify plan and estimate tokens
+        env:
+          SIGNER_SHA: ${{ job.workflow_sha }}
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = "$SIGNER_SHA"
+          bun install --frozen-lockfile --ignore-scripts --filter @lmfpd/cli
+          bun cli/donation/plan.ts
+          bun cli/donation/router.ts
+      - name: Collect only from OpenAI via OpenRouter
+        id: sample
+        env:
+          PROVIDER_KEY: ${{ secrets.provider_key }}
+          SIGNER_SHA: ${{ job.workflow_sha }}
+          CHECK_RUN_ID: ${{ job.check_run_id }}
+        run: bun cli/donation/collect.ts
+      - name: Archive the evidence
+        if: ${{ !cancelled() && (steps.sample.outcome == 'success' || steps.sample.outcome == 'failure') }}
+        run: tar --zstd -cf donation.tar.zst donation
+      - name: Attest complete batches only
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: donation.tar.zst
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && hashFiles('donation.tar.zst') != '' }}
+        with:
+          name: donation-${{ github.run_id }}-${{ job.check_run_id }}
+          path: donation.tar.zst
+          compression-level: 0
+          if-no-files-found: error
