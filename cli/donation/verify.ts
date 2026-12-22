@@ -5,12 +5,13 @@ import { join, resolve } from 'node:path'
 import { json } from '../../holdout/shared'
 import { saveJson, sha256 } from '../storage'
 
-// New submissions point to a job. Keep the local archive form for historical runs.
+// The job identifies the run. Both delivery paths use the same attestation and routing checks.
 const args = process.argv.slice(2)
 const link = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/actions\/runs\/(\d+)\/job\/(\d+)$/.exec(args[0])
 const [repo, signer, run, job, out] = link ? [link[1], args[1], link[2], link[3], args[2]] : args.slice(1)
+const file = link ? args[3] : args[0]
 assert(out && /^[\w.-]+\/[\w.-]+$/.test(repo) && /^[a-f\d]{40}$/.test(signer) && /^\d+$/.test(run) && /^\d+$/.test(job),
-  'Usage: bun cli/donation/verify.ts JOB_URL SIGNER_SHA NEW_DIRECTORY')
+  'Usage: bun cli/donation/verify.ts JOB_URL SIGNER_SHA NEW_DIRECTORY [ARCHIVE]')
 const gh = (...args: string[]) => execFileSync('gh', args, { encoding: 'utf8' })
 const source = JSON.parse(gh('api', 'repos/' + repo + '/actions/runs/' + run))
 const { id: repoId, owner, full_name: currentName } = source.repository
@@ -24,8 +25,8 @@ const record = JSON.parse(gh('api', 'repos/' + repo + '/actions/jobs/' + job))
 assert.equal(String(record.run_id), run)
 assert.equal(record.conclusion, 'success')
 await mkdir(out)
-if (link) gh('run', 'download', run, '--repo', repo, '--name', 'donation-' + run + '-' + job, '--dir', out)
-const archive = link ? resolve(out, 'donation.tar.zst') : resolve(args[0])
+if (!file) gh('run', 'download', run, '--repo', repo, '--name', 'donation-' + run + '-' + job, '--dir', out)
+const archive = file ? resolve(file) : resolve(out, 'donation.tar.zst')
 const digest = sha256(await readFile(archive))
 // --repo also checks the mutable repository URI. Query within the current
 // owner, then require BOTH immutable IDs and the original run in one certificate.

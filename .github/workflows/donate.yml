@@ -89,7 +89,7 @@ jobs:
           {
             echo "[Propose this run to Ikaleio/dubias → main]($form)"
             echo
-            echo "Create a branch and open a PR with just this job link. Leave the samples in Actions."
+            echo "Include this job link in your PR. You can also attach the original signed donation.tar.zst."
             echo
             echo "$job_url"
           } >> "$GITHUB_STEP_SUMMARY"
