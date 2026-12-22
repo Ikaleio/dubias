@@ -1,51 +1,103 @@
 ---
 title: Donate verifiable samples
-description: Collect a reference batch and paired evaluations in your own GitHub Actions repository and let a maintainer verify the signed archive.
+description: Configure OpenAI WIF or an API credential, collect in GitHub Actions, and propose the signed job for review.
 ---
 
-This pilot uses the contributor’s provider quota and their own GitHub repository. Confirm that your authorization allows sampling, GitHub-hosted execution and publication of responses. Public repositories can expose logs, attestations, prompts, output, request IDs and failures. Keep credentials out of issues, pull requests and form fields.
+**Open a PR against [Ikaleio/dubias on main](https://github.com/Ikaleio/dubias) with only the GitHub Actions job link from the official sampling workflow.** We do not accept contributor-collected files, uploaded archives or repackaged samples. Maintainers publish reviewed evidence to `dubias-collections` after acceptance.
 
-## Choose a task
+Run the pinned workflow in your own repository using your provider quota. Actions collects reference answers and paired evaluations, records requests and responses, and attests and uploads the archive. Maintainers download it directly from the run, verify its provenance, review routing, build a candidate bank and evaluate it.
 
-Each task pins a model. Maintainers review new models in `cli/donation/targets.ts`. The workflow rejects arbitrary domains, lists of aliases, proxies, custom prompts and previously collected bundles.
+**Before starting**, confirm that your project permits sampling, GitHub-hosted execution and sharing raw responses. Public repositories may expose logs, request IDs, responses and failed attempts. Keep credentials out of issues, pull requests, workflow input fields and artifacts.
 
-| Task | Model | Low / comparison | PROVIDER_KEY |
+## Copy the workflow
+
+1. Use a dedicated repository that supports [GitHub artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations). Maintainers need read access to the run, artifact and attestation. Copy the [caller template](https://github.com/Ikaleio/dubias/blob/6eaa80d49f733453bbf7b771a034b30697cddb55/cli/donation/caller.yml) to `.github/workflows/donate.yml` on the default branch. Review the pinned [sampler](https://github.com/Ikaleio/dubias/tree/09e89ef51b04c77f910313879eaaa7247be3a28e/cli/donation) and [workflow](https://github.com/Ikaleio/dubias/blob/09e89ef51b04c77f910313879eaaa7247be3a28e/.github/workflows/donate.yml). The template includes the full commit SHA.
+2. Open **Settings → Secrets and variables → Actions**. Put ordinary keys or cloud access tokens in **Secrets**. OpenAI WIF uses **Variables** and requires no OpenAI key.
+3. Pick a task below. Each task fixes the model, platform and reasoning levels. Maintainers add models in `cli/donation/targets.ts`. There is no base URL to enter.
+
+| Task | Model | Low / comparison | Credential |
 | --- | --- | --- | --- |
-| openrouter | openai/gpt-6.1-terra | low / max | Dedicated OpenRouter key, OpenAI only |
-| openai | gpt-6.1-terra | low / max | OpenAI project credential |
-| anthropic | claude-sonnet-5-6 | low / xhigh | Claude API key |
-| gemini | gemini-4-carbon | low / high | Gemini API key from Google AI Studio |
-| vertex | gemini-4-carbon | low / high | OAuth access token for the Gemini platform on Google Cloud (formerly Vertex AI) |
-| azure | gpt-6.1-terra 2026-10-26 | low / max | Entra access token for Azure OpenAI inference (scope `https://ai.azure.com/.default`) |
+| `openai` | gpt-6.1-terra | low / max | OpenAI project key or WIF |
+| `openrouter` | openai/gpt-6.1-terra | low / max | OpenRouter key, OpenAI only |
+| `anthropic` | claude-sonnet-5-6 | low / xhigh | Claude API key |
+| `gemini` | gemini-4-carbon | low / high | Gemini API key from Google AI Studio |
+| `vertex` | gemini-4-carbon | low / high | Google Cloud OAuth access token |
+| `vertex-openai` | gpt-6.1-terra | low / max | Google Cloud OAuth access token |
+| `vertex-anthropic` | claude-sonnet-5-6 | low / xhigh | Google Cloud OAuth access token |
+| `azure` | gpt-6.1-terra (2026-10-26) | low / max | Entra token for Azure inference |
+| `azure-anthropic` | claude-sonnet-5-6 | low / xhigh | Entra token for Azure inference |
 
-- Vertex also requires a `CLOUD_RESOURCE` secret containing a Google Cloud project ID or number. The sampler uses only Google's global publisher endpoint.
-- Azure also requires a `CLOUD_RESOURCE` secret containing the account resource ID from `/subscriptions/` through `/accounts/NAME`, and an `AZURE_ARM_TOKEN` secret for reading that account and deployment. The `deployment` input is **public**. The sampler checks the model and version before and after collection and rejects mismatches. Recorded URLs replace the cloud project or account subdomain with redacted.
-- OpenRouter requests disable response caching, specify `provider.only=["openai"]` and disable fallbacks. The selected streaming provider, generation metadata and standard endpoint in the anonymous public catalog must agree for every response. A catalog schema change or missing evidence can stop collection. Other gateways are currently excluded.
+## Direct OpenAI access
 
-## Estimate tokens
+### Use an API key
 
-`bun cli/donation/plan.ts TASK` shows input, output and reasoning tokens separately for the reference, low and comparison sets. The total adds only input and output. Estimates prefer matching historical model, effort and task counts, possibly across platforms. The basis column identifies proxies. An entry marked `lower-effort baseline only` means high-effort consumption is unknown. Estimates exclude failures and retries and do not enforce a spending limit.
+Under **Secrets → New repository secret**, set `PROVIDER_KEY` to a project key with model access. Choose `task=openai`, select `auth=api-key` and leave `deployment` blank. Existing callers that omit `auth` keep using this mode.
 
-GPT allows 8,192 output tokens at low effort and 32,768 at max. Claude compares group 1 only. The other tasks compare both groups. Only the 36 reference answers contribute to the candidate bank. Holdouts remain excluded from training and calibration.
+### Use GitHub OIDC and OpenAI WIF
 
-## Run the workflow
+GitHub issues an identity token for the job. OpenAI verifies it against your mapping and issues a short-lived project service account token. **Only `task=openai` supports this path.** The caller template grants `id-token: write`.
 
-1. Agree with a maintainer on a task, a full sampler commit SHA and one run. Estimate tokens with `bun cli/donation/plan.ts openrouter`, replacing the last argument for other tasks. For Azure also set `AZURE_DEPLOYMENT`.
-2. Copy `cli/donation/caller.yml` to `.github/workflows/donate.yml` on the default branch of a dedicated repository. Replace APPROVED_SHA with the reviewed 40-character commit. The repo must support [GitHub artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations). Review the pinned code and limit credential lifetime and quota.
-3. Set the appropriate secrets under Settings → Secrets and variables → Actions. Choose your task in Actions → Donate Dubias samples. Start once and register the run URL and job ID immediately. Keep failed and cancelled runs. Register a new attempt before retrying. Remove temporary secrets when finished. Maintainers need no provider credentials.
-4. The `donation.tar.zst` archive contains 36 low-effort references, a separate candidate bank and six paired evaluation prompts at each effort. Claude uses only group 1 at xhigh with three calls and no retries. All other prompts get at most two attempts, taking the first eligible answer. Only complete, validated batches receive an attestation. Submit the unchanged archive and run URL.
+1. Prepare a dedicated service account in a project with the required model access. An administrator can create an OIDC provider under **Organization Settings → Security → Workload Identity Provider**. Set Issuer to `https://token.actions.githubusercontent.com` and Audience to `https://api.openai.com/v1` without a trailing slash. Use GitHub key discovery and leave JWKS upload disabled.
+2. Create a **Service account mapping** for that project and service account. The sampler calls Responses. You can restrict the mapping to `api.model.request`. Record the identity provider ID and service account ID.
+3. Enter each row below as a Key and Value pair. Replace `OWNER/REPO` with **your caller repository** and adjust the branch and file path to match. The last two entries point to Dubias. Update them together when changing the sampler pin. All configured claims must match, and exactly one mapping must apply.
 
-## Review a donation
+| Key | Value |
+| --- | --- |
+| `repository` | `OWNER/REPO` |
+| `ref` | `refs/heads/main` |
+| `event_name` | `workflow_dispatch` |
+| `workflow_ref` | `OWNER/REPO/.github/workflows/donate.yml@refs/heads/main` |
+| `job_workflow_ref` | `Ikaleio/dubias/.github/workflows/donate.yml@09e89ef51b04c77f910313879eaaa7247be3a28e` |
+| `job_workflow_sha` | `09e89ef51b04c77f910313879eaaa7247be3a28e` |
 
-Use a trusted checkout and locked dependencies. Obtain the caller repository, sampler commit, run ID and job ID from the registration. The final argument must be a new directory.
+4. In your caller repository, go to **Variables → New repository variable**. Set `OPENAI_IDENTITY_PROVIDER_ID` and `OPENAI_SERVICE_ACCOUNT_ID` to the two IDs above. Do not enter a project ID, mapping ID or API key.
+5. Choose `task=openai` and `auth=openai-wif`, leaving `deployment` blank. You can omit `PROVIDER_KEY`. An exchange failure stops the run without switching to a key.
+
+A GitHub OIDC token [typically lasts five minutes](https://github.com/google-github-actions/auth). The [OpenAI token](https://developers.openai.com/api/reference/workload-identity-federation) lasts at most an hour and expires no later than the GitHub token. As `expires_at` approaches, the next request triggers a fresh exchange shared by concurrent calls. Renewal leaves open streams alone. The archive records the authentication mode and excludes credentials.
+
+For a `GitHub OIDC` error check Actions permissions. For an `OpenAI WIF exchange` error check both IDs, the audience, branch and both workflow references. For 403 or 404 from inference after a successful exchange, check service account permissions, project model access and network policy. See [OpenAI setup](https://developers.openai.com/api/docs/guides/workload-identity-federation/github-actions) and [GitHub claims](https://docs.github.com/en/actions/reference/security/oidc).
+
+## Other platforms
+
+Choose `auth=api-key` and set the secret `PROVIDER_KEY` to the credential in the table without a `Bearer ` prefix. Generate short-lived cloud tokens just before starting. The workflow cannot renew manually supplied tokens.
+
+- **Google Cloud** hosts the [Gemini platform, formerly Vertex AI](https://docs.cloud.google.com/gemini/platform/name-changes?hl=en). Tasks retain the `vertex` prefix. Set `CLOUD_RESOURCE` to the project ID or number. The three global routes pin the Google, [OpenAI](https://docs.cloud.google.com/gemini/platform/models/partner-models/openai) and [Anthropic](https://docs.cloud.google.com/gemini/platform/models/partner-models/claude/use-claude?hl=en) publishers. GPT requires separate access and uses Responses. Google-managed Claude uses `streamRawPredict` with the model in the URL. AI Studio keys belong to the separate `gemini` task.
+- **[Microsoft Foundry](https://learn.microsoft.com/en-us/azure/foundry/concepts/foundry-models-overview)** tasks use an Entra token scoped to `https://ai.azure.com/.default`. Set `CLOUD_RESOURCE` to the resource prefix from the endpoint hostname. Enter the **public** deployment alias in `deployment`. GPT uses Azure OpenAI, and [Claude](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-claude) uses Foundry Messages. To attach a deployment snapshot, supply the account resource ID from `/subscriptions/` through `/accounts/NAME` instead, plus an `AZURE_ARM_TOKEN` secret with account and deployment read access. The sampler looks up the model and version once before collection. Review flags missing snapshots because attribution then relies on inference responses. Recorded request URLs redact project and account prefixes.
+- **OpenRouter** pins `provider.only=["openai"]` and disables fallbacks and response caching. The workflow saves available generation receipts. At PR review, maintainers compare streaming metadata, receipt `endpoint_id` and the public model page. Missing receipts or a changed catalog can affect review while leaving collected answers intact. Other gateways are outside the current task list.
+
+## Estimate usage and propose a run
+
+Run `bun cli/donation/plan.ts openai` in the Dubias root, substituting your task. For Azure also set `AZURE_DEPLOYMENT`. The estimate uses historical usage without calling a model. Output already includes reasoning, so the total adds only input and output. Observations may come from another platform. A row marked `lower-effort baseline only` cannot estimate the actual high-effort cost. Failures and retries are excluded.
+
+1. In **Actions → Donate Dubias samples → Run workflow**, select your task, authentication method and branch. Starting the run spends provider quota. Record the run URL and job ID. Start a new run for another batch and retain failed or cancelled runs.
+2. After success, open **Summary** and click **Propose this run to Ikaleio/dubias → main**. Check that `donations/RUN_ID.md` contains only the job URL. If GitHub does not prefill the form, [create the file in the main repository](https://github.com/Ikaleio/dubias/new/main) and copy the URL from the summary. Replace `RUN_ID` with the actual number.
+3. Create a branch on your fork, then choose **Propose changes → Create pull request**. Confirm the base is **Ikaleio/dubias → main**. Include the model and platform in the title, and note any failures or prior runs in the description. Keep the run and artifact available until review finishes. Remove temporary credentials and retire the WIF mapping when appropriate.
+
+The URL has the form `https://github.com/OWNER/REPO/actions/runs/RUN_ID/job/JOB_ID`. The workflow provides the link and leaves PR submission to you. Maintainers must download the artifact before it expires.
+
+Each batch contains 36 low-effort references and two independent evaluation sets. The low and high sets use the same six prompts. Claude xhigh uses only the first three with no retries. Other prompts get up to two attempts and keep the first eligible answer. GPT output limits are 8,192 tokens at low and 32,768 for max evaluation.
+
+## Restricted models
+
+Checked against public documentation on 2026-12-22. No restricted accounts were tested. These models are outside the current tasks. Check model approval, allowed use and publication rights separately from workload authentication.
+
+| Model | Published conditions |
+| --- | --- |
+| GPT-6.2 Cyber | [Daybreak](https://developers.openai.com/api/docs/guides/daybreak) requires a named Red project and separate organization approval for this model. Confirm a WIF-only exception with your account team before omitting an IP allowlist. Starting 2027-01-30, [Red API access](https://help.openai.com/en/articles/20001734-openai-daybreak-trusted-access-requirements) requires WIF, IP allowlisting or both. The IP-only route also requires short-lived tokens. Check the [scope of use](https://openai.com/daybreak/access/). |
+| GPT-Ada | [Voyager](https://openai.com/index/voyager/) grants scoped access. [Foundry](https://azure.microsoft.com/en-us/blog/gpt-ada-joins-6-3-astra-in-microsoft-foundry-frontier-intelligence-for-the-worlds-hardest-problems-from-the-cloud-customers-trust/) and [Bedrock](https://aws.amazon.com/about-aws/whats-new/2026/12/openai-voyager-program-gpt-ada-amazon-bedrock/) have gated previews. Public materials did not confirm a universal WIF requirement or a common `gpt-ada` request ID. |
+| Gemini Titanium | [Google](https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense/) confirms restricted API access through Fairwind Beacon. Neither the proposed `gemini-4-titanium` request ID nor a universal WIF requirement was verified. |
+| Claude Mythos 5.2 | [Anthropic](https://www.anthropic.com/claude/mythos) confirms the same underlying model as Fable 5.2, with a [separate API identifier](https://platform.claude.com/docs/en/models/mythos-5-2/overview). Under [CVP](https://support.claude.com/en/articles/14604842-cyber-verification-program), Red Team and Specialized prohibit static or long-lived keys. Defense currently requires key rotation at least every seven days and prohibits these keys from 2027-02-28. Link the Google Cloud project or Foundry subscription. [Foundry Mythos uses Entra tokens](https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry). [Direct Claude WIF](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions) has its own setup. |
+| GPT-Rosalind | The [OpenAI changelog](https://developers.openai.com/api/docs/changelog) lists `gpt-rosalind-research` for approved organizations’ internal life sciences research. |
+
+## Maintainer review
+
+Use a trusted Dubias checkout, authenticated GitHub CLI and tar with Zstandard support. Replace `JOB_URL` with the submitted job link. Use a maintainer-approved sampler SHA as the second argument, independent of PR contents. The last argument must be a new directory.
 
 ```sh
 bun install --frozen-lockfile
-bun --no-env-file cli/donation/verify.ts donation.tar.zst OWNER/REPO SIGNER_SHA RUN_ID JOB_ID review-output
+bun --no-env-file cli/donation/verify.ts JOB_URL 09e89ef51b04c77f910313879eaaa7247be3a28e review-output
 ```
 
-The reviewer needs an authenticated GitHub CLI and tar with Zstandard support. Verification checks the signing workflow and hosted runner before extraction, replays traces, rebuilds a single-model bank from reference samples alone and scores the paired holdouts against the current full detector. The output `review.json` includes baseline hashes and per-group metrics. The official `data/` and `holdout/` stay unchanged.
+The verifier downloads the job’s `donation.tar.zst` from GitHub, checks the attestation and hosted workflow, then extracts and replays traces. New batches produce a usage and routing report in `report.json`, the references in `unified_reference.jsonl`, a single-model candidate in `rebuilt_bank.json` and baseline hashes and group metrics in `review.json`. Evaluation answers stay out of training and calibration. The official `data/` and `holdout/` remain unchanged.
 
-The attestation binds the archive bytes to a workflow. Model attribution relies on provider reporting and cannot certify the underlying weights. Registration narrows which run to accept but cannot rule out undisclosed runs. The workflow reads authenticated OpenRouter generation records. Independent reviewers compare the signed extracts with the public endpoint without a donor credential.
-
-After a repository rename, pass its current name. The verifier matches the numeric GitHub repository and owner IDs and checks the run URL and embedded caller against the name recorded at signing. This does not cover transfers to a different owner.
+Attestation binds the archive bytes to a workflow. Model attribution relies on provider reports and cannot certify the underlying weights or rule out undisclosed runs. After a rename, use the current repository name. The verifier matches numeric repository and owner IDs against the signed name and invocation. Transfers to another owner are outside this compatibility rule.

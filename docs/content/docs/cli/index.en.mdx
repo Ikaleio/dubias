@@ -22,6 +22,7 @@ fpd retrain --data-dir DIR    Refit the ranker and confidence calibration offlin
   <Card title="Tokenizer probe" href="./tokenizer.mdx">Run `fpd tokenizer` independently or add `--tokenizer` to detection, with JSON output and offline replay.</Card>
   <Card title="Sampling and resuming" href="./sampling.mdx">For maintaining the reference bank: collect reference batches with the 36 fixed challenges.</Card>
   <Card title="Enrollment and retraining" href="./enroll.mdx">For maintaining the reference bank: validate batches, write them to the reference bank, then retrain the ranker and confidence calibration offline.</Card>
+  <Card title="Donate verifiable samples" href="./donations.mdx">Collect with GitHub Actions using an API key or OpenAI WIF and submit the job link to the main repository.</Card>
 </Cards>
 
 `fpd models -b URL -k KEY` calls `GET /models` and lists the models available under the current key. It does not need `-m`. The Messages protocol (`-a message`) sends `x-api-key` and `anthropic-version`. Reasoning-effort values from the API are shown as they are; otherwise a built-in table maps the model name, and the text output marks those values as `inferred`. `--json` writes the full list to stdout. See `fpd models --help` for the options.

@@ -1,51 +1,103 @@
 ---
 title: 贡献可验签样本
-description: 在贡献者的 GitHub Actions 中采集参考批次和两档固定评估，维护者验签后离线复核。
+description: 选择采样渠道，配置 OpenAI WIF 或普通凭证，用 GitHub Actions 采样后提交 PR。
 ---
 
-这是试用流程。贡献者承担上游用量，在自己的仓库配置凭证。先确认授权允许这项采样、GitHub 托管执行和公开原始回答。公开仓库的工作流日志、签名、请求内容、回包、请求 ID 和失败记录可能公开。请勿在 Issue、PR 或表单中填写密钥。
+**只向 [Ikaleio/dubias 的 main 分支](https://github.com/Ikaleio/dubias) 提交官方采样工作流的 GitHub Actions 作业链接。** 不接收贡献者自行采集、上传或重新打包的样本。`dubias-collections` 由维护者在验收后归档，不接收捐赠 PR。
 
-## 选任务
+贡献者在自己的 GitHub 仓库调用固定版本的采样工作流，使用自己的上游额度。Actions 采集参考回答和两档评估、保存请求与回包、签名并上传产物。维护者从对应的 GitHub 运行直接下载、验签、核对渠道、建候选库和评估。
 
-每个任务固定一个型号。新增型号由维护者审核并修改 `cli/donation/targets.ts`。不接受自定义域名、模型别名列表、代理、提示词或指定已有采样包。
+**开始前确认**项目允许这种采样、GitHub 托管执行和分享原始回答。公开仓库可能公开日志、请求 ID、回包和失败记录。凭证留在自己的仓库里，不要贴进 Issue、PR、工作流输入框或采样包。
 
-| task | 型号 | 低档 / 对照档 | PROVIDER_KEY |
+## 复制工作流
+
+1. 准备一个可使用 [GitHub 产物证明](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) 的专用仓库，确保维护者能读取运行、产物和证明。把[调用模板](https://github.com/Ikaleio/dubias/blob/6eaa80d49f733453bbf7b771a034b30697cddb55/cli/donation/caller.yml)复制到默认分支的 `.github/workflows/donate.yml`。检查[固定的采样代码](https://github.com/Ikaleio/dubias/tree/09e89ef51b04c77f910313879eaaa7247be3a28e/cli/donation)和[工作流](https://github.com/Ikaleio/dubias/blob/09e89ef51b04c77f910313879eaaa7247be3a28e/.github/workflows/donate.yml)。模板已固定采样提交，无需自行填写 SHA。
+2. 在 **Settings → Secrets and variables → Actions** 配置凭证。普通 Key 或云平台访问令牌放在 **Secrets**。OpenAI WIF 用 **Variables**，不需要交出 OpenAI Key。
+3. 选定下表中的任务。每个任务固定型号、平台和推理档位。新增型号由维护者在 `cli/donation/targets.ts` 配置，贡献者无需提供 Base URL。
+
+| task | 请求型号 | 低档 / 对照档 | 凭证 |
 | --- | --- | --- | --- |
-| openrouter | openai/gpt-6.1-terra | low / max | 专用 OpenRouter Key，仅 OpenAI |
-| openai | gpt-6.1-terra | low / max | OpenAI 项目凭证 |
-| anthropic | claude-sonnet-5-6 | low / xhigh | Claude API Key |
-| gemini | gemini-4-carbon | low / high | Google AI Studio 的 Gemini API Key |
-| vertex | gemini-4-carbon | low / high | GCP Gemini platform（原 Vertex AI）的 OAuth 访问令牌 |
-| azure | gpt-6.1-terra 2026-10-26 | low / max | Azure OpenAI 推理用 Entra 访问令牌（范围 `https://ai.azure.com/.default`） |
+| `openai` | gpt-6.1-terra | low / max | OpenAI 项目 Key 或下文的 WIF |
+| `openrouter` | openai/gpt-6.1-terra | low / max | OpenRouter Key，仅 OpenAI |
+| `anthropic` | claude-sonnet-5-6 | low / xhigh | Claude API Key |
+| `gemini` | gemini-4-carbon | low / high | Google AI Studio 的 Gemini API Key |
+| `vertex` | gemini-4-carbon | low / high | Google Cloud OAuth 访问令牌 |
+| `vertex-openai` | gpt-6.1-terra | low / max | Google Cloud OAuth 访问令牌 |
+| `vertex-anthropic` | claude-sonnet-5-6 | low / xhigh | Google Cloud OAuth 访问令牌 |
+| `azure` | gpt-6.1-terra（2026-10-26） | low / max | Azure 推理用 Entra 访问令牌 |
+| `azure-anthropic` | claude-sonnet-5-6 | low / xhigh | Azure 推理用 Entra 访问令牌 |
 
-- Vertex 另设 Secret `CLOUD_RESOURCE` 为 Google Cloud 项目 ID 或项目编号。只访问 global 区域的 Google 发布模型。
-- Azure 另设 Secret `CLOUD_RESOURCE` 为以 `/subscriptions/` 开头、以 `/accounts/资源名` 结尾的账户资源 ID，`AZURE_ARM_TOKEN` 为有权读取该账户和部署的 ARM 令牌。运行时的 `deployment` 输入是**公开名称**。采样前后查询 Azure 部署的实际型号和版本，拒绝不符合计划的部署。记录中用 redacted 代替项目或资源域名。
-- OpenRouter 关闭响应缓存，固定 `provider.only=["openai"]` 并禁止回退。每条回答要同时符合 SSE 所选供应商、平台成交记录和匿名公开模型页上的官方标准端点。公开网页的数据结构可能变化，缺少证据时停止。其他聚合网关暂不接受。
+## OpenAI 直连
 
-## 估算用量
+### 用普通 API Key
 
-`bun cli/donation/plan.ts 任务名` 分别列出参考、低档和高档的输入、输出及推理 token。总量只加输入和输出。优先采用同型号、同档和同题数的历史消耗，可能跨平台。缺少同档记录时显示参考的模型与替代依据。标记为 `lower-effort baseline only` 的数值只代表低档基线，高档真实用量仍未知。估算不包含失败、重试，也不会替代账户的额度限制。
+在 **Secrets → New repository secret** 新建 `PROVIDER_KEY`，值填有该型号访问权的 OpenAI 项目 Key。运行时选 `task=openai` 和 `auth=api-key`，留空 `deployment`。原来的调用工作流省略 `auth` 也使用这个模式。
 
-GPT 的低档输出上限是 8,192 token，max 验证放宽到 32,768 token。Claude 的高档对照只比较第 1 组，其余任务比较两组。候选库只用 36 条参考，验证回答不能参与建库、重训或校准。
+### 用 GitHub OIDC 和 OpenAI WIF
 
-## 发起采样
+GitHub 为当前作业签发身份令牌。OpenAI 按贡献者配置的映射验证身份，签发项目服务账号的短期访问令牌。**只有 `task=openai` 使用这条路径。** 调用模板已声明 `id-token: write`。
 
-1. 和维护者约定任务、采样代码的完整提交 SHA 及一次运行。用 `bun cli/donation/plan.ts openrouter` 查看预估，其他任务替换最后一个参数。Azure 另设环境变量 `AZURE_DEPLOYMENT`。
-2. 在自己的专用仓库中把 `cli/donation/caller.yml` 复制到默认分支的 `.github/workflows/donate.yml`，将 APPROVED_SHA 替换为审核过的 40 位提交号。需要支持 [GitHub 产物证明](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) 的仓库。请先审查固定版本的代码，使用短时、小额度凭证。
-3. 在 Settings → Secrets and variables → Actions 设置对应 Secret。在 Actions → Donate Dubias samples 选择任务，单次启动并立即登记运行链接和作业 ID。取消或失败也保留记录，补采需重新登记。无需向维护者交出任何凭证。任务结束后移除临时 Secret。
-4. 产物 `donation.tar.zst` 含 36 条低档参考、独立候选库和低档 6 条、高档 6 条同题评估。Claude 高档只取第 1 组 3 条且不重试。其余每题最多尝试两次，采用首条合格回答。只有完整通过的包才签名。把原包和运行链接交给维护者，勿重新压缩。
+1. 在有目标型号权限的 OpenAI 项目中准备专用服务账号。请有管理权限的同事进入 **Organization Settings → Security → Workload Identity Provider**，新建 OIDC 提供方。Issuer 填 `https://token.actions.githubusercontent.com`，Audience 填 `https://api.openai.com/v1`，末尾没有斜杠。保留 GitHub 的自动密钥发现，无需上传 JWKS。
+2. 在提供方中创建 **Service account mapping**，选上一步的项目和服务账号。采样调用 Responses，可将映射权限收窄到 `api.model.request`。记下 Identity provider ID 和 Service account ID。
+3. 在映射的匹配条件中把下表逐行填为 Key 和 Value。将 `OWNER/REPO` 换成**自己的调用仓库**，替换分支和文件名以匹配实际情况。最后两行指向 Dubias，模板升级时一起更新。OpenAI 要求所有已填条件都匹配，且只有一条映射命中。
+
+| Key | Value |
+| --- | --- |
+| `repository` | `OWNER/REPO` |
+| `ref` | `refs/heads/main` |
+| `event_name` | `workflow_dispatch` |
+| `workflow_ref` | `OWNER/REPO/.github/workflows/donate.yml@refs/heads/main` |
+| `job_workflow_ref` | `Ikaleio/dubias/.github/workflows/donate.yml@09e89ef51b04c77f910313879eaaa7247be3a28e` |
+| `job_workflow_sha` | `09e89ef51b04c77f910313879eaaa7247be3a28e` |
+
+4. 回到调用仓库，在 **Variables → New repository variable** 分别创建 `OPENAI_IDENTITY_PROVIDER_ID` 和 `OPENAI_SERVICE_ACCOUNT_ID`。填上面的两个 ID。不要填项目 ID、映射 ID 或密钥。
+5. 运行时选 `task=openai` 和 `auth=openai-wif`，留空 `deployment`。无需设置 `PROVIDER_KEY`。换票失败会报错，不会改用普通 Key。
+
+GitHub 的 OIDC 票据[通常约 5 分钟](https://github.com/google-github-actions/auth)。[OpenAI 令牌](https://developers.openai.com/api/reference/workload-identity-federation)最长 1 小时，到期时间受原票限制。采样器按 `expires_at` 在接近到期的下一次请求前重新换票，并发请求共享一次交换。已有的流不会因本地换票而重启。归档只记认证模式，令牌不写进请求记录。
+
+遇到 `GitHub OIDC` 错误先检查调用仓库的 Actions 权限。遇到 `OpenAI WIF exchange` 错误先核对两个 ID、Audience、分支和两个工作流引用。若换票成功后模型接口返回 403 或 404，再核对服务账号权限、项目模型资格和网络策略。详见 [OpenAI 配置说明](https://developers.openai.com/api/docs/guides/workload-identity-federation/github-actions)和 [GitHub 字段定义](https://docs.github.com/en/actions/reference/security/oidc)。
+
+## 其他平台
+
+这些任务都选 `auth=api-key`，在 Secret `PROVIDER_KEY` 里放表中的凭证原值，不带 `Bearer ` 前缀。云平台手动提供的短期令牌请在运行前生成，工作流不会代为续期。
+
+- **Google Cloud** 的 [Gemini platform（原 Vertex AI）](https://docs.cloud.google.com/gemini/platform/name-changes?hl=en)是 GCP 上的模型平台，任务沿用 `vertex` 前缀。另设 Secret `CLOUD_RESOURCE` 为项目 ID 或编号。三个任务都走 global，分别固定 Google、[OpenAI](https://docs.cloud.google.com/gemini/platform/models/partner-models/openai) 和 [Anthropic](https://docs.cloud.google.com/gemini/platform/models/partner-models/claude/use-claude?hl=en) 发布路径。GPT 需另行申请，使用 Responses。Claude 使用 Google 托管的 `streamRawPredict`，型号在 URL 里。AI Studio 的 Key 用于上表单独的 `gemini` 任务。
+- **[Microsoft Foundry](https://learn.microsoft.com/en-us/azure/foundry/concepts/foundry-models-overview)** 的两个任务均使用范围为 `https://ai.azure.com/.default` 的 Entra 令牌。将端点域名的资源名前缀放入 `CLOUD_RESOURCE`，运行时输入**公开**的 `deployment` 别名。GPT 走 Azure OpenAI，[Claude](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-claude) 走 Foundry Messages。如需附部署证据，改用完整账户资源 ID（从 `/subscriptions/` 到 `/accounts/资源名`），另设有读取账户及部署权限的 `AZURE_ARM_TOKEN`。采样前读取一次型号和版本。缺少快照时复核会注明只能依据推理回包。归档中的请求地址隐去项目或资源前缀。
+- **OpenRouter** 固定 `provider.only=["openai"]`，禁用回退和响应缓存。工作流保存可取得的成交回执。维护者在 PR 阶段对照流式回包、回执的 `endpoint_id` 和公开模型页。缺回执或网页改版会影响复核，已采的回答仍会保留。其他聚合网关暂未接入。
+
+## 估算用量并向主仓库发 PR
+
+在 Dubias 仓库根目录运行 `bun cli/donation/plan.ts openai`，其他任务替换最后一个参数。Azure 另设 `AZURE_DEPLOYMENT`。估算使用历史用量，不调用模型。输出 token 已包含推理，合计只加输入和输出。同型号数据可能来自其他平台。标为 `lower-effort baseline only` 的数字只代表低档基线。估算不含失败或重试。
+
+1. 在 **Actions → Donate Dubias samples → Run workflow** 选定任务、认证方式和分支，确认额度后启动。运行会实际消耗上游额度。记录运行链接和采样作业 ID。需要补采时重新发起一次，保留失败或取消的运行。
+2. 成功后打开运行的 **Summary**，点 **Propose this run to Ikaleio/dubias → main**。检查文件名为 `donations/RUN_ID.md`，正文只有这一条作业链接。若 GitHub 没有预填，在[主仓库新建文件](https://github.com/Ikaleio/dubias/new/main)并从摘要复制链接。把 `RUN_ID` 换成实际运行编号。
+3. 在自己的 fork 新建分支，点 **Propose changes → Create pull request**，确认目标为 **Ikaleio/dubias → main**。标题写型号和渠道，说明里注明失败或补采。请保留运行和产物到复核完成，及时移除临时凭证，按需停用 WIF 映射。
+
+链接格式为 `https://github.com/OWNER/REPO/actions/runs/RUN_ID/job/JOB_ID`。工作流只提供入口，不会替你发 PR。维护者需要在 GitHub 产物过期前下载。
+
+每次采 36 条低档参考及两档独立评估。低档 6 题，高档同题 6 题，Claude 的 xhigh 只跑第 1 组 3 题且不重试。其余各题最多尝试两次，取首条合格回答。GPT 低档上限 8,192 token，max 评估上限 32,768。
+
+## 受限模型的权限
+
+以下为 2026-12-22 核对的公开资料，未用受限账号实测。下列型号不在当前任务列表里。WIF 处理工作负载身份，项目的模型资格、允许的用途和原始数据分享范围需另行确认。
+
+| 型号 | 已公开的条件 |
+| --- | --- |
+| GPT-6.2 Cyber | [Daybreak 说明](https://developers.openai.com/api/docs/guides/daybreak)要求具名项目启用 Red，组织还要取得此型号的额外批准。仅 WIF、不设 IP 白名单时需客户团队确认项目例外。自 2027-01-30 起，[Red API](https://help.openai.com/en/articles/20001734-openai-daybreak-trusted-access-requirements) 要求 WIF、IP 白名单或两者并用。只用 IP 方案也需要短期令牌。另见[使用范围](https://openai.com/daybreak/access/)。 |
+| GPT-Ada | [Voyager](https://openai.com/index/voyager/) 按项目开放，另有 [Foundry 私有预览](https://azure.microsoft.com/en-us/blog/gpt-ada-joins-6-3-astra-in-microsoft-foundry-frontier-intelligence-for-the-worlds-hardest-problems-from-the-cloud-customers-trust/)和 [Bedrock 受限预览](https://aws.amazon.com/about-aws/whats-new/2026/12/openai-voyager-program-gpt-ada-amazon-bedrock/)。公开材料未确认统一强制 WIF 或通用请求 ID `gpt-ada`。 |
+| Gemini Titanium | [Google 公告](https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense/)确认 Fairwind Beacon 有受限 API。未核实 `gemini-4-titanium` 是可调用 ID，也未找到统一强制 WIF 的规定。 |
+| Claude Mythos 5.2 | [Anthropic](https://www.anthropic.com/claude/mythos)确认与 Fable 5.2 共享底层模型，但[请求标识](https://platform.claude.com/docs/en/models/mythos-5-2/overview)不同。按 [CVP](https://support.claude.com/en/articles/14604842-cyber-verification-program) 等项目授权。Red Team 和 Specialized 已禁静态或长期 Key。Defense 现要求至少每 7 天轮换，自 2027-02-28 起也禁用这类 Key。Google Cloud 或 Foundry 需关联对应项目或订阅，[Foundry 的 Mythos 使用 Entra 令牌](https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry)。[Claude 直连 WIF](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions)使用独立配置。 |
+| GPT-Rosalind | [OpenAI 变更记录](https://developers.openai.com/api/docs/changelog)将 `gpt-rosalind-research` 列为获批组织的内部生命科学研究用途。 |
 
 ## 维护者复核
 
-在审核过的干净仓库里安装锁定依赖。使用已登记的仓库、采样提交、运行及作业 ID，先验签再解压。最后一个参数必须是新目录。
+在可信的 Dubias 检出中操作，使用已登录的 GitHub CLI 和支持 Zstandard 的 tar。将 `JOB_URL` 换成 PR 中的作业链接，第二个参数使用维护者认可的采样提交，不能从 PR 提供的代码中读取。最后一个参数是尚不存在的目录。
 
 ```sh
 bun install --frozen-lockfile
-bun --no-env-file cli/donation/verify.ts donation.tar.zst OWNER/REPO SIGNER_SHA RUN_ID JOB_ID review-output
+bun --no-env-file cli/donation/verify.ts JOB_URL 09e89ef51b04c77f910313879eaaa7247be3a28e review-output
 ```
 
-验签依赖已登录的 GitHub CLI 和支持 Zstandard 的 tar。复核会验证签名工作流和托管运行环境、重放证据、仅从参考回答重建单模型库，并用当前完整检测器重放验证集。输出中的 `review.json` 记录冻结基线和各组指标。`data/` 和 `holdout/` 不会被改写。
+验签器从 GitHub 下载该作业对应的 `donation.tar.zst`，验证归档和托管工作流后再解压、回放请求和回包。新版包在复核目录生成用量与渠道报告 `report.json`、参考数据 `unified_reference.jsonl`、单模型候选库 `rebuilt_bank.json` 和记录冻结基线与各组指标的 `review.json`。评估回答不参与建库、重训或校准。正式 `data/` 和 `holdout/` 保持不变。
 
-签名证明固定工作流产出了指定字节。模型来源仍依赖平台报告，不能认证后端权重。登记运行可以约束接受哪次结果，不能排除未披露的其他运行。OpenRouter 的私有成交记录由工作流查询，第三方可独立比对其签名摘录与公开端点，不需要捐赠者的密钥。
-
-归档仓库更名后，命令使用当前的仓库名。验签器会核对 GitHub 的仓库和所有者数字 ID，按证书签发当时的仓库名核对原始运行地址及包内记录。跨所有者转移不在此兼容范围内。
+签名把工作流与归档字节关联起来。模型来源依赖上游报告，无法证明后端权重，也无法排除其他未披露的运行。仓库更名后使用现名，验签器按 GitHub 的仓库和所有者数字 ID 核对签发时名称和运行地址。跨所有者转移不在兼容范围内。
