@@ -36,9 +36,13 @@ bun cli/attested/verify.ts https://github.com/OWNER/REPO/actions/runs/RUN_ID
 bun run enroll data/collections/<批次>/reference --dry-run
 bun run enroll data/collections/<批次>/reference
 bun run retrain --data-dir ./data
-bun run holdout:evaluate                                      # 旧评估组有没有变化
-bun cli/attested/import-holdout.ts data/collections/<批次>    # 代替 holdout:collect
-bun run holdout:evaluate                                      # 新模型的结果
+
+# 看旧评估组有没有变化
+bun run holdout:evaluate
+
+# 导入贡献者采的评估回答，代替 holdout:collect，再看新模型的结果
+bun cli/attested/import-holdout.ts data/collections/<批次>
+bun run holdout:evaluate
 ```
 
 最高档的回答留在 `holdout/<档位>/samples.jsonl`，只用于跨推理档位验收，不会被导入。

@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Binary, BookOpen, Boxes, Braces, Cloud, CloudDownload, Code, Crosshair, Database, DatabaseZap, FlaskConical, Globe, HeartPulse, ListOrdered, Network, Package, Palette, Pipette, Rocket, Route, ScanSearch, Server, ShieldCheck, SquareFunction, Terminal, Workflow } from 'lucide-react'
+import { ArrowRightLeft, Binary, BookOpen, Boxes, Braces, Cloud, CloudDownload, Code, Crosshair, Database, DatabaseZap, FlaskConical, Globe, HandHelping, HeartPulse, ListOrdered, Network, Package, Palette, Pipette, Rocket, Route, ScanSearch, Server, ShieldCheck, SquareFunction, Terminal, Workflow } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 /** Icons that `icon:` in frontmatter and meta.json may name; a small map keeps the rest of lucide out of the bundle. */
@@ -16,6 +16,7 @@ export const icons: Record<string, ReactNode> = {
   DatabaseZap: <DatabaseZap />,
   FlaskConical: <FlaskConical />,
   Globe: <Globe />,
+  HandHelping: <HandHelping />,
   HeartPulse: <HeartPulse />,
   ListOrdered: <ListOrdered />,
   Network: <Network />,

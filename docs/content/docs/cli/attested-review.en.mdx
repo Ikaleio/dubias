@@ -36,9 +36,13 @@ The command ends with a table. Look at these points:
 bun run enroll data/collections/<batch>/reference --dry-run
 bun run enroll data/collections/<batch>/reference
 bun run retrain --data-dir ./data
-bun run holdout:evaluate                                     # did earlier groups change?
-bun cli/attested/import-holdout.ts data/collections/<batch>  # replaces holdout:collect
-bun run holdout:evaluate                                     # result for the new model
+
+# Check whether earlier groups changed
+bun run holdout:evaluate
+
+# Import the contributed evaluation answers instead of running holdout:collect, then check the new model
+bun cli/attested/import-holdout.ts data/collections/<batch>
+bun run holdout:evaluate
 ```
 
 The answers at the highest effort stay in `holdout/<effort>/samples.jsonl`. They are only for the cross-effort check and are not imported.
