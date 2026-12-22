@@ -57,6 +57,20 @@ Tokenizer classes are grouped by authoring lab and series. Tokenizers with ident
 ## Change log
 
 <Accordions type="multiple">
+  <Accordion title="2026-12-22 Added Kimi K3.2 Flash" id="2026-12-22-kimi-k3-2-flash">
+    Added 36 reference answers for `kimi-k3.2-flash`, bringing the bank to 4,249 answers across 89 identities. Both reference and holdout requests used the official Kimi Code subscription channel (`kimi-code-subscription`) via streaming Chat Completions at `https://api.kimi.com/coding/v1/chat/completions`. The requested and returned model ID was `k3.2-flash`. The reference batch used `reasoning_effort=low` with an 8,192-token output limit.
+
+    Five early requests returned HTTP 400 because the API did not recognize the model ID. Two were in the main batch. The other three used Responses and Messages in China and Chat Completions on the international endpoint. Once the model appeared in the official API list, sampling resumed on the same challenges. Eight attempts across five challenges yielded too few valid integers. All attempts were retained and the first valid answer per challenge was selected. Of the 36 answers, 26 finished naturally and ten were capped at 500 integers and retained. One matched the requested count, nine fell short and 26 exceeded it. Scoring uses at most the requested count and the bank keeps the collected text.
+
+    Nested validation gave 1,313/1,393 top-1 hits, including 12/12 for K3.2 Flash. Temperature τ was 4.277, binary NLL 0.1341, ECE 0.0120 and AUC 0.9313. Replaying the same 176 previously complete groups kept 164 correct. Only GPT-5.4 group 2 changed its first choice, from DeepSeek V4.1 Flash 1017 to 1214. Both were incorrect. The updated holdout covers 178/180 groups and 534/540 answers, with 166 correct groups.
+
+    The fixed holdout used `low` for two groups of three. A separate `max` run used the same model, endpoint, prompts and output limit. Both sets were excluded from training and calibration. Five low-effort attempts had too few valid integers. Of the six accepted answers, three ended naturally and three were capped at the requested count. One max-effort attempt hit the output limit and succeeded on retry. All six accepted max-effort answers ended naturally.
+
+    The frozen detector ranked K3.2 Flash first in both groups at both settings. From `low` to `max`, closed-set confidence fell from 99.81% to 41.30% and from 99.49% to 53.73%. The leads over the runners-up shrank from 1.803 to 0.239 and from 1.673 to 0.120. Mean distances to the model’s own references in the nearest-neighbor branch changed from 1.768 to 1.776 and from 1.772 to 1.749. DeepSeek V4.1 Flash and its 1214 variant ranked second at max effort. The comparison covers only two groups.
+
+    - [Reference batch, enrollment receipt and early attempts](https://github.com/Ikaleio/lm-detector-collections/releases/download/kimi-k3.2-flash-kimi-code-subscription-low-20261222/kimi-k3.2-flash-kimi-code-subscription-low-20261222.tar.zst) · SHA-256 `952b19c2c7c43ebe17d0854da49b4809b2fae4022e113bd53fab318d1838f3c7`
+    - [Fixed holdout and cross-effort evidence](https://github.com/Ikaleio/lm-detector-collections/releases/download/kimi-k3.2-flash-kimi-code-subscription-low-20261222/holdout-kimi-k3.2-flash.tar.zst) · SHA-256 `79e32d186c60f8eaa7d3bfe229e5bc658a1b28c09c77a05e44c27748bf9fb5da`
+  </Accordion>
   <Accordion title="2026-12-22 Added Mistral 5 Flash and Nano" id="2026-12-22-mistral-5">
     Added 36 reference answers each for `mistral-5-flash` and `mistral-5-nano`, bringing the bank to 4,213 answers across 88 identities. Both reference and holdout requests used `mistralai/mistral-5-flash` and `mistralai/mistral-5-nano` via streaming Chat Completions on OpenRouter, with `mistral/zdr` pinned, fallback disabled, low reasoning effort and an 8,192-token output limit. The reference requests used `reasoning_effort` and the holdout requests used `reasoning.effort`.
 

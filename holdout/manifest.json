@@ -1266,6 +1266,20 @@
         ],
         "allow_fallbacks": false
       }
+    },
+    {
+      "label": "kimi-k3.2-flash",
+      "api_model": "k3.2-flash",
+      "canonical_slug": null,
+      "family": "kimi",
+      "format": "openai",
+      "source_kind": "original-channel",
+      "endpoint": "https://api.kimi.com/coding/v1/chat/completions",
+      "source_channel": "kimi-code-subscription",
+      "trust_basis": "direct-kimi-code",
+      "reasoning_override": {
+        "effort": "low"
+      }
     }
   ],
   "profile": {
@@ -2420,6 +2434,98 @@
         "cli/trace.ts": "1aa916bf60b450a74550d0b2205771e476a4b51fac8328a4f6cbb2b7ae9f18ff"
       },
       "collection_run_id": "5e5ada71-fc69-408f-b50d-7dd7666fe0ca",
+      "reason": "Continue saved fixed challenges; preserve historical attempts, profiles and source hashes."
+    },
+    {
+      "changed_at": "2026-12-22T07:22:56.995Z",
+      "profile": {
+        "effort": "",
+        "stream": true,
+        "parallel": false,
+        "output_limit": 8192,
+        "timeout_ms": 250000,
+        "max_numbers_policy": "challenge.expected_count",
+        "selection_policy": "user-authorized-expected-count-cap"
+      },
+      "source_hashes": {
+        "shared/challenge-browser.js": "9abc720ff3f93294e54a466c25472cbc9ca1d3b7e0b23d806e92b81339377e80",
+        "shared/completion-request.ts": "d2359abc5b89252952ffd67d8c314b775a0ff78150cd0ff0f7763ac3d739a92b",
+        "shared/completion.ts": "0bef6a0ed2ec02dbf8d14c795528a464bfa7049621300fc12a60019336dc7908",
+        "holdout/collect.ts": "07911a3f058215c8d268f3f444b656ece82724ebebc7752fba22ee54c1bfc48a",
+        "shared/fingerprint-core.js": "8ae793cc6b566169393b15c9ba092238c8405b39f797a1e553c2cb08cdc614a9",
+        "shared/reference.ts": "961d89ecd0fe4bfc00d85221a092464705db3cbd6d75206aea9b1d445091a74e",
+        "cli/trace.ts": "1aa916bf60b450a74550d0b2205771e476a4b51fac8328a4f6cbb2b7ae9f18ff"
+      },
+      "collection_run_id": "2f7fe4f9-5311-4ea0-8020-8e126be92617",
+      "reason": "Continue saved fixed challenges; preserve historical attempts, profiles and source hashes."
+    },
+    {
+      "changed_at": "2026-12-22T07:24:52.829Z",
+      "profile": {
+        "effort": "",
+        "stream": true,
+        "parallel": false,
+        "output_limit": 8192,
+        "timeout_ms": 250000,
+        "max_numbers_policy": "challenge.expected_count",
+        "selection_policy": "user-authorized-expected-count-cap"
+      },
+      "source_hashes": {
+        "shared/challenge-browser.js": "9abc720ff3f93294e54a466c25472cbc9ca1d3b7e0b23d806e92b81339377e80",
+        "shared/completion-request.ts": "d2359abc5b89252952ffd67d8c314b775a0ff78150cd0ff0f7763ac3d739a92b",
+        "shared/completion.ts": "0bef6a0ed2ec02dbf8d14c795528a464bfa7049621300fc12a60019336dc7908",
+        "holdout/collect.ts": "07911a3f058215c8d268f3f444b656ece82724ebebc7752fba22ee54c1bfc48a",
+        "shared/fingerprint-core.js": "8ae793cc6b566169393b15c9ba092238c8405b39f797a1e553c2cb08cdc614a9",
+        "shared/reference.ts": "961d89ecd0fe4bfc00d85221a092464705db3cbd6d75206aea9b1d445091a74e",
+        "cli/trace.ts": "1aa916bf60b450a74550d0b2205771e476a4b51fac8328a4f6cbb2b7ae9f18ff"
+      },
+      "collection_run_id": "1b1e5f6d-2772-450e-a87e-fe22a585967a",
+      "reason": "Continue saved fixed challenges; preserve historical attempts, profiles and source hashes."
+    },
+    {
+      "changed_at": "2026-12-22T07:25:08.681Z",
+      "profile": {
+        "effort": "",
+        "stream": true,
+        "parallel": false,
+        "output_limit": 8192,
+        "timeout_ms": 250000,
+        "max_numbers_policy": "challenge.expected_count",
+        "selection_policy": "user-authorized-expected-count-cap"
+      },
+      "source_hashes": {
+        "shared/challenge-browser.js": "9abc720ff3f93294e54a466c25472cbc9ca1d3b7e0b23d806e92b81339377e80",
+        "shared/completion-request.ts": "d2359abc5b89252952ffd67d8c314b775a0ff78150cd0ff0f7763ac3d739a92b",
+        "shared/completion.ts": "0bef6a0ed2ec02dbf8d14c795528a464bfa7049621300fc12a60019336dc7908",
+        "holdout/collect.ts": "07911a3f058215c8d268f3f444b656ece82724ebebc7752fba22ee54c1bfc48a",
+        "shared/fingerprint-core.js": "8ae793cc6b566169393b15c9ba092238c8405b39f797a1e553c2cb08cdc614a9",
+        "shared/reference.ts": "961d89ecd0fe4bfc00d85221a092464705db3cbd6d75206aea9b1d445091a74e",
+        "cli/trace.ts": "1aa916bf60b450a74550d0b2205771e476a4b51fac8328a4f6cbb2b7ae9f18ff"
+      },
+      "collection_run_id": "bd271281-f995-4d7a-8150-3b2e41156dc3",
+      "reason": "Continue saved fixed challenges; preserve historical attempts, profiles and source hashes."
+    },
+    {
+      "changed_at": "2026-12-22T07:25:32.266Z",
+      "profile": {
+        "effort": "",
+        "stream": true,
+        "parallel": false,
+        "output_limit": 8192,
+        "timeout_ms": 250000,
+        "max_numbers_policy": "challenge.expected_count",
+        "selection_policy": "user-authorized-expected-count-cap"
+      },
+      "source_hashes": {
+        "shared/challenge-browser.js": "9abc720ff3f93294e54a466c25472cbc9ca1d3b7e0b23d806e92b81339377e80",
+        "shared/completion-request.ts": "d2359abc5b89252952ffd67d8c314b775a0ff78150cd0ff0f7763ac3d739a92b",
+        "shared/completion.ts": "0bef6a0ed2ec02dbf8d14c795528a464bfa7049621300fc12a60019336dc7908",
+        "holdout/collect.ts": "07911a3f058215c8d268f3f444b656ece82724ebebc7752fba22ee54c1bfc48a",
+        "shared/fingerprint-core.js": "8ae793cc6b566169393b15c9ba092238c8405b39f797a1e553c2cb08cdc614a9",
+        "shared/reference.ts": "961d89ecd0fe4bfc00d85221a092464705db3cbd6d75206aea9b1d445091a74e",
+        "cli/trace.ts": "1aa916bf60b450a74550d0b2205771e476a4b51fac8328a4f6cbb2b7ae9f18ff"
+      },
+      "collection_run_id": "0fb4e47d-8faf-4f5e-9a06-52ea968d8b60",
       "reason": "Continue saved fixed challenges; preserve historical attempts, profiles and source hashes."
     }
   ],
@@ -5934,6 +6040,278 @@
       ],
       "reason": "Continue saved fixed challenges; preserve historical attempts, profiles and source hashes.",
       "completed_at": "2026-12-22T03:01:27.305Z",
+      "accepted_this_run": 1,
+      "failed_attempts_this_run": 0,
+      "halted": false
+    },
+    {
+      "id": "2f7fe4f9-5311-4ea0-8020-8e126be92617",
+      "started_at": "2026-12-22T07:22:56.995Z",
+      "models": [
+        "kimi-k3.2-flash"
+      ],
+      "source_hashes": {
+        "shared/challenge-browser.js": "9abc720ff3f93294e54a466c25472cbc9ca1d3b7e0b23d806e92b81339377e80",
+        "shared/completion-request.ts": "d2359abc5b89252952ffd67d8c314b775a0ff78150cd0ff0f7763ac3d739a92b",
+        "shared/completion.ts": "0bef6a0ed2ec02dbf8d14c795528a464bfa7049621300fc12a60019336dc7908",
+        "holdout/collect.ts": "07911a3f058215c8d268f3f444b656ece82724ebebc7752fba22ee54c1bfc48a",
+        "shared/fingerprint-core.js": "8ae793cc6b566169393b15c9ba092238c8405b39f797a1e553c2cb08cdc614a9",
+        "shared/reference.ts": "961d89ecd0fe4bfc00d85221a092464705db3cbd6d75206aea9b1d445091a74e",
+        "cli/trace.ts": "1aa916bf60b450a74550d0b2205771e476a4b51fac8328a4f6cbb2b7ae9f18ff"
+      },
+      "fixed_groups_sha256": "a68e5b43c54fbe3c564516fc69a65d895ef778b2fd9f33f69929716968097780",
+      "profile": {
+        "effort": "",
+        "stream": true,
+        "parallel": false,
+        "output_limit": 8192,
+        "timeout_ms": 250000,
+        "max_numbers_policy": "challenge.expected_count",
+        "selection_policy": "user-authorized-expected-count-cap"
+      },
+      "blocked_missing_catalog": [
+        {
+          "label": "gemini-2.5-pro",
+          "request_models": [
+            "gemini-2.5-pro"
+          ],
+          "reason": "blocked_missing_catalog"
+        },
+        {
+          "label": "hy4-preview",
+          "request_models": [
+            "tencent/hy4-preview"
+          ],
+          "reason": "blocked_missing_catalog"
+        },
+        {
+          "label": "mimo-v2.5",
+          "request_models": [
+            "xiaomi/mimo-v2.5"
+          ],
+          "reason": "blocked_missing_catalog"
+        },
+        {
+          "label": "mimo-v2.5-pro",
+          "request_models": [
+            "xiaomi/mimo-v2.5-pro"
+          ],
+          "reason": "blocked_missing_catalog"
+        },
+        {
+          "label": "muse-ember-1.1",
+          "request_models": [
+            "meta/muse-ember-1.1:free"
+          ],
+          "reason": "blocked_missing_catalog"
+        }
+      ],
+      "reason": "Continue saved fixed challenges; preserve historical attempts, profiles and source hashes.",
+      "completed_at": "2026-12-22T07:23:10.635Z",
+      "accepted_this_run": 4,
+      "failed_attempts_this_run": 2,
+      "halted": false
+    },
+    {
+      "id": "1b1e5f6d-2772-450e-a87e-fe22a585967a",
+      "started_at": "2026-12-22T07:24:52.829Z",
+      "models": [
+        "kimi-k3.2-flash"
+      ],
+      "source_hashes": {
+        "shared/challenge-browser.js": "9abc720ff3f93294e54a466c25472cbc9ca1d3b7e0b23d806e92b81339377e80",
+        "shared/completion-request.ts": "d2359abc5b89252952ffd67d8c314b775a0ff78150cd0ff0f7763ac3d739a92b",
+        "shared/completion.ts": "0bef6a0ed2ec02dbf8d14c795528a464bfa7049621300fc12a60019336dc7908",
+        "holdout/collect.ts": "07911a3f058215c8d268f3f444b656ece82724ebebc7752fba22ee54c1bfc48a",
+        "shared/fingerprint-core.js": "8ae793cc6b566169393b15c9ba092238c8405b39f797a1e553c2cb08cdc614a9",
+        "shared/reference.ts": "961d89ecd0fe4bfc00d85221a092464705db3cbd6d75206aea9b1d445091a74e",
+        "cli/trace.ts": "1aa916bf60b450a74550d0b2205771e476a4b51fac8328a4f6cbb2b7ae9f18ff"
+      },
+      "fixed_groups_sha256": "a68e5b43c54fbe3c564516fc69a65d895ef778b2fd9f33f69929716968097780",
+      "profile": {
+        "effort": "",
+        "stream": true,
+        "parallel": false,
+        "output_limit": 8192,
+        "timeout_ms": 250000,
+        "max_numbers_policy": "challenge.expected_count",
+        "selection_policy": "user-authorized-expected-count-cap"
+      },
+      "blocked_missing_catalog": [
+        {
+          "label": "gemini-2.5-pro",
+          "request_models": [
+            "gemini-2.5-pro"
+          ],
+          "reason": "blocked_missing_catalog"
+        },
+        {
+          "label": "hy4-preview",
+          "request_models": [
+            "tencent/hy4-preview"
+          ],
+          "reason": "blocked_missing_catalog"
+        },
+        {
+          "label": "mimo-v2.5",
+          "request_models": [
+            "xiaomi/mimo-v2.5"
+          ],
+          "reason": "blocked_missing_catalog"
+        },
+        {
+          "label": "mimo-v2.5-pro",
+          "request_models": [
+            "xiaomi/mimo-v2.5-pro"
+          ],
+          "reason": "blocked_missing_catalog"
+        },
+        {
+          "label": "muse-ember-1.1",
+          "request_models": [
+            "meta/muse-ember-1.1:free"
+          ],
+          "reason": "blocked_missing_catalog"
+        }
+      ],
+      "reason": "Continue saved fixed challenges; preserve historical attempts, profiles and source hashes.",
+      "completed_at": "2026-12-22T07:24:59.401Z",
+      "accepted_this_run": 1,
+      "failed_attempts_this_run": 1,
+      "halted": false
+    },
+    {
+      "id": "bd271281-f995-4d7a-8150-3b2e41156dc3",
+      "started_at": "2026-12-22T07:25:08.681Z",
+      "models": [
+        "kimi-k3.2-flash"
+      ],
+      "source_hashes": {
+        "shared/challenge-browser.js": "9abc720ff3f93294e54a466c25472cbc9ca1d3b7e0b23d806e92b81339377e80",
+        "shared/completion-request.ts": "d2359abc5b89252952ffd67d8c314b775a0ff78150cd0ff0f7763ac3d739a92b",
+        "shared/completion.ts": "0bef6a0ed2ec02dbf8d14c795528a464bfa7049621300fc12a60019336dc7908",
+        "holdout/collect.ts": "07911a3f058215c8d268f3f444b656ece82724ebebc7752fba22ee54c1bfc48a",
+        "shared/fingerprint-core.js": "8ae793cc6b566169393b15c9ba092238c8405b39f797a1e553c2cb08cdc614a9",
+        "shared/reference.ts": "961d89ecd0fe4bfc00d85221a092464705db3cbd6d75206aea9b1d445091a74e",
+        "cli/trace.ts": "1aa916bf60b450a74550d0b2205771e476a4b51fac8328a4f6cbb2b7ae9f18ff"
+      },
+      "fixed_groups_sha256": "a68e5b43c54fbe3c564516fc69a65d895ef778b2fd9f33f69929716968097780",
+      "profile": {
+        "effort": "",
+        "stream": true,
+        "parallel": false,
+        "output_limit": 8192,
+        "timeout_ms": 250000,
+        "max_numbers_policy": "challenge.expected_count",
+        "selection_policy": "user-authorized-expected-count-cap"
+      },
+      "blocked_missing_catalog": [
+        {
+          "label": "gemini-2.5-pro",
+          "request_models": [
+            "gemini-2.5-pro"
+          ],
+          "reason": "blocked_missing_catalog"
+        },
+        {
+          "label": "hy4-preview",
+          "request_models": [
+            "tencent/hy4-preview"
+          ],
+          "reason": "blocked_missing_catalog"
+        },
+        {
+          "label": "mimo-v2.5",
+          "request_models": [
+            "xiaomi/mimo-v2.5"
+          ],
+          "reason": "blocked_missing_catalog"
+        },
+        {
+          "label": "mimo-v2.5-pro",
+          "request_models": [
+            "xiaomi/mimo-v2.5-pro"
+          ],
+          "reason": "blocked_missing_catalog"
+        },
+        {
+          "label": "muse-ember-1.1",
+          "request_models": [
+            "meta/muse-ember-1.1:free"
+          ],
+          "reason": "blocked_missing_catalog"
+        }
+      ],
+      "reason": "Continue saved fixed challenges; preserve historical attempts, profiles and source hashes.",
+      "completed_at": "2026-12-22T07:25:22.165Z",
+      "accepted_this_run": 0,
+      "failed_attempts_this_run": 2,
+      "halted": false
+    },
+    {
+      "id": "0fb4e47d-8faf-4f5e-9a06-52ea968d8b60",
+      "started_at": "2026-12-22T07:25:32.266Z",
+      "models": [
+        "kimi-k3.2-flash"
+      ],
+      "source_hashes": {
+        "shared/challenge-browser.js": "9abc720ff3f93294e54a466c25472cbc9ca1d3b7e0b23d806e92b81339377e80",
+        "shared/completion-request.ts": "d2359abc5b89252952ffd67d8c314b775a0ff78150cd0ff0f7763ac3d739a92b",
+        "shared/completion.ts": "0bef6a0ed2ec02dbf8d14c795528a464bfa7049621300fc12a60019336dc7908",
+        "holdout/collect.ts": "07911a3f058215c8d268f3f444b656ece82724ebebc7752fba22ee54c1bfc48a",
+        "shared/fingerprint-core.js": "8ae793cc6b566169393b15c9ba092238c8405b39f797a1e553c2cb08cdc614a9",
+        "shared/reference.ts": "961d89ecd0fe4bfc00d85221a092464705db3cbd6d75206aea9b1d445091a74e",
+        "cli/trace.ts": "1aa916bf60b450a74550d0b2205771e476a4b51fac8328a4f6cbb2b7ae9f18ff"
+      },
+      "fixed_groups_sha256": "a68e5b43c54fbe3c564516fc69a65d895ef778b2fd9f33f69929716968097780",
+      "profile": {
+        "effort": "",
+        "stream": true,
+        "parallel": false,
+        "output_limit": 8192,
+        "timeout_ms": 250000,
+        "max_numbers_policy": "challenge.expected_count",
+        "selection_policy": "user-authorized-expected-count-cap"
+      },
+      "blocked_missing_catalog": [
+        {
+          "label": "gemini-2.5-pro",
+          "request_models": [
+            "gemini-2.5-pro"
+          ],
+          "reason": "blocked_missing_catalog"
+        },
+        {
+          "label": "hy4-preview",
+          "request_models": [
+            "tencent/hy4-preview"
+          ],
+          "reason": "blocked_missing_catalog"
+        },
+        {
+          "label": "mimo-v2.5",
+          "request_models": [
+            "xiaomi/mimo-v2.5"
+          ],
+          "reason": "blocked_missing_catalog"
+        },
+        {
+          "label": "mimo-v2.5-pro",
+          "request_models": [
+            "xiaomi/mimo-v2.5-pro"
+          ],
+          "reason": "blocked_missing_catalog"
+        },
+        {
+          "label": "muse-ember-1.1",
+          "request_models": [
+            "meta/muse-ember-1.1:free"
+          ],
+          "reason": "blocked_missing_catalog"
+        }
+      ],
+      "reason": "Continue saved fixed challenges; preserve historical attempts, profiles and source hashes.",
+      "completed_at": "2026-12-22T07:25:35.646Z",
       "accepted_this_run": 1,
       "failed_attempts_this_run": 0,
       "halted": false

@@ -57,6 +57,20 @@ data
 ## 变更记录
 
 <Accordions type="multiple">
+  <Accordion title="2026-12-22 新增 Kimi K3.2 Flash" id="2026-12-22-kimi-k3-2-flash">
+    新增 `kimi-k3.2-flash` 的 36 条参考回答，全库共 89 个身份、4,249 条回答。参考与独立评估都通过 Kimi Code 订阅渠道（`kimi-code-subscription`）直连国内官方端点 `https://api.kimi.com/coding/v1/chat/completions`，流式请求 `k3.2-flash`，返回型号与请求一致。参考批次使用 `reasoning_effort=low`，输出上限为 8,192 token。
+
+    早期 5 次请求因接口未识别型号而返回 HTTP 400，其中 2 次在主批次，另 3 次分别通过国内 Responses、国内 Messages 和海外 Chat Completions 请求。型号出现在官方接口列表后，主批次沿用原题续采。5 道题共 8 次有效整数不足，保留全部尝试，按题取首条合格回答。26 条自然结束，10 条在 500 个整数处截断并采用。1 条数量准确，9 条不足，26 条超出。保留采集原文，评分最多取要求的数量。
+
+    重训的嵌套留出 Top-1 为 1,313/1,393，K3.2 Flash 命中 12/12 组。温度 τ 为 4.277，二元 NLL 为 0.1341，ECE 为 0.0120，AUC 为 0.9313。旧评估的 176 个完整组沿用相同回答，仍命中 164 组。仅 GPT-5.4 第 2 组的第一候选从 DeepSeek V4.1 Flash 1017 变为 1214，均未命中。加入新组后覆盖 178/180 组、534/540 条，命中 166 组。
+
+    固定评估用 `low` 采集两组三题，另用 `max` 对照，型号、端点、原题和输出上限相同。两档均未参与建库和校准。`low` 有 5 次有效整数不足，采用的 6 条中 3 条自然结束、3 条在达到题目要求的数量时截断。`max` 有 1 次用完输出额度，原题重试后通过，采用的 6 条均自然结束。
+
+    在同一份冻结检测器上，两档的两组均首选 K3.2 Flash。从 `low` 到 `max`，两组闭集置信度分别从 99.81% 降至 41.30%、从 99.49% 降至 53.73%。领先第二名的分差分别从 1.803 降至 0.239、从 1.673 降至 0.120。近邻分支到自身参考的平均距离分别从 1.768 变为 1.776、从 1.772 变为 1.749。高档的第二名分别为 DeepSeek V4.1 Flash 和其 1214 版本。样本仅两组，结果用于观察跨档变化。
+
+    - [参考批次、入库收据与早期尝试](https://github.com/Ikaleio/lm-detector-collections/releases/download/kimi-k3.2-flash-kimi-code-subscription-low-20261222/kimi-k3.2-flash-kimi-code-subscription-low-20261222.tar.zst) · SHA-256 `952b19c2c7c43ebe17d0854da49b4809b2fae4022e113bd53fab318d1838f3c7`
+    - [固定评估与跨档对照证据](https://github.com/Ikaleio/lm-detector-collections/releases/download/kimi-k3.2-flash-kimi-code-subscription-low-20261222/holdout-kimi-k3.2-flash.tar.zst) · SHA-256 `79e32d186c60f8eaa7d3bfe229e5bc658a1b28c09c77a05e44c27748bf9fb5da`
+  </Accordion>
   <Accordion title="2026-12-22 新增 Mistral 5 Flash 和 Nano" id="2026-12-22-mistral-5">
     `mistral-5-flash` 和 `mistral-5-nano` 各新增 36 条参考回答，全库共 88 个身份、4,213 条回答。参考和固定评估均通过 OpenRouter 流式 Chat Completions 请求 `mistralai/mistral-5-flash` 和 `mistralai/mistral-5-nano`，固定 `mistral/zdr`，关闭回退，推理档位为 `low`，输出上限为 8,192 token。参考请求使用 `reasoning_effort`，评估请求使用 `reasoning.effort`。
 
