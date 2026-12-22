@@ -1,0 +1,28 @@
+# Copy to a dedicated donor repository as .github/workflows/donate.yml.
+# Review the sampler and replace APPROVED_SHA with its full 40-character commit.
+name: Donate Dubias samples
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Approved sampling task
+        required: true
+        type: choice
+        options: [openrouter, openai, anthropic, gemini, vertex, azure]
+      deployment:
+        description: Public deployment name (Azure only)
+        type: string
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+jobs:
+  donate:
+    uses: Ikaleio/dubias/.github/workflows/donate.yml@APPROVED_SHA
+    with:
+      task: ${{ inputs.task }}
+      deployment: ${{ inputs.deployment }}
+    secrets:
+      provider_key: ${{ secrets.PROVIDER_KEY }}
+      cloud_resource: ${{ secrets.CLOUD_RESOURCE }}
+      azure_arm_token: ${{ secrets.AZURE_ARM_TOKEN }}

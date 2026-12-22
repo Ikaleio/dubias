@@ -1,7 +1,9 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { strict as assert } from 'node:assert'
 import type { CompletionTransport } from '../../shared/detection'
-import { endpoint, label, model, provider, snapshot, tokens } from './plan'
+import { tokens } from './plan'
+import { orModel as model, provider, snapshot, targetFor } from './targets'
+const { endpoint, label } = targetFor('openrouter')
 
 const page = 'https://openrouter.ai/' + model
 const standardId = '2d2ad10f-098e-4bbf-aa95-11f705b2b9a2'
@@ -57,7 +59,9 @@ export function checkRoute(response: any, route: any) {
   assert.equal(route.provider_name, 'OpenAI')
   assert.equal(route.response_cache_source_id, null)
   assert.equal(route.cancelled, false)
+  assert.equal(typeof route.is_byok, 'boolean')
   assert.equal(route.is_byok, response.usage.is_byok)
+  assert.equal(route.is_byok, response.openrouter_metadata.is_byok)
   assert.equal(route.provider_responses?.length, 1, 'Missing or multiple provider attempts')
   const [p] = route.provider_responses
   assert(p.status === 200 && p.endpoint_id === standardId && p.provider_name === 'OpenAI' &&
@@ -65,6 +69,8 @@ export function checkRoute(response: any, route: any) {
     'Generation did not use the approved OpenAI endpoint')
   assert.equal(route.native_tokens_prompt, response.usage.input_tokens)
   assert.equal(route.native_tokens_completion, response.usage.output_tokens)
+  if (route.native_tokens_reasoning != null && response.usage.output_tokens_details?.reasoning_tokens != null)
+    assert.equal(route.native_tokens_reasoning, response.usage.output_tokens_details.reasoning_tokens)
 }
 
 export async function generation(id: string, key: string) {
@@ -101,11 +107,8 @@ export const send: CompletionTransport = async (url, config, body, signal) => {
   // Buffer to retain final routing metadata even when the parser reaches the number cap.
   const raw = await r.text()
   if (raw.includes(config.apiKey)) throw new Error('Credential echoed by upstream')
-  if (r.ok && r.headers.has('x-generation-id')) {
-    const id = r.headers.get('x-generation-id')
-    assert.equal(id, finalResponse(raw).id, 'OpenRouter header/stream ID mismatch')
-  }
-  return new Response(raw, { status: r.status, headers: { 'Content-Type': r.headers.get('content-type') ?? '' } })
+  if (!r.ok) return Response.json({ error: { message: 'Provider HTTP ' + r.status } }, { status: r.status })
+  return new Response(raw, { status: r.status, headers: r.headers })
 }
 
 if (import.meta.main) console.log(await publicRoute())

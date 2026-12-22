@@ -6,17 +6,21 @@ import { parseNumbers } from '../../shared/fingerprint-core.js'
 import { json, jsonl } from '../../holdout/shared'
 import { loadAttempts, loadManifest, referenceBatch, selectedAttempts, verifyTrace } from '../sampling'
 import { sha256 } from '../storage'
-import { efforts, endpoint, estimate, label, reference, sum, validation } from './plan'
+import { estimate, reference, sum, tokens, validation } from './plan'
+import { targetFor } from './targets'
+import { publicIdentity } from './direct'
 import { checkResponse, checkRoute, finalResponse, publicRoute } from './router'
 
 export async function inspect(dir: string) {
   const plan = await json(join(dir, 'plan.json'))
+  const target = targetFor(plan.task ?? 'openrouter', plan.deployment)
+  const { efforts, endpoint, label, format } = target
   assert.equal(plan.model, label)
-  assert.deepEqual(plan.route, await publicRoute())
-  assert.deepEqual(plan.estimates, await estimate())
+  assert.deepEqual(plan.route, target.task === 'openrouter' ? await publicRoute() : publicIdentity(target))
+  if (plan.task) assert.deepEqual(plan.estimates, await estimate(target))
   const batch = join(dir, 'reference')
   const manifest = await loadManifest(batch)
-  const expected = reference()
+  const expected = reference(target)
   for (const field of ['model', 'request', 'source', 'tasks', 'plan', 'max_numbers'] as const)
     assert.deepEqual(manifest[field], expected[field])
   const records = await loadAttempts(batch, manifest)
@@ -36,11 +40,18 @@ export async function inspect(dir: string) {
     assert.equal(req.url, endpoint)
     assert.deepEqual(req.body, body)
     const raw = await readFile(join(trace, 'attempt-1.body.txt'), 'utf8')
+    assert(id && !seen.has(id), 'Missing or repeated response ID')
+    seen.add(id)
+    if (target.task !== 'openrouter') {
+      const stream = new Response(raw, { headers: { 'Content-Type': 'text/event-stream' } })
+      const result = await readCompletion(stream, format)
+      assert(result.responseId === id && target.versions.some(v => v === result.responseModel), 'Direct identity mismatch')
+      if (format === 'responses') assert.equal(finalResponse(raw).reasoning?.effort, effort)
+      return { counts: tokens(result.usage), raw }
+    }
     const response = finalResponse(raw)
     const counts = checkResponse(response, effort)
     assert.equal(id, response.id)
-    assert(!seen.has(id), 'Repeated generation ID')
-    seen.add(id)
     const receipt = await json(join(dir, 'routes', id + '.json'))
     checkRoute(response, receipt)
     return { counts, raw }
@@ -58,18 +69,21 @@ export async function inspect(dir: string) {
     const path = join(dir, 'holdout', effort)
     const rows = await jsonl(join(path, 'samples.jsonl'))
     const accepted = rows.filter(r => r.status === 'accepted')
-    const tasks = await validation(effort)
+    const tasks = await validation(target, effort)
     assert.equal(accepted.length, tasks.length)
     const counts = []
     for (const [i, task] of tasks.entries()) {
       const row = accepted[i]
       assert(row.attempt === 1 || row.attempt === 2)
+      assert(row.model === label && row.effort === effort && row.purpose === 'holdout')
       assert.equal(row.trace, 'trace/' + task.challenge_id + '/' + row.attempt)
       for (const field of Object.keys(task) as (keyof typeof task)[]) assert.deepEqual(row[field], task[field])
       const result = await audit(join(path, row.trace), row.response_id, task.request, effort)
       const replay = await readCompletion(new Response(result.raw, { headers: { 'Content-Type': 'text/event-stream' } }),
-        'responses', undefined, undefined, task.expected_count)
+        format, undefined, undefined, task.expected_count)
       assert.equal(replay.text, row.text)
+      assert.equal(replay.responseId, row.response_id)
+      assert.equal(parseNumbers(row.text).length, row.parsed_count)
       assert(parseNumbers(row.text).length >= Math.max(80, Math.ceil(task.expected_count * .55)))
       assert(!texts.has(row.text.trim()), 'Holdout response overlaps training data')
       counts.push(result.counts)

@@ -2,7 +2,20 @@ name: Collect a Dubias reference and paired holdouts
 
 on:
   workflow_call:
+    inputs:
+      task:
+        description: Approved sampler (openrouter, openai, anthropic, gemini, vertex or azure)
+        type: string
+        required: true
+      deployment:
+        description: Public Azure deployment name (Azure only)
+        type: string
+        default: ''
     secrets:
+      cloud_resource:
+        required: false
+      azure_arm_token:
+        required: false
       provider_key:
         required: true
 
@@ -12,9 +25,12 @@ permissions:
   attestations: write
 
 jobs:
-  terra:
+  collect:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 50
+    env:
+      DONATION_TASK: ${{ inputs.task }}
+      AZURE_DEPLOYMENT: ${{ inputs.deployment }}
     steps:
       - name: Check out the sampler at the signing workflow commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,12 +49,14 @@ jobs:
           test "$(git rev-parse HEAD)" = "$SIGNER_SHA"
           bun install --frozen-lockfile --ignore-scripts --filter @lmfpd/cli
           bun cli/donation/plan.ts
-          bun cli/donation/router.ts
-      - name: Collect only from OpenAI via OpenRouter
+          if [ "$DONATION_TASK" = openrouter ]; then bun cli/donation/router.ts; fi
+      - name: Collect from the approved endpoint
         id: sample
         env:
           PROVIDER_KEY: ${{ secrets.provider_key }}
           SIGNER_SHA: ${{ job.workflow_sha }}
+          CLOUD_RESOURCE: ${{ secrets.cloud_resource }}
+          AZURE_ARM_TOKEN: ${{ secrets.azure_arm_token }}
           CHECK_RUN_ID: ${{ job.check_run_id }}
         run: bun cli/donation/collect.ts
       - name: Archive the evidence

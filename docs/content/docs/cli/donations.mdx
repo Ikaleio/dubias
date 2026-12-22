@@ -1,0 +1,43 @@
+---
+title: 贡献可验签样本
+description: 在贡献者的 GitHub Actions 中采集参考批次和两档固定评估，维护者验签后离线复核。
+---
+
+这是试用流程。贡献者承担上游用量，在自己的仓库配置凭证。先确认授权允许这项采样、GitHub 托管执行和公开原始回答。公开仓库的工作流日志、签名、请求内容、回包、请求 ID 和失败记录可能公开。请勿在 Issue、PR 或表单中填写密钥。
+
+## 选任务
+
+每个任务固定一个型号。新增型号由维护者审核并修改 `cli/donation/targets.ts`。不接受自定义域名、模型别名列表、代理、提示词或指定已有采样包。
+
+| task | 型号 | 低档 / 对照档 | PROVIDER_KEY |
+| --- | --- | --- | --- |
+| openrouter | openai/gpt-6.1-terra | low / max | 专用 OpenRouter Key，仅 OpenAI |
+| openai | gpt-6.1-terra | low / max | OpenAI 项目凭证 |
+| anthropic | claude-sonnet-5-6 | low / xhigh | Claude API Key |
+| gemini | gemini-4-carbon | low / high | Google AI Studio 的 Gemini API Key |
+| vertex | gemini-4-carbon | low / high | GCP Gemini platform（原 Vertex AI）的 OAuth 访问令牌 |
+| azure | gpt-6.1-terra 2026-10-26 | low / max | Azure OpenAI 推理用 Entra 访问令牌 |
+
+- Vertex 另设 Secret `CLOUD_RESOURCE` 为 Google Cloud 项目 ID 或项目编号。只访问 global 区域的 Google 发布模型。
+- Azure 另设 Secret `CLOUD_RESOURCE` 为以 `/subscriptions/` 开头、以 `/accounts/资源名` 结尾的账户资源 ID，`AZURE_ARM_TOKEN` 为有权读取该账户和部署的 ARM 令牌。运行时的 `deployment` 输入是**公开名称**。采样前后查询 Azure 部署的实际型号和版本，拒绝不符合计划的部署。记录中用 redacted 代替项目或资源域名。
+- OpenRouter 关闭响应缓存，固定 `provider.only=["openai"]` 并禁止回退。每条回答要同时符合 SSE 所选供应商、平台成交记录和匿名公开模型页上的官方标准端点。公开网页的数据结构可能变化，缺少证据时停止。其他聚合网关暂不接受。
+
+## 发起采样
+
+1. 和维护者约定任务、采样代码的完整提交 SHA 及一次运行。用 `bun cli/donation/plan.ts openrouter` 查看预估，其他任务替换最后一个参数。Azure 另设环境变量 `AZURE_DEPLOYMENT`。估计只用已记录的 token，推理计入输出。没有同档历史时会标注替代依据。实际消耗还可能包括失败和重试。
+2. 在自己的专用仓库中把 `cli/donation/caller.yml` 复制到默认分支的 `.github/workflows/donate.yml`，将 APPROVED_SHA 替换为审核过的 40 位提交号。需要支持 [GitHub 产物证明](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) 的仓库。请先审查固定版本的代码，使用短时、小额度凭证。
+3. 在 Settings → Secrets and variables → Actions 设置对应 Secret。在 Actions → Donate Dubias samples 选择任务，单次启动并立即登记运行链接和作业 ID。取消或失败也保留记录，补采需重新登记。无需向维护者交出任何凭证。任务结束后移除临时 Secret。
+4. 产物 `donation.tar.zst` 含 36 条低档参考、独立候选库和低档 6 条、高档 6 条同题评估。Claude 高档只取第 1 组 3 条且不重试。其余每题最多尝试两次，采用首条合格回答。只有完整通过的包才签名。把原包和运行链接交给维护者，勿重新压缩。
+
+## 维护者复核
+
+在审核过的干净仓库里安装锁定依赖。使用已登记的仓库、采样提交、运行及作业 ID，先验签再解压。最后一个参数必须是新目录。
+
+```sh
+bun install --frozen-lockfile
+bun cli/donation/verify.ts donation.tar.zst OWNER/REPO SIGNER_SHA RUN_ID JOB_ID review-output
+```
+
+验签依赖已登录的 GitHub CLI 和支持 Zstandard 的 tar。复核会验证签名工作流和托管运行环境、重放证据、仅从参考回答重建单模型库，并用当前完整检测器重放验证集。输出中的 `review.json` 记录冻结基线和各组指标。`data/` 和 `holdout/` 不会被改写。
+
+签名证明固定工作流产出了指定字节。模型来源仍依赖平台报告，不能认证后端权重。登记运行可以约束接受哪次结果，不能排除未披露的其他运行。OpenRouter 的私有成交记录由工作流查询，第三方可独立比对其签名摘录与公开端点，不需要捐赠者的密钥。
