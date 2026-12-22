@@ -15,7 +15,7 @@ on:
       effort:
         description: Reasoning effort of the reference answers (empty = lowest)
       high_effort:
-        description: Effort of the comparison answers (empty = highest, skip = none)
+        description: Comparison effort, recommended only for GPT (empty = highest for GPT, none for others)
 permissions:
   contents: read
   id-token: write

@@ -2,11 +2,11 @@ import type { ApiConfig, ApiFormat } from '../../shared/types'
 import { samplingEndpoint } from '../sampling'
 import { fetchJson } from './auth'
 
-interface Vendor { models: RegExp; family: string; familyName: string; format: ApiFormat; highEffort: string }
+interface Vendor { models: RegExp; family: string; familyName: string; format: ApiFormat }
 const vendors = {
-  openai: { models: /^gpt-/, family: 'gpt', familyName: 'GPT', format: 'responses', highEffort: 'max' },
-  anthropic: { models: /^claude-/, family: 'claude', familyName: 'Claude', format: 'anthropic', highEffort: 'xhigh' },
-  google: { models: /^gemini-/, family: 'gemini', familyName: 'Gemini', format: 'gemini', highEffort: 'high' },
+  openai: { models: /^gpt-/, family: 'gpt', familyName: 'GPT', format: 'responses' },
+  anthropic: { models: /^claude-/, family: 'claude', familyName: 'Claude', format: 'anthropic' },
+  google: { models: /^gemini-/, family: 'gemini', familyName: 'Gemini', format: 'gemini' },
 } satisfies Record<string, Vendor>
 type VendorId = keyof typeof vendors
 type Route = [channel: string, base: string]
@@ -30,9 +30,8 @@ const routes: Record<string, Partial<Record<VendorId, Route>>> = {
 }
 
 // OpenRouter resells most models through many hosts. Requests are pinned to the one run or chosen by the model's own vendor.
-const openRouterVendors: Record<string, { provider: string; family: string; familyName: string; format?: ApiFormat; highEffort?: string }> = {
+const openRouterVendors: Record<string, { provider: string; family: string; familyName: string; format?: ApiFormat }> = {
   openai: { provider: 'openai', ...vendors.openai },
-  // The cross-effort check of Claude uses xhigh rather than max.
   anthropic: { provider: 'anthropic', ...vendors.anthropic },
   google: { provider: 'google-vertex/us', family: 'gemini', familyName: 'Gemini' },
   amazon: { provider: 'amazon-bedrock', family: 'ergo', familyName: 'Amazon Ergo' },
@@ -60,7 +59,7 @@ export interface Target {
   endpoint: string
   config: ApiConfig
   effort: string
-  /** Second effort for the cross-effort check. Absent when the model has only one. */
+  /** Second effort for the cross-effort check, if it is sampled. */
   highEffort?: string
   /** Output token limit at `highEffort`. */
   highOutput: number
@@ -71,11 +70,11 @@ export interface Target {
 
 // Answers at the highest effort can take this many tokens, mostly for reasoning.
 const highOutputLimit = 64_000
-interface Limits { effort: string; highEffort?: string; highOutput: number }
+interface Limits { effort: string; highest?: string; highOutput: number }
 const effortOrder = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 
 /** What OpenRouter lists for a model: its lowest and highest thinking effort, and the output limit of the pinned provider. */
-async function openRouterLimits(model: string, provider: string, preferredHigh?: string): Promise<Limits> {
+async function openRouterLimits(model: string, provider: string): Promise<Limits> {
   const api = 'https://openrouter.ai/api/v1/models'
   const { data } = await fetchJson<{ data: { id: string; reasoning?: { supported_efforts?: string[] | null } }[] }>('OpenRouter model list', api, {})
   const entry = data.find(item => item.id === model)
@@ -87,10 +86,14 @@ async function openRouterLimits(model: string, provider: string, preferredHigh?:
 
   const supported = effortOrder.filter(effort => entry.reasoning?.supported_efforts?.includes(effort))
   if (!supported.length) return { effort: 'default', highOutput }
-  return { effort: supported[0], highEffort: preferredHigh && supported.includes(preferredHigh) ? preferredHigh : supported.at(-1), highOutput }
+  return { effort: supported[0], highest: supported.at(-1), highOutput }
 }
 
-/** `effort` and `highEffort` are only set when the contributor overrides them; `skip` leaves out the high effort. */
+/**
+ * `effort` and `highEffort` are only set when the contributor overrides them; `skip` leaves out the high effort.
+ * By default only GPT is sampled at its highest effort. Other models can recount their list in hidden reasoning
+ * until the output limit, which is expensive and gives no answer.
+ */
 export async function targetFor({ platform, model, deployment, effort, highEffort }: TargetOptions): Promise<Target> {
   if (deployment && (platform !== 'azure' || !/^[\w.-]+$/.test(deployment))) throw new Error('Set deployment only for azure, to the deployment name.')
   let name = model, channel: string, base: string, vendor: { family: string; familyName: string; format?: ApiFormat }, defaults: Limits
@@ -104,7 +107,7 @@ export async function targetFor({ platform, model, deployment, effort, highEffor
     vendor = entry
     channel = 'openrouter/' + entry.provider
     base = 'https://openrouter.ai/api/v1'
-    defaults = await openRouterLimits(model, entry.provider, entry.highEffort)
+    defaults = await openRouterLimits(model, entry.provider)
   } else {
     const available = routes[platform]
     if (!available) throw new Error(`Unknown platform: ${platform}. Use one of ${[...Object.keys(routes), 'openrouter'].join(', ')}.`)
@@ -115,11 +118,11 @@ export async function targetFor({ platform, model, deployment, effort, highEffor
     vendor = vendors[id]
     ;[channel, base] = available[id]!
     if (channel === 'google-vertex/anthropic/global') base += `/models/${model}:streamRawPredict`
-    defaults = { effort: 'low', highEffort: vendors[id].highEffort, highOutput: highOutputLimit }
+    defaults = { effort: 'low', highest: 'max', highOutput: highOutputLimit }
   }
 
   const config: ApiConfig = { model: deployment || model, baseUrl: base, apiKey: '', format: vendor.format ?? 'openai', effort: effort || defaults.effort, stream: true }
-  const high = highEffort || (config.effort === 'default' ? 'skip' : defaults.highEffort)
+  const high = highEffort || (vendor.family === 'gpt' && config.effort !== 'default' ? defaults.highest : 'skip')
   return {
     platform, model, deployment, channel, config, effort: config.effort,
     highEffort: high === 'skip' || high === config.effort ? undefined : high, highOutput: defaults.highOutput,

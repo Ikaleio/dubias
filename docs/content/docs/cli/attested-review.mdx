@@ -47,7 +47,7 @@ bun cli/attested/import-holdout.ts data/collections/<批次>
 bun run holdout:evaluate
 ```
 
-最高档的回答留在 `holdout/<档位>/samples.jsonl`，只用于跨推理档位验收，不会被导入。这一档的输出上限是 64000 token，模型自己的上限更低时取更低的；参考档仍是 8192。
+默认只有 GPT 会采最高档的对照题，其他模型在高档容易空转烧钱，没采就把跨档验收标为未采集，不算失败。采了的，回答留在 `holdout/<档位>/samples.jsonl`，只用于跨推理档位验收，不会被导入。这一档的输出上限是 64000 token，模型自己的上限更低时取更低的；参考档仍是 8192。
 
 发布证据时直接上传签名原包 `<批次>.tar.zst`，不要重新压缩，否则签名就对不上了。它已经包含评估回答，不需要另打 `holdout-<label>` 包。
 

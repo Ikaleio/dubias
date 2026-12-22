@@ -44,7 +44,7 @@
 
    维护者用 `gh release create <batch> <batch>.tar.zst holdout-<label>.tar.zst -R Ikaleio/dubias-collections` 发布。从公开链接下载核对 SHA-256 后，删除本地的 `data/collections/<batch>/` 和 `holdout/raw-traces/`。
 
-   **第三方样本只收可信采样工作流签名的批次，不分模型。** 本地采集、中转站采集或自行打包的样本一律不入库。按 `docs/content/docs/cli/attested-review.mdx` 验签、入库和发布，签名原包就是证据，不另打上面两个包。
+   **第三方样本只收可信采样工作流签名的批次，不分模型。** 本地采集、中转站采集或自行打包的样本一律不入库。按 `docs/content/docs/cli/attested-review.mdx` 验签、入库和发布，签名原包就是证据，不另打上面两个包。贡献流程默认只对 GPT 采对照档，其他模型缺对照档时，跨推理档位验收标为未采集。
 8. **更新文档**。在 `docs/content/docs/reference/data.mdx` 和 `data.en.mdx` 的变更记录顶部加一条，写清以下内容：
    - 模型、请求型号、协议、渠道和推理参数；
    - 回答数，失败、截断和采用的情况；

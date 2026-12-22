@@ -47,7 +47,7 @@ bun cli/attested/import-holdout.ts data/collections/<batch>
 bun run holdout:evaluate
 ```
 
-The answers at the highest effort stay in `holdout/<effort>/samples.jsonl`. They are only for the cross-effort check and are not imported. Their output limit is 64,000 tokens, or the model's own limit if that is lower. The reference effort keeps 8,192.
+By default only GPT gets comparison questions at the highest effort, because other models can burn tokens there without answering. If they are missing, record the cross-effort check as not collected; it is not a failure. If they were collected, the answers stay in `holdout/<effort>/samples.jsonl`. They are only for the cross-effort check and are not imported. Their output limit is 64,000 tokens, or the model's own limit if that is lower. The reference effort keeps 8,192.
 
 To publish the evidence, upload the signed archive `<batch>.tar.zst` as it is. Compressing it again breaks the signature. It already contains the evaluation answers, so no separate `holdout-<label>` archive is needed.
 

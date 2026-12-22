@@ -14,13 +14,13 @@ You run our sampling workflow in your own GitHub repository. Your credentials st
   The repository has to be public, so anyone can read the model's raw answers and the run logs. Many restricted models are approved for internal use only. Make sure your agreement allows you to publish output. If you are not sure, do not run the sampling.
 </Callout>
 
-Every question asks for something like three hundred random integers from 1 to 355, so nothing sensitive is involved. One run sends 49 requests: one to check your access, 36 reference questions, and 12 evaluation questions (9 for Claude). For gpt-6.1-terra this takes about 30,000 input tokens and 130,000 output tokens. The six questions at the highest reasoning effort use 70% of the output. Each of them can use up to 64,000 output tokens. An answer that starts looping is cut off, so it does not keep spending.
+Every question asks for something like three hundred random integers from 1 to 355, so nothing sensitive is involved. One run sends 43 requests: one to check your access, 36 reference questions, and 6 evaluation questions. GPT models get 6 more comparison questions at their highest reasoning effort. For gpt-6.1-terra the first 43 requests take about 30,000 input tokens and 40,000 output tokens, and the 6 comparison questions take about 90,000 more output tokens.
 
 ## Four steps
 
 1. **Create a repository.** Make a new public repository and save [this file](https://github.com/Ikaleio/dubias/blob/main/cli/attested/caller.yml) unchanged as `.github/workflows/sample.yml`.
 2. **Add your credentials.** Open **Settings → Secrets and variables → Actions → New repository secret**. If you have an API key, save it as `PROVIDER_KEY`. If the platform does not allow keys, see [Sign in with GitHub](#github-sign-in).
-3. **Run it.** Open **Actions → Sample for Dubias → Run workflow**. Choose the platform, enter the model, and leave the rest empty. A run usually takes about ten minutes. Models that think slowly at the highest effort need longer, but never more than two hours.
+3. **Run it.** Open **Actions → Sample for Dubias → Run workflow**. Choose the platform, enter the model, and leave the rest empty. A run usually takes between a few minutes and a quarter of an hour. Slow models need longer, but never more than two hours.
 4. **Submit it.** Open the **Summary** of the run, select **Submit this run to Dubias**, and follow GitHub's prompts to open a pull request.
 
 Keep the run after you submit it, because we download the result from there. GitHub keeps it for 90 days by default.
@@ -44,7 +44,9 @@ You can usually ignore the other three options:
 
 - `deployment`: Azure only. If your deployment name differs from the model ID, enter the deployment name here and keep the real ID in `model`.
 - `effort`: reasoning effort of the reference questions. Empty means the lowest one. For `openrouter` the workflow looks up what the model supports. Other platforms use `low`; if the model has no `low`, enter its lowest effort, and if the effort cannot be set at all, enter `default`.
-- `high_effort`: reasoning effort of the comparison questions. Empty means the highest one. Enter `skip` to leave them out and save most of the cost.
+- `high_effort`: reasoning effort of the comparison questions. **We recommend it only for GPT models.** Empty means the highest effort for GPT and no comparison questions for other models. To leave them out for GPT, enter `skip`.
+
+At a high effort, other models can check their list over and over without stopping. In our trial with Qwen, one question used 64,000 tokens without giving an answer, and those tokens are still billed. If you do want these questions, enter the name of the effort, such as `xhigh`. Each question can use up to 64,000 output tokens, and a failed one may be asked a second time.
 
 ### Restricted models
 

@@ -14,13 +14,13 @@ icon: HandHelping
   仓库必须是公开的，模型的原始回答和运行日志任何人都能看到。很多受限模型只批准内部使用，请先确认你的协议允许公开输出。拿不准就先别采。
 </Callout>
 
-题目都是「随便写三百多个 1 到 355 的整数」这一类，不涉及敏感内容。一次共 49 个请求：1 个用来确认权限，36 道参考题，12 道评估题（Claude 只有 9 道）。以 gpt-6.1-terra 为例，大约用 3 万输入 token 和 13 万输出 token，其中七成花在最高推理档的 6 道题上。最高档每题最多输出 6.4 万 token，回答陷入循环会自动掐断，不会一直烧下去。
+题目都是「随便写三百多个 1 到 355 的整数」这一类，不涉及敏感内容。一次共 43 个请求：1 个用来确认权限，36 道参考题，6 道评估题。GPT 模型再加 6 道最高推理档的对照题。以 gpt-6.1-terra 为例，前 43 个请求大约用 3 万输入 token 和 4 万输出 token，6 道对照题另需约 9 万输出 token。
 
 ## 四步完成
 
 1. **建仓库。** 新建一个公开仓库，把[这个文件](https://github.com/Ikaleio/dubias/blob/main/cli/attested/caller.yml)原样存为 `.github/workflows/sample.yml`。
 2. **放凭证。** 打开 **Settings → Secrets and variables → Actions → New repository secret**。有 API Key 就新建一个 `PROVIDER_KEY`。平台不允许用 Key 的，看下面的[不用 API Key](#github-sign-in)。
-3. **运行。** 打开 **Actions → Sample for Dubias → Run workflow**，选平台，填型号，其余留空。一般十来分钟跑完，最高档想得慢的模型会更久，最多不到两小时。
+3. **运行。** 打开 **Actions → Sample for Dubias → Run workflow**，选平台，填型号，其余留空。一般几分钟到十几分钟跑完，慢的模型会更久，最多不到两小时。
 4. **提交。** 打开这次运行的 **Summary**，点 **Submit this run to Dubias**，按 GitHub 的提示发 PR。
 
 提交后请保留这次运行，审核时要从里面下载结果。GitHub 默认保留 90 天。
@@ -44,7 +44,9 @@ icon: HandHelping
 
 - `deployment`：只有 Azure 用。部署名和型号 ID 不一样时，在这里填部署名，型号仍填真实 ID。
 - `effort`：参考题的推理档位，留空时用最低档。`openrouter` 会自动查模型支持哪几档；其他平台默认 `low`，模型没有这一档就填它最低的一档，完全不能调就填 `default`。
-- `high_effort`：对照题的推理档位，留空时用最高档。填 `skip` 可以不采，省下大部分费用。
+- `high_effort`：对照题的推理档位，**只建议 GPT 模型打开**。留空时，GPT 采最高档，其他模型不采。GPT 不想采就填 `skip`。
+
+其他模型在高档容易反复验算，停不下来。我们试跑 Qwen 时，有一题写满 6.4 万 token 也没给出答案，这些 token 照样收费。确实想采，就填档位名，例如 `xhigh`；每题最多会用掉 6.4 万输出 token，失败还可能再采一次。
 
 ### 受限模型
 

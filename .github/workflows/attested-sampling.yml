@@ -20,7 +20,7 @@ on:
         type: string
         default: ''
       high_effort:
-        description: Effort of the comparison answers. Empty for the highest one, skip for none
+        description: Effort of the comparison answers, recommended only for GPT. Empty for the highest one on GPT and none on other models, skip for none
         type: string
         default: ''
     secrets:
