@@ -57,6 +57,22 @@ data
 ## 变更记录
 
 <Accordions type="multiple">
+  <Accordion title="2026-12-22 新增 Mistral 5 Flash 和 Nano" id="2026-12-22-mistral-5">
+    `mistral-5-flash` 和 `mistral-5-nano` 各新增 36 条参考回答，全库共 88 个身份、4,213 条回答。参考和固定评估均通过 OpenRouter 流式 Chat Completions 请求 `mistralai/mistral-5-flash` 和 `mistralai/mistral-5-nano`，固定 `mistral/zdr`，关闭回退，推理档位为 `low`，输出上限为 8,192 token。参考请求使用 `reasoning_effort`，评估请求使用 `reasoning.effort`。
+
+    Flash 的 36 条参考均在首次尝试通过。Nano 有 5 道题共 7 次用完输出额度，沿用原题和档位续采，第 20 题在第 4 次通过。两款均采用每题首条合格回答，72 条均自然结束，无重复、截断采用或人工选取。Flash 有 31 条数量准确、3 条不足、2 条超出，Nano 有 35 条准确、1 条超出。保留原文，评分最多取题目要求的数量。
+
+    改用 `low` 前的默认档批次单独保存在各自的参考归档中，未参与建库和校准。两款各有 29 条合格回答，Flash 另有 1 次达到输出上限、4 次中断，Nano 另有 14 次达到上限、3 次中断。
+
+    固定评估另采两款各 6 条。Flash 有 5 条自然结束，1 条达到题目要求的数量后由采集器截断并采用，另有 1 次用完输出额度。Nano 的 6 条均自然结束，另有 7 次用完输出额度、2 次有效整数不足。所有失败尝试均保留。
+
+    旧的 172 个完整组沿用原回答，第一候选全部不变，仍命中 160 组。两款新型号各两组均排第一，Flash 的闭集置信度分别为 99.97% 和 99.56%，Nano 为 99.94% 和 99.998%。全库覆盖 176/178 组、528/534 条，命中 164 组。重训的嵌套留出 Top-1 为 1,302/1,381，两款各命中 12/12 组。温度 τ 为 4.302，二元 NLL 为 0.1346，ECE 为 0.0118，AUC 为 0.9300。
+
+    - [Flash 参考、入库收据与早期默认档批次](https://github.com/Ikaleio/lm-detector-collections/releases/download/mistral-5-flash-openrouter-mistral-zdr-low-20261222/mistral-5-flash-openrouter-mistral-zdr-low-20261222.tar.zst) · SHA-256 `1d14a577249c12b4f1de03dc991e980a4a14ecee9d7063d064c1ae3e83adc29d`
+    - [Flash 固定评估原始请求与回包](https://github.com/Ikaleio/lm-detector-collections/releases/download/mistral-5-flash-openrouter-mistral-zdr-low-20261222/holdout-mistral-5-flash.tar.zst) · SHA-256 `76537114a42e64b95909824822898d4c3a01957a9a285267badea5e310756fd1`
+    - [Nano 参考、入库收据与早期默认档批次](https://github.com/Ikaleio/lm-detector-collections/releases/download/mistral-5-nano-openrouter-mistral-zdr-low-20261222/mistral-5-nano-openrouter-mistral-zdr-low-20261222.tar.zst) · SHA-256 `00ee09b055240924de9a159d35ed2b0046649520250e9d1b41cfea6af6437cef`
+    - [Nano 固定评估原始请求与回包](https://github.com/Ikaleio/lm-detector-collections/releases/download/mistral-5-nano-openrouter-mistral-zdr-low-20261222/holdout-mistral-5-nano.tar.zst) · SHA-256 `6b29f881370be66fd3adeee92b952cfb2a2d6762de75c3918cb96b57ee04a5f3`
+  </Accordion>
   <Accordion title="2026-12-22 新增 Claude Opus 5.6 和 Sonnet 5.6" id="2026-12-22-claude-5-6">
     `claude-opus-5.6` 和 `claude-sonnet-5.6` 各新增 36 条参考回答，全库共 86 个身份、4,141 条回答。参考和固定评估均通过 OpenRouter 流式 Messages 请求 `anthropic/claude-opus-5.6` 和 `anthropic/claude-sonnet-5.6`，固定 `openrouter/anthropic`，关闭回退，使用默认推理设置，输出上限为 8,192 token。84 次请求均在首次尝试通过，回包报告的供应商均为 Anthropic，型号均与请求一致。
 

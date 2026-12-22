@@ -57,6 +57,22 @@ Tokenizer classes are grouped by authoring lab and series. Tokenizers with ident
 ## Change log
 
 <Accordions type="multiple">
+  <Accordion title="2026-12-22 Added Mistral 5 Flash and Nano" id="2026-12-22-mistral-5">
+    Added 36 reference answers each for `mistral-5-flash` and `mistral-5-nano`, bringing the bank to 4,213 answers across 88 identities. Both reference and holdout requests used `mistralai/mistral-5-flash` and `mistralai/mistral-5-nano` via streaming Chat Completions on OpenRouter, with `mistral/zdr` pinned, fallback disabled, low reasoning effort and an 8,192-token output limit. The reference requests used `reasoning_effort` and the holdout requests used `reasoning.effort`.
+
+    All 36 Flash references passed on the first attempt. Nano hit the output limit seven times across five challenges. Retries used the same prompts and effort, with challenge 20 passing on attempt four. The first valid answer for each challenge entered the bank. All 72 ended naturally, with no duplicates, accepted truncations or manual selections. Flash matched the requested count 31 times, fell short three times and exceeded it twice. Nano matched 35 times and exceeded it once. The bank retains the original text and scoring uses at most the requested count.
+
+    The reference archives also contain the earlier default-effort batches, excluded from training and calibration. Each model produced 29 valid answers before the switch to low effort. Flash had one attempt at the output limit and four interruptions. Nano had 14 attempts at the limit and three interruptions.
+
+    The separate holdout contains six answers per model. Five Flash answers ended naturally and one was capped at the requested count and retained. One other Flash attempt reached the output limit. All six accepted Nano answers ended naturally. Seven other Nano attempts hit the output limit and two contained too few valid integers. The archives retain all failed attempts.
+
+    On the same answers, all 172 previously complete groups kept their first choice, with 160 correct. Both new models ranked first in both groups. Closed-set confidence was 99.97% and 99.56% for Flash and 99.94% and 99.998% for Nano. The holdout now covers 176/178 groups and 528/534 answers, with 164 correct groups. Nested validation gave 1,302/1,381 top-1 hits, including 12/12 for each new model. Temperature τ was 4.302, binary NLL 0.1346, ECE 0.0118 and AUC 0.9300.
+
+    - [Flash references, receipt and earlier default batch](https://github.com/Ikaleio/lm-detector-collections/releases/download/mistral-5-flash-openrouter-mistral-zdr-low-20261222/mistral-5-flash-openrouter-mistral-zdr-low-20261222.tar.zst) · SHA-256 `1d14a577249c12b4f1de03dc991e980a4a14ecee9d7063d064c1ae3e83adc29d`
+    - [Flash holdout requests and responses](https://github.com/Ikaleio/lm-detector-collections/releases/download/mistral-5-flash-openrouter-mistral-zdr-low-20261222/holdout-mistral-5-flash.tar.zst) · SHA-256 `76537114a42e64b95909824822898d4c3a01957a9a285267badea5e310756fd1`
+    - [Nano references, receipt and earlier default batch](https://github.com/Ikaleio/lm-detector-collections/releases/download/mistral-5-nano-openrouter-mistral-zdr-low-20261222/mistral-5-nano-openrouter-mistral-zdr-low-20261222.tar.zst) · SHA-256 `00ee09b055240924de9a159d35ed2b0046649520250e9d1b41cfea6af6437cef`
+    - [Nano holdout requests and responses](https://github.com/Ikaleio/lm-detector-collections/releases/download/mistral-5-nano-openrouter-mistral-zdr-low-20261222/holdout-mistral-5-nano.tar.zst) · SHA-256 `6b29f881370be66fd3adeee92b952cfb2a2d6762de75c3918cb96b57ee04a5f3`
+  </Accordion>
   <Accordion title="2026-12-22 Added Claude Opus 5.6 and Sonnet 5.6" id="2026-12-22-claude-5-6">
     Added 36 reference answers each for `claude-opus-5.6` and `claude-sonnet-5.6`, bringing the bank to 4,141 answers across 86 identities. Both reference and holdout requests used `anthropic/claude-opus-5.6` and `anthropic/claude-sonnet-5.6` via streaming Messages on OpenRouter, with `openrouter/anthropic` pinned, fallback disabled, default reasoning and an 8,192-token output limit. All 84 requests passed on the first attempt. Every response reported Anthropic and the requested model.
 
