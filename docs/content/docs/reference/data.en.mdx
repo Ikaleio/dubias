@@ -57,6 +57,20 @@ Tokenizer classes are grouped by authoring lab and series. Tokenizers with ident
 ## Change log
 
 <Accordions type="multiple">
+  <Accordion title="2026-12-22 Added 36 max-effort references for Kimi K3.2 Flash" id="2026-12-22-kimi-k3-2-max">
+    The bank now contains 4,285 answers across 89 identities. The original 36 low-effort references for `kimi-k3.2-flash` were retained alongside 36 new answers to the same challenges and system prompts. Streaming Chat Completions used the official Kimi Code subscription channel (`kimi-code-subscription`), `reasoning_effort=max` and an 8,192-token output limit. The requested and returned model ID was `k3.2-flash`.
+
+    All 36 answers finished naturally on the first attempt and were enrolled, with no failures, truncations or duplicate answers. Of these, 34 matched the requested count. Challenge 27 exceeded it by eight integers and challenge 29 fell short by one. Over the prefixes used for scoring, the mean share of repeated integers fell from 13.64% at low effort to 1.47% at max effort, with decreases on 35 of 36 challenges.
+
+    Replaying the original two independent groups per effort level kept K3.2 Flash in first place throughout. At max effort, closed-set confidence rose from 41.30% and 53.73% to 99.94% and 99.97%. The leads over the runners-up grew from 0.239 and 0.120 to 2.113 and 2.107. At low effort, confidence rose from 99.81% and 99.49% to 99.96% and 99.85%, with leads up from 1.803 and 1.673 to 2.223 and 1.899.
+
+    A separate comparison held out each of the 12 environments across all models. In each fold, rankers trained with low-effort references alone or with both settings scored the same held-out answers. Max-effort hits rose from 8/12 to 12/12. All four previous misses favored DeepSeek V4.1 Flash 1214. The mean lead rose from 0.426 to 1.978. Low effort held at 12/12. Nested validation across the bank gave 1,327/1,405 top-1 hits, temperature τ of 4.301, binary NLL of 0.1324, ECE of 0.0130 and AUC of 0.9298.
+
+    The fixed holdout reused the same answers, covering 178/180 groups and 534/540 answers with 166 correct groups. Only GPT-5.4 group 2 changed its first choice, from DeepSeek V4.1 Flash 1214 to Kimi K3.2 Flash (80.10%). GPT-5.4 fell from second to fourth. Top-3 hits fell from 175 to 174 complete groups. Holdout binary NLL rose from 0.1480 to 0.1539 and ECE rose from 0.0477 to 0.0533.
+
+    - [Max-effort reference batch and enrollment receipt](https://github.com/Ikaleio/dubias-collections/releases/download/kimi-k3.2-flash-kimi-code-subscription-max-20261222/kimi-k3.2-flash-kimi-code-subscription-max-20261222.tar.zst) · SHA-256 `022865e2580be8b4a45b6fd177abf53738745b192950757430dc95772d580909`
+    - [Reused low- and max-effort holdout answers](https://github.com/Ikaleio/dubias-collections/releases/download/kimi-k3.2-flash-kimi-code-subscription-low-20261222/holdout-kimi-k3.2-flash.tar.zst) · SHA-256 `79e32d186c60f8eaa7d3bfe229e5bc658a1b28c09c77a05e44c27748bf9fb5da`
+  </Accordion>
   <Accordion title="2026-12-22 Added Kimi K3.2 Flash" id="2026-12-22-kimi-k3-2-flash">
     Added 36 reference answers for `kimi-k3.2-flash`, bringing the bank to 4,249 answers across 89 identities. Both reference and holdout requests used the official Kimi Code subscription channel (`kimi-code-subscription`) via streaming Chat Completions at `https://api.kimi.com/coding/v1/chat/completions`. The requested and returned model ID was `k3.2-flash`. The reference batch used `reasoning_effort=low` with an 8,192-token output limit.
 

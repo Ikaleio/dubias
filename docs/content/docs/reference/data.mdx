@@ -57,6 +57,20 @@ data
 ## 变更记录
 
 <Accordions type="multiple">
+  <Accordion title="2026-12-22 Kimi K3.2 Flash 补采 36 条 max 参考" id="2026-12-22-kimi-k3-2-max">
+    `kimi-k3.2-flash` 从 36 条 `low` 参考扩充到两档各 36 条，全库共 89 个身份、4,285 条回答。沿用原来的 36 道挑战和系统提示，通过 Kimi Code 官方订阅渠道（`kimi-code-subscription`）流式调用 Chat Completions，请求和返回的型号均为 `k3.2-flash`。新增批次用 `reasoning_effort=max`，输出上限为 8,192 token。
+
+    36 条均在首次尝试自然结束，全数采用，无失败、截断或重复回答。34 条数量准确，第 27 题多 8 个整数，第 29 题少 1 个。按评分实际使用的长度逐题计算，平均重复比例从 `low` 的 13.64% 降至 `max` 的 1.47%，36 道中有 35 道降低。
+
+    沿用原来两档各两组的独立评估回答。两版检测器均把 K3.2 Flash 排在第一。`max` 两组闭集置信度从 41.30%、53.73% 升至 99.94%、99.97%，领先第二名的分差从 0.239、0.120 增至 2.113、2.107。`low` 两组从 99.81%、99.49% 升至 99.96%、99.85%，分差从 1.803、1.673 增至 2.223、1.899。每档只评估了两组。
+
+    另按 12 个环境逐一留出。每轮从所有型号的训练中排除同一环境，用相同的两档回答比较只含 `low` 参考和两档都有参考的排名器。`max` 从 8/12 升至 12/12，原本 4 组均误判为 DeepSeek V4.1 Flash 1214。平均领先分差从 0.426 升至 1.978。`low` 保持 12/12。重训的全库嵌套留出 Top-1 为 1,327/1,405，温度 τ 为 4.301，二元 NLL 为 0.1324，ECE 为 0.0130，AUC 为 0.9298。
+
+    全库固定评估沿用原回答，覆盖 178/180 组、534/540 条，仍命中 166 组。唯一改变首选的是 GPT-5.4 第 2 组，从 DeepSeek V4.1 Flash 1214 改判为 Kimi K3.2 Flash（80.10%）。真值从第 2 降至第 4，完整组 Top-3 从 175 降至 174，固定评估二元 NLL 从 0.1480 升至 0.1539，ECE 从 0.0477 升至 0.0533。
+
+    - [max 参考批次与入库收据](https://github.com/Ikaleio/dubias-collections/releases/download/kimi-k3.2-flash-kimi-code-subscription-max-20261222/kimi-k3.2-flash-kimi-code-subscription-max-20261222.tar.zst) · SHA-256 `022865e2580be8b4a45b6fd177abf53738745b192950757430dc95772d580909`
+    - [沿用的 low 和 max 评估回答](https://github.com/Ikaleio/dubias-collections/releases/download/kimi-k3.2-flash-kimi-code-subscription-low-20261222/holdout-kimi-k3.2-flash.tar.zst) · SHA-256 `79e32d186c60f8eaa7d3bfe229e5bc658a1b28c09c77a05e44c27748bf9fb5da`
+  </Accordion>
   <Accordion title="2026-12-22 新增 Kimi K3.2 Flash" id="2026-12-22-kimi-k3-2-flash">
     新增 `kimi-k3.2-flash` 的 36 条参考回答，全库共 89 个身份、4,249 条回答。参考与独立评估都通过 Kimi Code 订阅渠道（`kimi-code-subscription`）直连国内官方端点 `https://api.kimi.com/coding/v1/chat/completions`，流式请求 `k3.2-flash`，返回型号与请求一致。参考批次使用 `reasoning_effort=low`，输出上限为 8,192 token。
 
