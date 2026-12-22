@@ -107,7 +107,7 @@ Rate limits, lost connections and overloads are retried automatically, up to fiv
 
 | What you see | What to do |
 | --- | --- |
-| Some answers are missing | Select **Re-run failed jobs**. It requests only the missing answers. You can also submit the run as it is. |
+| Some answers are missing | Select **Re-run failed jobs**. It requests only the missing answers. Do not select **Re-run all jobs** next to it: GitHub first deletes the answers you have, and you pay for every question again. You can also submit the run as it is. |
 | `Missing secret …` | A secret is missing or its name is misspelled. |
 | `… sign-in failed` | The platform did not recognize your repository. Check the repository name, the branch and the audience. For Claude, the [History](https://platform.claude.com/keys/workload-identity?tab=history) tab in the Console shows the exact reason. |
 | `HTTP 403` or `HTTP 404` | The sign-in worked, but the account cannot use this model. The platform's own message follows. Check the project's access and the model ID. |

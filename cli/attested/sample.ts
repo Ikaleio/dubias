@@ -113,7 +113,8 @@ async function collectHoldout(effort: string) {
       previous.push(record)
       await appendFile(holdoutFile(directory, effort), JSON.stringify(record) + '\n')
       console.log(`Holdout ${effort}: ${group.id} ${challenge.id.slice(0, 7)} attempt ${record.attempt} ${record.status}${record.error ? ` (${record.error})` : ''}`)
-      halted ||= stop
+      // The platform refused this kind of request; the remaining questions would get the same reply.
+      halted ||= stop || [400, 403, 404].includes(record.http_status ?? 0)
       if (record.status === 'accepted') return
       if (!retryable) answers++
       if (n < maxAttempts && answers < answerLimit) await sleep(retryDelay(n, record.http_status, retryAfter))
@@ -133,7 +134,7 @@ if (process.env.GITHUB_STEP_SUMMARY) {
     `### ${label} through ${target.platform}`, '',
     '| Set | Answers | Attempts | Errors |', '| --- | --- | --- | --- |',
     ...sets.map(set => `| ${set.set} | ${set.accepted}/${set.planned} | ${set.attempts} | ${set.errors.join('<br>').replaceAll('|', '\\|')} |`), '',
-    ...(complete ? [] : ['Some answers are missing. **Re-run failed jobs** requests only those. You can also submit the batch as it is.', '']),
+    ...(complete ? [] : ['Some answers are missing. **Re-run failed jobs** requests only those. Do not choose **Re-run all jobs**: GitHub then deletes the answers and every question is asked again. You can also submit the batch as it is.', '']),
     `**[Submit this run to Dubias](${form})**`, '',
   ].join('\n'))
 }

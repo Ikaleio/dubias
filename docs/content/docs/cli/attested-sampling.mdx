@@ -107,7 +107,7 @@ Azure 用 Key 时也要存 `AZURE_RESOURCE`，再加上 `PROVIDER_KEY`。
 
 | 看到什么 | 怎么办 |
 | --- | --- |
-| 有几题没采到 | 点 **Re-run failed jobs**，只补缺的题，已有的回答不会重采。不想补也可以直接提交。 |
+| 有几题没采到 | 点 **Re-run failed jobs**，只补缺的题。别点旁边的 **Re-run all jobs**，GitHub 会先删掉已有的回答，所有题都得重采，重新花一遍钱。不想补也可以直接提交。 |
 | `Missing secret …` | 少了一个 Secret，或者名字写错了。 |
 | `… sign-in failed` | 平台没认出你的仓库。检查仓库名、分支和 Audience。Claude 可以在 Console 的 [History](https://platform.claude.com/keys/workload-identity?tab=history) 里看到具体原因。 |
 | `HTTP 403` 或 `HTTP 404` | 登录成功了，但账号用不了这个模型。后面跟着平台返回的原话，按它说的检查项目权限和型号。 |
