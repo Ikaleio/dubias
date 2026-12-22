@@ -1,7 +1,7 @@
 import type { Analysis } from '@lmfpd/shared/types'
 import { NORMAL_CONFIDENCE_THRESHOLD } from '@/lib/result-confidence'
 import { canonicalModel, isModelMatch } from '@/lib/use-model-match-celebration'
-import { apiHostHash, apiStatsEnabled, detectionStatsEnabled } from '@/lib/detection-stats'
+import { apiDomainHash, apiStatsEnabled, detectionStatsEnabled } from '@/lib/detection-stats'
 
 type EventProperties = Record<string, string | number>
 
@@ -65,9 +65,10 @@ export async function trackDetection(requested: string, analysis: Analysis, orig
   if ('source' in origin) {
     trackEvent('detect-manual', { ...properties, source: origin.source })
   } else {
-    const hash = await apiHostHash(origin.apiHost)
+    const hash = await apiDomainHash(origin.apiHost)
     if (!hash) return
-    trackEvent('detect', { ...properties, api_host_hash: hash })
-    if (genuine) trackEvent('detect-genuine', { model, ...context, api_host_hash: hash })
+    const domain = { api_host_hash: hash, api_host_scope: 'icann_domain' }
+    trackEvent('detect', { ...properties, ...domain })
+    if (genuine) trackEvent('detect-genuine', { model, ...context, ...domain })
   }
 }

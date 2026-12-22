@@ -304,7 +304,7 @@ export const fr: Messages = {
     tokenizerProbeHelp: 'Pendant l’échantillonnage, envoie une requête témoin et quelques courts textes de test pour identifier le tokeniseur amont d’après l’usage renvoyé par l’API. Environ 12 requêtes en général, {max} au maximum. Les API facturées à la requête factureront ces requêtes. Résultat indicatif : il ne modifie pas le classement et ne retarde pas le résultat de détection.',
     image: 'Mode image',
     detectionStats: 'Améliorer les statistiques d’empreintes',
-    detectionStatsBefore: 'Partagez le hachage du nom d’hôte API, le modèle et l’effort de raisonnement demandés et le résultat pour suivre les changements de routage et améliorer ',
+    detectionStatsBefore: 'Partagez le hachage du domaine de l’API (sans les sous-domaines), le modèle et l’effort de raisonnement demandés et le résultat pour suivre les changements de routage et améliorer ',
     detectionStatsLink: 'le détecteur libre et sa bibliothèque d’empreintes',
     detectionStatsAfter: '. Les statistiques excluent les URL, clés et réponses brutes.',
     detectionStatsOff: 'Statistiques temporairement désactivées. Seules les requêtes vers des noms d’hôte publics via le proxy du site sont prises en compte.',

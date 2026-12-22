@@ -304,7 +304,7 @@ export const zhHant: Messages = {
     tokenizerProbeHelp: '取樣時另外送出一則對照請求和若干則短測試文字，依介面回傳的用量辨識上游的分詞器。通常約 12 個請求，最多 {max} 個。按次計費的介面會計入這些請求。結果僅供參考，不會改變排名，也不會延遲檢測結果。',
     image: '圖片模式',
     detectionStats: '協助改善模型指紋統計',
-    detectionStatsBefore: '傳送 API 網域雜湊值、受測模型、指定的推論強度和偵測結果，協助發現模型與路由變化，改進',
+    detectionStatsBefore: '傳送 API 主網域的雜湊值（不含子網域）、受測模型、指定的推論強度和偵測結果，協助發現模型與路由變化，改進',
     detectionStatsLink: '開源演算法與指紋庫',
     detectionStatsAfter: '。統計不含明文網址、金鑰和回覆原文。',
     detectionStatsOff: '僅統計透過本站代理轉送的公用網域請求。目前已自動關閉。',

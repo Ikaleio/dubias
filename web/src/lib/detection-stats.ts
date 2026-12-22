@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { parse } from 'tldts-icann'
 import { isLocalApiUrl } from '@lmfpd/shared/api-url'
 import { KNOWN_EFFORTS } from '@lmfpd/shared/model-list'
 import { connectionSetting, type ConnectionMode } from '@/lib/route'
@@ -47,21 +48,29 @@ export function useDetectionStats() {
   return [enabled, change] as const
 }
 
+function registrableDomain(host: string) {
+  const { domain, isIcann } = parse(host)
+  return isIcann ? domain : null
+}
+
+// Keep the full hostname locally so replies from different subdomains cannot be mixed.
 export function apiHostname(baseUrl: string): string | undefined {
   try {
     const url = new URL(baseUrl)
     const host = url.hostname.replace(/\.$/, '')
     if (url.protocol !== 'https:' || url.username || url.password || isLocalApiUrl(url)) return
     if (host.startsWith('[') || /^[\d.]+$/.test(host) || /\.(?:localdomain|corp|intranet|home|arpa|test|invalid|onion)$/.test(host)) return
-    return host
+    return registrableDomain(host) ? host : undefined
   } catch { return }
 }
 
-export async function apiHostHash(host: string): Promise<string | undefined> {
+export async function apiDomainHash(host: string): Promise<string | undefined> {
   if (!apiStatsEnabled()) return
   try {
-    // Stable public salt for this project. This groups hosts and does not anonymize known domains.
-    const input = new TextEncoder().encode('dubias:api-host:v1:' + host)
+    const domain = registrableDomain(host)
+    if (!domain) return
+    // Preserve existing hashes for bare domains. The public salt does not anonymize known domains.
+    const input = new TextEncoder().encode('dubias:api-host:v1:' + domain)
     const hash = await crypto.subtle.digest('SHA-256', input)
     return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('')
   } catch { return }
