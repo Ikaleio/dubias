@@ -1,0 +1,118 @@
+name: Attested sampling
+
+on:
+  workflow_call:
+    inputs:
+      platform:
+        description: openai, anthropic, gemini, google-cloud, azure or openrouter
+        type: string
+        required: true
+      model:
+        description: Model ID as the platform documents it
+        type: string
+        required: true
+      deployment:
+        description: Azure deployment name, if it differs from the model ID
+        type: string
+        default: ''
+      effort:
+        description: Reasoning effort of the reference answers
+        type: string
+        default: low
+      high_effort:
+        description: Effort of the comparison answers. Empty for the highest one, skip for none
+        type: string
+        default: ''
+    secrets:
+      PROVIDER_KEY: { required: false }
+      OPENAI_IDENTITY_PROVIDER_ID: { required: false }
+      OPENAI_SERVICE_ACCOUNT_ID: { required: false }
+      ANTHROPIC_FEDERATION_RULE_ID: { required: false }
+      ANTHROPIC_ORGANIZATION_ID: { required: false }
+      ANTHROPIC_WORKSPACE_ID: { required: false }
+      GOOGLE_CLOUD_PROJECT: { required: false }
+      GOOGLE_WORKLOAD_IDENTITY_PROVIDER: { required: false }
+      GOOGLE_SERVICE_ACCOUNT: { required: false }
+      AZURE_RESOURCE: { required: false }
+      AZURE_TENANT_ID: { required: false }
+      AZURE_CLIENT_ID: { required: false }
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+jobs:
+  sample:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      PLATFORM: ${{ inputs.platform }}
+      MODEL: ${{ inputs.model }}
+      SAMPLER_SHA: ${{ job.workflow_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Ikaleio/dubias
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - id: setup
+        run: |
+          bun install --frozen-lockfile --ignore-scripts --filter @lmfpd/cli
+          echo "artifact=attested-$PLATFORM-${MODEL//\//-}" >> "$GITHUB_OUTPUT"
+
+      # "Re-run failed jobs" continues from the signed batch of the previous attempt.
+      - id: previous
+        if: github.run_attempt > 1
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.setup.outputs.artifact }}
+      - if: steps.previous.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify attested.tar.zst --repo "$GITHUB_REPOSITORY" --signer-digest "$SAMPLER_SHA" \
+            --signer-workflow Ikaleio/dubias/.github/workflows/attested-sampling.yml
+          tar --zstd -xf attested.tar.zst
+          rm attested.tar.zst
+
+      - name: Collect answers
+        env:
+          DEPLOYMENT: ${{ inputs.deployment }}
+          EFFORT: ${{ inputs.effort }}
+          HIGH_EFFORT: ${{ inputs.high_effort }}
+          PROVIDER_KEY: ${{ secrets.PROVIDER_KEY }}
+          OPENAI_IDENTITY_PROVIDER_ID: ${{ secrets.OPENAI_IDENTITY_PROVIDER_ID }}
+          OPENAI_SERVICE_ACCOUNT_ID: ${{ secrets.OPENAI_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ secrets.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ secrets.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+          GOOGLE_CLOUD_PROJECT: ${{ secrets.GOOGLE_CLOUD_PROJECT }}
+          GOOGLE_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
+          GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
+          AZURE_RESOURCE: ${{ secrets.AZURE_RESOURCE }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+        run: bun --no-env-file cli/attested/sample.ts
+
+      # Incomplete batches are signed too. The maintainer decides whether they are usable.
+      - name: Pack answers
+        if: ${{ !cancelled() }}
+        run: if [ -f attested/run.json ]; then tar --zstd -cf attested.tar.zst attested; fi
+      - name: Sign answers
+        if: ${{ !cancelled() && hashFiles('attested.tar.zst') != '' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: attested.tar.zst
+      - name: Upload answers
+        if: ${{ !cancelled() && hashFiles('attested.tar.zst') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.setup.outputs.artifact }}
+          path: attested.tar.zst
+          compression-level: 0
+          overwrite: true

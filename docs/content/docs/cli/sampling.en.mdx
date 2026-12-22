@@ -69,7 +69,7 @@ The response model must be in the declared alias list. Fixed OpenRouter channels
 fpd sample --resume ./my-run --max-attempts 5
 ```
 
-Challenges that succeeded or were selected manually are skipped. Earlier failures, interruptions, and requests are all kept, and the cumulative limit includes earlier attempts. Retryable errors, such as transport failures or too few valid numbers, are retried after one second. Definite HTTP configuration or authentication errors, and response model mismatches, stop the current run.
+Challenges that succeeded or were selected manually are skipped. Earlier failures, interruptions, and requests are all kept, and the cumulative limit includes earlier attempts. Retryable errors, such as transport failures or too few valid numbers, are retried automatically. The first pause is one second and doubles each time. After a rate limit or an overload it starts at five seconds. A `Retry-After` header takes priority, and no pause exceeds 60 seconds. Definite HTTP configuration or authentication errors, and response model mismatches, stop the current run.
 
 `q`, Ctrl+C, or SIGTERM cancels active requests and saves progress. Complete responses left by an abnormal exit are recovered offline first. Resuming works per challenge; it does not continue an upstream token stream. A completed batch can be verified without loading a key.
 

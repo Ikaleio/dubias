@@ -1,0 +1,74 @@
+---
+title: 审核贡献的样本
+description: 维护者用：收到采样链接后，验签、查看结果、入库。
+icon: ShieldCheck
+---
+
+本页写给 Dubias 的维护者。贡献者看[帮忙采样受限模型](./attested-sampling.mdx)。
+
+采样流程只负责采到可信的回答。能不能用、要不要调算法，都在审核 PR 时决定。
+
+## 1. 验签并下载
+
+在最新的 `main` 上运行，参数是 PR 里的运行链接。需要已登录的 `gh` 和 `zstd`。
+
+```sh
+bun cli/attested/verify.ts https://github.com/OWNER/REPO/actions/runs/RUN_ID
+```
+
+命令会确认三件事：结果由我们的采样流程签名，运行在 GitHub 自己的机器上，用的采样代码在你当前检出的历史里。最后一条不能省，因为别人 fork 里的提交也能冒用本仓库的流程地址。
+
+通过后，结果解压到 `data/collections/<批次>/`，签名原包也在里面。
+
+## 2. 看结果
+
+命令最后会打印一张表。重点看：
+
+- **型号。** `asked for` 是贡献者填的，`answered as` 是平台报的，以后者为准。如果提示 Azure 只报了部署名，就没有证据表明背后是哪个模型，不要收。
+- **缺题。** 参考题必须 36 道齐全才能入库。缺了就请贡献者点 **Re-run failed jobs**，再验一次。评估题缺了可以入库，但那一组没法评估。
+- **报错。** 同一种报错反复出现，通常是贡献者的额度或权限问题。
+
+## 3. 入库
+
+`reference/` 就是普通的采样批次，照[入库与重训](./enroll.mdx)的流程走：
+
+```sh
+bun run enroll data/collections/<批次>/reference --dry-run
+bun run enroll data/collections/<批次>/reference
+bun run retrain --data-dir ./data
+bun run holdout:evaluate                                      # 旧评估组有没有变化
+bun cli/attested/import-holdout.ts data/collections/<批次>    # 代替 holdout:collect
+bun run holdout:evaluate                                      # 新模型的结果
+```
+
+最高档的回答留在 `holdout/<档位>/samples.jsonl`，只用于跨推理档位验收，不会被导入。
+
+发布证据时直接上传签名原包 `<批次>.tar.zst`，不要重新压缩，否则签名就对不上了。它已经包含评估回答，不需要另打 `holdout-<label>` 包。
+
+## 签名能证明什么
+
+能证明：这些回答由指定版本的采样代码，在这个仓库的这次运行里，从表中的官方地址采到，之后没有改过。
+
+不能证明：平台背后实际运行的是哪个模型，这一点只能相信平台报的型号；也不能证明贡献者只跑过这一次。
+
+## 批次里有什么
+
+```files
+<批次>
+├── run.json
+├── <批次>.tar.zst
+├── preflight
+├── reference
+└── holdout
+    ├── low
+    └── max
+```
+
+- `run.json`：平台、型号、登录方式、平台报出的型号，以及运行编号。
+- `preflight/`：正式采样前确认权限的那个请求。
+- `reference/`：36 道参考题，格式见[批次与样本格式](./sampling.mdx#batch-format)。
+- `holdout/<档位>/`：评估题，每行格式与 `holdout/samples.jsonl` 相同。
+
+## 支持新的平台
+
+地址写在 `cli/attested/platforms.ts` 的 `routes` 里，登录方式写在 `cli/attested/auth.ts` 的 `exchanges` 里。型号不用登记，贡献者自己填。

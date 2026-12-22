@@ -42,6 +42,15 @@ export type Manifest = {
 }
 export const sampleId = (manifest: Manifest, target: Pick<Target, 'label'>, group: Manifest['groups'][number], c: Challenge) =>
   `${manifest.id}:${target.label}:${group.id}:${c.id}`
+interface EffortFields {
+  reasoning_effort?: string
+  reasoning?: {effort?: string}
+  output_config?: {effort?: string}
+  generationConfig?: {thinkingConfig?: {thinkingLevel?: string}}
+}
+/** Each API format keeps the reasoning effort in its own field. */
+export const requestEffort = (request: EffortFields | undefined) => request?.reasoning_effort ?? request?.reasoning?.effort ??
+  request?.output_config?.effort ?? request?.generationConfig?.thinkingConfig?.thinkingLevel?.toLowerCase()
 export async function sourceHashes() {
   const files = ['shared/challenge-browser.js', 'shared/completion-request.ts', 'shared/completion.ts']
   return Object.fromEntries(await Promise.all(files.map(async file => [file, hash(await readFile(join(root, file)))])))

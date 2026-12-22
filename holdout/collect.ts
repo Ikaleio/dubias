@@ -1,12 +1,8 @@
 import { appendFile, mkdir, rm, readFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { join } from 'node:path'
 import { generateChallenges } from '../shared/challenge-browser.js'
-import { parseNumbers } from '../shared/fingerprint-core.js'
 import { completionBody, COMPLETION_TIMEOUT_MS } from '../shared/completion-request'
-import { readCompletion } from '../shared/completion'
-import { matchesOpenRouterProvider } from '../shared/reference'
-import { throughputMeter } from '../shared/throughput'
-import { traceTransport } from '../cli/trace'
+import { collectAttempt } from './attempt'
 import { directory, root, manifestPath, samplesPath, json, jsonl, save, sourceHashes, sampleId, hash, samplePrompt, type Manifest, type Target } from './shared'
 
 // OpenRouter targets use OPENROUTER_API_KEY. An original-channel target calls its own endpoint with HOLDOUT_API_KEY,
@@ -85,7 +81,7 @@ try {
   // The saved challenge text defines an existing suite. A changed generator is
   // not executed during continuation; new request/parser versions are recorded.
   const collectionSourceHashes = {...currentHashes, ...Object.fromEntries(await Promise.all([
-    'holdout/collect.ts', 'shared/fingerprint-core.js', 'shared/reference.ts', 'cli/trace.ts',
+    'holdout/collect.ts', 'holdout/attempt.ts', 'shared/fingerprint-core.js', 'shared/reference.ts', 'cli/trace.ts',
   ].map(async path => [path, hash(await readFile(join(root, path)))])))}
   const newTargets = targets.filter(t => !manifest.models.some(m => m.label === t.label))
   if (newTargets.length) {manifest.models.push(...newTargets); await save(manifestPath, manifest)}
@@ -149,59 +145,13 @@ try {
         const baseUrl = original ? target.endpoint! : endpoint
         const paths: Record<string, string> = {anthropic: '/messages', responses: '/responses', openai: '/chat/completions'}
         const url = original ? baseUrl : endpoint + paths[target.format]
-        const started = Date.now(), controller = new AbortController(), timer = setTimeout(() => controller.abort(), COMPLETION_TIMEOUT_MS)
-        let text = '', retryable = false
-        const record: any = {purpose: 'holdout', test_set_id: manifest.id, sample_id: id, model: target.label, group_id: group.id,
-          challenge_id: challenge.id, expected_count: challenge.expected_count, prompt, request: body,
-          format: target.format, provenance: original
-            ? {kind: 'original-channel', endpoint: target.endpoint, api_model: target.api_model, canonical_slug: target.canonical_slug, source_channel: target.source_channel, trust_basis: target.trust_basis}
-            : {kind: 'openrouter', endpoint, api_model: target.api_model, canonical_slug: target.canonical_slug, provider_route: target.provider_override?.only?.[0] ?? null, trust_basis: 'direct-openrouter'},
-          attempt: previous.length + 1, started_at: new Date(started).toISOString(), collection_run_id: run.id,
-          source_hashes: collectionSourceHashes, max_numbers: challenge.expected_count,
-          selection_policy: 'user-authorized-expected-count-cap', completion: 'unknown', finish_reason: null, capped: false}
-        const traceDirectory = join(directory, 'raw-traces', hash(id), `attempt-${record.attempt}`)
-        try {
-          const transport = await traceTransport(traceDirectory, async (url, _config, request, signal) =>
-            fetch(url, {method: 'POST', headers, body: JSON.stringify(request), signal}))
-          const response = await transport(url, {baseUrl, apiKey: key, model: target.api_model,
-            format: target.format, effort, stream: true}, body, controller.signal)
-          record.http_status = response.status
-          retryable = response.status === 429 || response.status >= 500
-          record.generation_id = response.headers.get('x-generation-id')
-          const meter = target.format === 'responses' ? throughputMeter() : undefined
-          const completion = await readCompletion(response, target.format, part => {text = part}, undefined, challenge.expected_count, meter)
-          Object.assign(record, {text: completion.text, response_model: completion.responseModel, response_id: completion.responseId,
-            provider_reported: completion.providerReported, usage: completion.usage, completion: completion.completion,
-            finish_reason: completion.finishReason ?? null, capped: Boolean(completion.capped)})
-          if (![target.api_model, target.canonical_slug].includes(completion.responseModel ?? '')) throw new Error(`Response model mismatch: expected ${target.api_model} or ${target.canonical_slug}, received ${completion.responseModel}`)
-          const pinned = target.provider_override?.only?.[0]
-          if (pinned && !matchesOpenRouterProvider(pinned, completion.providerReported?.split('/')[0])) {
-            retryable ||= target.format === 'responses' && completion.capped === true && !completion.providerReported
-            throw new Error(`Provider mismatch: expected ${pinned}, received ${completion.providerReported ?? '(missing)'}`)
-          }
-          record.parsed_count = parseNumbers(completion.text).length
-          record.status = record.parsed_count >= Math.max(80, Math.ceil(challenge.expected_count * .55)) ? 'accepted' : 'invalid'
-          if (record.status === 'invalid') record.error = 'Insufficient valid numbers'
-        } catch (error) {
-          const message = String(error instanceof Error ? error.message : error).replaceAll(key, '[REDACTED]').replace(/\bsk-[\w-]+/g, '[REDACTED]')
-          Object.assign(record, {status: 'failed', text, parsed_count: parseNumbers(text).length, error: message})
-          if ((error as any)?.completionDetails) {
-            const details = (error as any).completionDetails
-            Object.assign(record, {completion_details: details, usage: details.usage, completion: details.completion,
-              finish_reason: details.finishReason ?? details.finish ?? null, capped: Boolean(details.capped)})
-          }
-          retryable ||= controller.signal.aborted || /timeout|timed out|fetch failed|connection|socket|ECONN/i.test(message)
-          if (record.http_status === 401 || record.http_status === 402 || /Payment Required|available credits|insufficient credits/i.test(message)) halted = true
-        } finally {clearTimeout(timer); controller.abort()}
-        try {
-          const path = join(traceDirectory, 'attempt-1.body.txt'), bytes = await readFile(path)
-          record.raw_response = {path: relative(root, path), sha256: hash(bytes), bytes: bytes.length, format: target.format}
-          record.raw_response_metadata = {path: relative(root, join(traceDirectory, 'attempt-1.response.json')),
-            ...await json(join(traceDirectory, 'attempt-1.response.json'))}
-        } catch (error: any) { if (error.code !== 'ENOENT') throw error }
-        record.elapsed_ms = Date.now() - started
-        record.collected_at = new Date().toISOString()
-        record.text_sha256 = hash(record.text || '')
+        const result = await collectAttempt({manifest, target, group, challenge, attempt: previous.length + 1, prompt, url, body,
+          config: {baseUrl, apiKey: key, model: target.api_model, format: target.format, effort, stream: true},
+          transport: async (url, _config, request, signal) => fetch(url, {method: 'POST', headers, body: JSON.stringify(request), signal}),
+          run: {id: run.id, source_hashes: collectionSourceHashes}, directory, root})
+        const record = result.record
+        let retryable = result.retryable
+        halted ||= result.halted
         await appendFile(samplesPath, JSON.stringify(record) + '\n')
         previous.push(record); attempts.set(id, previous)
         if (record.status === 'accepted') accepted++; else failed++

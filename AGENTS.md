@@ -42,9 +42,7 @@
    shasum -a 256 <batch>.tar.zst holdout-<label>.tar.zst
    ```
 
-   欢迎外部贡献者采样并向 `Ikaleio/dubias` 的 `main` 发 PR。贡献者提供采样作业链接，也可以附上签名原包。无论由谁提供文件，维护者都要验签，核对固定工作流、官方请求端点及实际供应商。无法核实渠道的样本不入库。复核流程见 `docs/content/docs/cli/donations.mdx`。
-
-   维护者用 `gh release create <batch> <batch>.tar.zst holdout-<label>.tar.zst -R Ikaleio/dubias-collections` 发布。从公开链接下载核对 SHA-256 后，删除本地的 `data/collections/<batch>/` 和 `holdout/raw-traces/`。
+   维护者用 `gh release create <batch> <batch>.tar.zst holdout-<label>.tar.zst -R Ikaleio/dubias-collections` 发布；外部贡献者在 PR 里提供这两个包，由维护者转存。维护者自己无法访问的受限模型，只收可信采样工作流签名的批次，按 `docs/content/docs/cli/attested-review.mdx` 验签、入库和发布，不另打这两个包。从公开链接下载核对 SHA-256 后，删除本地的 `data/collections/<batch>/` 和 `holdout/raw-traces/`。
 8. **更新文档**。在 `docs/content/docs/reference/data.mdx` 和 `data.en.mdx` 的变更记录顶部加一条，写清以下内容：
    - 模型、请求型号、协议、渠道和推理参数；
    - 回答数，失败、截断和采用的情况；

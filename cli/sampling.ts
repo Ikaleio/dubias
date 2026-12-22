@@ -13,6 +13,7 @@ import type { BatchInfo, Completion, ReferenceBatch } from '@lmfpd/shared/refere
 import type { ApiConfig } from '@lmfpd/shared/types'
 import suite from '../data/enrollment-suite.json'
 import { CODEX_ENDPOINT, codexRequest, codexTransport } from './codex'
+import { retryDelay } from './retry'
 import { traceTransport } from './trace'
 import { atomicWrite, missing, readJson, saveJson, sha256 } from './storage'
 
@@ -298,7 +299,7 @@ export async function collect(directory: string, manifest: Manifest, apiKey: str
           body: plannedBody(config, manifest.source.channel, manifest.codex, prompt, system, effort) }
         note = adjustment.note
       }
-      let remaining = Math.max(0, maxAttempts - history.length)
+      let remaining = Math.max(0, maxAttempts - history.length), failures = 0
       while (remaining-- > 0 && !selectedAttempts(manifest, attempts)[manifest.tasks.indexOf(original)] && !signal.aborted && !halted) {
         if (!apiKey && !transport && !manifest.codex) throw new Error('Missing API key. Set API_KEY or use --apikey.')
         const number = Math.max(0, ...history.map(row => row.attempt)) + 1
@@ -308,10 +309,12 @@ export async function collect(directory: string, manifest: Manifest, apiKey: str
         const live: LiveAttempt = { challenge: task.id, attempt: number, text: '', count: 0 }
         active.set(task.id, live); notify('progress', live)
         const timeout = AbortSignal.timeout(manifest.timeout_ms), combined = AbortSignal.any([signal, timeout])
+        let retryAfter: string | null = null
         try {
           const send = transport ? await traceTransport(join(directory, record.trace), transport) : manifest.codex ? await codexTransport(join(directory, record.trace)) : await traceTransport(join(directory, record.trace), directTransport)
           const response = await send(manifest.source.endpoint!, config, task.body, combined)
           record.http_status = response.status
+          retryAfter = response.headers.get('retry-after')
           const result = await readCompletion(response, config.format, undefined, result => {
             applyCompletion(record, result, manifest); live.text = record.text; live.count = record.parsed_count; notify('progress', live)
           }, manifest.max_numbers)
@@ -330,7 +333,7 @@ export async function collect(directory: string, manifest: Manifest, apiKey: str
         if (record.status !== 'accepted' && remaining > 0 && !signal.aborted && !halted) {
           await new Promise<void>(resolve => {
             const done = () => { clearTimeout(timer); signal.removeEventListener('abort', done); resolve() }
-            const timer = setTimeout(done, 1000)
+            const timer = setTimeout(done, retryDelay(++failures, record.http_status, retryAfter))
             signal.addEventListener('abort', done, { once: true })
             if (signal.aborted) done()
           })

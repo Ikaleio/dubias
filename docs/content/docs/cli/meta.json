@@ -1,5 +1,5 @@
 {
   "title": "命令行",
   "icon": "Terminal",
-  "pages": ["index", "detect", "tokenizer", "sampling", "enroll", "donations"]
+  "pages": ["index", "detect", "tokenizer", "sampling", "enroll", "attested-sampling", "attested-review"]
 }
