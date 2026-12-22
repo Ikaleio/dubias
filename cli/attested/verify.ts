@@ -45,7 +45,9 @@ async function verify(url = '') {
       console.log(`${info.platform} (${info.auth}): asked for ${info.model}, answered as ${info.served_model ?? info.response_model}`)
       if (info.deployment && !info.served_model && !info.response_model.startsWith(info.model)) console.log('Azure reported only the deployment name. The model itself is unconfirmed.')
       console.log(`Endpoint: ${source.endpoint}`)
-      console.table((await summarize(join(root, destination))).map(({ errors, accepted, planned, ...set }) => ({ ...set, answers: `${accepted}/${planned}`, errors: errors.join('; ') })))
+      const sets = await summarize(join(root, destination))
+      console.table(sets.map(({ set, accepted, planned, attempts }) => ({ set, answers: `${accepted}/${planned}`, attempts })))
+      for (const { set, errors } of sets) for (const error of errors) console.log(`${set}: ${error}`)
       console.log(`Next:\n  bun run enroll ${destination}/reference --dry-run\n  bun cli/attested/import-holdout.ts ${destination}   # after retraining`)
     }
   } finally { await rm(download, { recursive: true, force: true }) }
