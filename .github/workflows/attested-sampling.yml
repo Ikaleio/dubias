@@ -16,9 +16,9 @@ on:
         type: string
         default: ''
       effort:
-        description: Reasoning effort of the reference answers
+        description: Reasoning effort of the reference answers. Empty for the lowest one
         type: string
-        default: low
+        default: ''
       high_effort:
         description: Effort of the comparison answers. Empty for the highest one, skip for none
         type: string
@@ -45,7 +45,7 @@ permissions:
 jobs:
   sample:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       PLATFORM: ${{ inputs.platform }}
       MODEL: ${{ inputs.model }}

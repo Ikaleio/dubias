@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { completionHeaders } from '../../shared/completion-request'
 import type { CompletionTransport } from '../../shared/detection'
-import { retryDelay } from '../retry'
+import { retryDelay } from '../limits'
 import type { Target } from './platforms'
 
 // Every credential and account identifier used by the run. Upstream error messages can repeat them.
@@ -20,16 +20,18 @@ function secret(name: string) {
 
 interface TokenReply { value?: string; access_token?: string; expires_in?: number; accessToken?: string }
 
-async function request(name: string, url: string | URL, init: RequestInit): Promise<TokenReply> {
+/** Reads JSON, with retries for overloads and lost connections. */
+export async function fetchJson<T>(name: string, url: string | URL, init: RequestInit): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     const response = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(20_000) }).catch(() => undefined)
-    if (response?.ok) return await response.json() as TokenReply
+    if (response?.ok) return await response.json() as T
     if (attempt === 4 || (response && response.status !== 429 && response.status < 500)) {
       throw new Error(`${name} failed: ${response ? `HTTP ${response.status} ${redact(await response.text())}` : 'no response'}`)
     }
     await sleep(retryDelay(attempt))
   }
 }
+const request = fetchJson<TokenReply>
 const post = (name: string, url: string, body: object, headers = {}) =>
   request(name, url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
 
@@ -141,7 +143,9 @@ export function connect({ platform, config }: Target): Connection {
     signIn: async () => { await credential() },
     transport: async (url, _config, body, signal) => {
       const headers = { ...common, ...await credential() }
-      const response = await fetch(own ? url.replace('redacted', own) : url, { method: 'POST', headers, body: JSON.stringify(body), signal, redirect: 'error' })
+      // Bun drops a connection after five silent minutes, and hidden reasoning can take longer. `signal` limits the time instead.
+      const init = { method: 'POST', headers, body: JSON.stringify(body), signal, redirect: 'error', timeout: false } as RequestInit
+      const response = await fetch(own ? url.replace('redacted', own) : url, init)
         .catch(error => { throw new Error(redact(String(error?.message ?? error))) })
       if (response.ok) return response
       return new Response(redact(await response.text()), { status: response.status, headers: response.headers })

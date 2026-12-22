@@ -4,7 +4,9 @@ description: 维护者用：收到采样链接后，验签、查看结果、入�
 icon: ShieldCheck
 ---
 
-本页写给 Dubias 的维护者。贡献者看[帮忙采样受限模型](./attested-sampling.mdx)。
+本页写给 Dubias 的维护者。贡献者看[贡献样本](./attested-sampling.mdx)。
+
+第三方样本不分模型，只收这个流程签名的批次；没有签名的 PR 请让对方照贡献页重采。
 
 采样流程只负责采到可信的回答。能不能用、要不要调算法，都在审核 PR 时决定。
 
@@ -45,7 +47,7 @@ bun cli/attested/import-holdout.ts data/collections/<批次>
 bun run holdout:evaluate
 ```
 
-最高档的回答留在 `holdout/<档位>/samples.jsonl`，只用于跨推理档位验收，不会被导入。
+最高档的回答留在 `holdout/<档位>/samples.jsonl`，只用于跨推理档位验收，不会被导入。这一档的输出上限是 64000 token，模型自己的上限更低时取更低的；参考档仍是 8192。
 
 发布证据时直接上传签名原包 `<批次>.tar.zst`，不要重新压缩，否则签名就对不上了。它已经包含评估回答，不需要另打 `holdout-<label>` 包。
 
@@ -73,6 +75,6 @@ bun run holdout:evaluate
 - `reference/`：36 道参考题，格式见[批次与样本格式](./sampling.mdx#batch-format)。
 - `holdout/<档位>/`：评估题，每行格式与 `holdout/samples.jsonl` 相同。
 
-## 支持新的平台
+## 支持新的厂商或平台
 
-地址写在 `cli/attested/platforms.ts` 的 `routes` 里，登录方式写在 `cli/attested/auth.ts` 的 `exchanges` 里。型号不用登记，贡献者自己填。
+OpenRouter 上的新厂商加到 `cli/attested/platforms.ts` 的 `openRouterVendors`，只填厂商自家的供应商。其他平台的地址写在同一文件的 `routes` 里，登录方式写在 `cli/attested/auth.ts` 的 `exchanges` 里。型号不用登记，贡献者自己填。

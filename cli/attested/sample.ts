@@ -7,7 +7,7 @@ import type { CompletionTransport } from '../../shared/detection'
 import type { CodedError } from '../../shared/types'
 import { collectAttempt } from '../../holdout/attempt'
 import { json, manifestPath, sampleId, sourceHashes, type Manifest } from '../../holdout/shared'
-import { retryDelay } from '../retry'
+import { retryDelay } from '../limits'
 import { collect, createManifest, loadManifest, plannedBody } from '../sampling'
 import { missing, readJson, saveJson } from '../storage'
 import { traceTransport } from '../trace'
@@ -19,8 +19,10 @@ const directory = 'attested', reference = join(directory, 'reference')
 const maxAttempts = 5
 // "Re-run failed jobs" restores the previous batch and may spend this many attempts again.
 const rerun = Number(process.env.GITHUB_RUN_ATTEMPT || 1)
-// The job is killed after 60 minutes. Stop earlier so that the answers collected so far are signed.
-const deadline = AbortSignal.timeout(50 * 60_000)
+// The job is killed after 120 minutes. Stop earlier so that the answers collected so far are signed.
+const deadline = AbortSignal.timeout(110 * 60_000)
+// 64,000 tokens at 40 tokens per second.
+const highTimeout = 27 * 60_000
 
 /** One short request. It shows whether the account can use the model and which model name the platform reports. */
 async function preflight({ endpoint, config, channel }: Target, transport: CompletionTransport) {
@@ -43,7 +45,7 @@ async function preflight({ endpoint, config, channel }: Target, transport: Compl
 
 async function start() {
   const { PLATFORM = '', MODEL = '', DEPLOYMENT, EFFORT, HIGH_EFFORT } = process.env
-  const target = targetFor({ platform: PLATFORM, model: MODEL, deployment: DEPLOYMENT || undefined, effort: EFFORT || undefined, highEffort: HIGH_EFFORT || undefined })
+  const target = await targetFor({ platform: PLATFORM, model: MODEL.trim(), deployment: DEPLOYMENT || undefined, effort: EFFORT, highEffort: HIGH_EFFORT })
   const connection = connect(target)
   await connection.signIn()
   const { responseModel, servedModel } = await preflight(target, connection.transport)
@@ -93,7 +95,7 @@ const hashes = await sourceHashes()
 async function collectHoldout(effort: string) {
   const high = effort === run.high_effort
   const rows = await readHoldout(directory, effort)
-  // Overloads and lost connections cost nothing. Answers without enough numbers do, most of all at the high effort.
+  // Overloads and lost connections cost nothing. Loops, timeouts and short answers do, most of all at the high effort.
   const answerLimit = (high ? family === 'claude' ? 1 : 2 : 3) * rerun
   await mkdir(dirname(holdoutFile(directory, effort)), { recursive: true })
   let halted = false
@@ -103,12 +105,13 @@ async function collectHoldout(effort: string) {
     for (let n = 1; n <= maxAttempts && answers < answerLimit; n++) {
       if (halted || deadline.aborted || previous.some(row => row.status === 'accepted')) return
       const body = plannedBody(config, channel, false, challenge.prompt, '', effort)
-      if (high) for (const field of ['max_output_tokens', 'max_tokens']) if (field in body) body[field] = 32768
-      const { record, retryable, halted: stop, retryAfter } = await collectAttempt({
+      if (high && config.format === 'gemini') body.generationConfig = { ...body.generationConfig as object, maxOutputTokens: target.highOutput }
+      else if (high) body[config.format === 'responses' ? 'max_output_tokens' : 'max_tokens'] = target.highOutput
+      const { record, retryable, timedOut, halted: stop, retryAfter } = await collectAttempt({
         manifest: suite, target: run.holdout_target, group, challenge, attempt: previous.length + 1, prompt: challenge.prompt,
         url: endpoint, config: { ...config, effort }, body, transport: connection.transport,
         run: { id: `github-${run.repository}-${run.run_id}`, source_hashes: hashes },
-        directory: dirname(holdoutFile(directory, effort)), root: directory, timeout: high ? 600_000 : undefined, signal: deadline,
+        directory: dirname(holdoutFile(directory, effort)), root: directory, timeout: high ? highTimeout : undefined, signal: deadline,
       })
       previous.push(record)
       await appendFile(holdoutFile(directory, effort), JSON.stringify(record) + '\n')
@@ -116,7 +119,7 @@ async function collectHoldout(effort: string) {
       // The platform refused this kind of request; the remaining questions would get the same reply.
       halted ||= stop || [400, 403, 404].includes(record.http_status ?? 0)
       if (record.status === 'accepted') return
-      if (!retryable) answers++
+      if (!retryable || timedOut) answers++
       if (n < maxAttempts && answers < answerLimit) await sleep(retryDelay(n, record.http_status, retryAfter))
     }
   })))

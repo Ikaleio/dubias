@@ -1,24 +1,26 @@
 ---
-title: 帮忙采样受限模型
-description: 你有某个受限模型的权限，我们没有。在你自己的 GitHub 仓库里跑一次采样，把链接发给我们。
+title: 贡献样本
+description: 参考库里缺哪个模型，你又用得上它？在自己的 GitHub 仓库里跑一次采样，把链接发给我们。
 icon: HandHelping
 ---
 
-有些模型只对审核通过的机构开放，我们申请不到，参考库里也就没有它们。如果你有权限，可以帮忙采一份样本。
+参考库里没有的模型，欢迎你来补。我们申请不到权限的受限模型尤其需要你帮忙。
 
-做法是在你自己的 GitHub 仓库里运行我们写好的采样流程。密钥留在你的仓库里，我们看不到。GitHub 会给结果签名，证明这些回答确实是这份代码从官方接口采到的，之后没人改过。
+做法是在你自己的 GitHub 仓库里运行我们写好的采样流程。密钥留在你的仓库里，我们看不到。请求只会发往平台的官方地址，GitHub 会给结果签名，证明这些回答确实是这样采到的，之后没人改过。
+
+**不管什么模型，我们只收这样采来的样本。** 自己在本地采的、从中转站采的，我们没法核实来源，一律不收。
 
 <Callout type="warn" title="先确认你可以公开这些回答">
   仓库必须是公开的，模型的原始回答和运行日志任何人都能看到。很多受限模型只批准内部使用，请先确认你的协议允许公开输出。拿不准就先别采。
 </Callout>
 
-题目都是「随便写三百多个 1 到 355 的整数」这一类，不涉及敏感内容。一次共 49 个请求：1 个用来确认权限，36 道参考题，12 道评估题（Claude 只有 9 道）。以 gpt-6.1-terra 为例，大约用 3 万输入 token 和 13 万输出 token，其中七成花在最高推理档的 6 道题上。
+题目都是「随便写三百多个 1 到 355 的整数」这一类，不涉及敏感内容。一次共 49 个请求：1 个用来确认权限，36 道参考题，12 道评估题（Claude 只有 9 道）。以 gpt-6.1-terra 为例，大约用 3 万输入 token 和 13 万输出 token，其中七成花在最高推理档的 6 道题上。最高档每题最多输出 6.4 万 token，回答陷入循环会自动掐断，不会一直烧下去。
 
 ## 四步完成
 
 1. **建仓库。** 新建一个公开仓库，把[这个文件](https://github.com/Ikaleio/dubias/blob/main/cli/attested/caller.yml)原样存为 `.github/workflows/sample.yml`。
 2. **放凭证。** 打开 **Settings → Secrets and variables → Actions → New repository secret**。有 API Key 就新建一个 `PROVIDER_KEY`。平台不允许用 Key 的，看下面的[不用 API Key](#github-sign-in)。
-3. **运行。** 打开 **Actions → Sample for Dubias → Run workflow**，选平台，填型号，其余留空。一般十来分钟跑完。
+3. **运行。** 打开 **Actions → Sample for Dubias → Run workflow**，选平台，填型号，其余留空。一般十来分钟跑完，最高档想得慢的模型会更久，最多不到两小时。
 4. **提交。** 打开这次运行的 **Summary**，点 **Submit this run to Dubias**，按 GitHub 的提示发 PR。
 
 提交后请保留这次运行，审核时要从里面下载结果。GitHub 默认保留 90 天。
@@ -34,15 +36,17 @@ icon: HandHelping
 | `gemini` | Google AI Studio | `gemini-4-carbon` | Key |
 | `google-cloud` | Google Cloud 上的 Gemini、Claude、GPT | `claude-mythos-5-2` | GitHub 登录 |
 | `azure` | Microsoft Foundry 上的 GPT、Claude | `gpt-6.1-terra` | Key 或 GitHub 登录 |
-| `openrouter` | OpenRouter | `openai/gpt-6.1-terra` | Key |
+| `openrouter` | OpenRouter，只走模型厂商自家的线路 | `qwen/qwen4-35b-a3b` | Key |
+
+普通模型用 `openrouter` 最省事，一个 Key 就能采各家的模型。你不用选供应商，流程会锁定厂商自家的线路，例如 Qwen 只走阿里云。
 
 另外三个选项通常不用动：
 
 - `deployment`：只有 Azure 用。部署名和型号 ID 不一样时，在这里填部署名，型号仍填真实 ID。
-- `effort`：参考题的推理档位，默认 `low`。模型没有这一档就填它最低的一档，完全不能调就填 `default`。
+- `effort`：参考题的推理档位，留空时用最低档。`openrouter` 会自动查模型支持哪几档；其他平台默认 `low`，模型没有这一档就填它最低的一档，完全不能调就填 `default`。
 - `high_effort`：对照题的推理档位，留空时用最高档。填 `skip` 可以不采，省下大部分费用。
 
-### 几个受限模型
+### 受限模型
 
 | 模型 | 平台和型号 | 要注意什么 |
 | --- | --- | --- |
@@ -111,6 +115,7 @@ Azure 用 Key 时也要存 `AZURE_RESOURCE`，再加上 `PROVIDER_KEY`。
 | `Missing secret …` | 少了一个 Secret，或者名字写错了。 |
 | `… sign-in failed` | 平台没认出你的仓库。检查仓库名、分支和 Audience。Claude 可以在 Console 的 [History](https://platform.claude.com/keys/workload-identity?tab=history) 里看到具体原因。 |
 | `HTTP 403` 或 `HTTP 404` | 登录成功了，但账号用不了这个模型。后面跟着平台返回的原话，按它说的检查项目权限和型号。 |
+| `No trusted OpenRouter provider …` | 这家厂商还没登记，[提 Issue](https://github.com/Ikaleio/dubias/issues) 让我们加上。 |
 | `You entered …, but the platform answered as …` | 型号填的是别名。改填平台报出来的那个 ID。 |
 
 其他问题请带上运行链接[提 Issue](https://github.com/Ikaleio/dubias/issues)。

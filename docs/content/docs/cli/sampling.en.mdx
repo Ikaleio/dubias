@@ -6,6 +6,8 @@ icon: Pipette
 
 Maintaining reference data takes three steps: `fpd sample` collects samples, [`fpd enroll`](./enroll.mdx) enrolls them, and [`fpd retrain`](./enroll.mdx#retrain) retrains offline. All three can run outside the repository. Inside the repository, you can also use `bun run sample`, `bun run enroll`, and `bun run retrain`. The website only detects and shows the reference bank read-only.
 
+To contribute samples to Dubias, follow [Contribute samples](./attested-sampling.mdx) instead. The commands on this page are for maintainers and for building your own reference bank. We do not accept samples collected this way.
+
 ## Start sampling
 
 Google model collection in this repository defaults to a pinned Google Vertex route, preferably `--channel openrouter/google-vertex/us`, with provider fallbacks disabled. Reference collection and independent fixed evaluation use the same Vertex route. An explicitly requested channel takes precedence.
@@ -43,7 +45,7 @@ For Huawei Cloud MaaS `openpangu-*` models, `--api cc --effort none` sends the o
 | `--enroll --data-dir DIR` | Enroll immediately after sampling |
 | `--json` | Noninteractive mode. Writes the final JSON to stdout |
 
-Sampling uses the 36 fixed challenges. The detection command uses one to three random challenges per round. `--count` chooses a smaller fixed plan. Official enrollment requires the whole plan to succeed, and answers are never selected by detection score. Sampling does not use the relaxed truncation rule of the detection command. It stops reading an answer once it reaches 500 integers and truncates it there, so a looping model cannot run forever. Such answers are recorded as truncated and accepted as usual. The limit is stored in the batch manifest, so older batches are not truncated when resumed or verified.
+Sampling uses the 36 fixed challenges. The detection command uses one to three random challenges per round. `--count` chooses a smaller fixed plan. Official enrollment requires the whole plan to succeed, and answers are never selected by detection score. Sampling does not use the relaxed truncation rule of the detection command. It stops reading an answer once it reaches 500 integers and truncates it there, so a looping model cannot run forever. Such answers are recorded as truncated and accepted as usual. The limit is stored in the batch manifest, so older batches are not truncated when resumed or verified. An answer that keeps writing without finishing its list, beyond 100 characters per requested number, also counts as a loop. It is cut off, recorded as failed, and retried.
 
 Inside the repository, output defaults to `runs/<batch>/`; elsewhere it defaults to `./fpd-runs/<batch>/`. `--output-dir` always takes precedence, and a new batch never overwrites an existing directory.
 

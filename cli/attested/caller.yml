@@ -8,13 +8,12 @@ on:
         options: [openai, anthropic, gemini, google-cloud, azure, openrouter]
         required: true
       model:
-        description: Model ID, for example claude-mythos-5-2
+        description: Model ID, for example claude-mythos-5-2 or qwen/qwen4-35b-a3b
         required: true
       deployment:
         description: Azure deployment name, if it differs from the model ID
       effort:
-        description: Reasoning effort of the reference answers
-        default: low
+        description: Reasoning effort of the reference answers (empty = lowest)
       high_effort:
         description: Effort of the comparison answers (empty = highest, skip = none)
 permissions:

@@ -1,24 +1,26 @@
 ---
-title: Help sample a restricted model
-description: You have access to a restricted model and we do not. Run the sampling in your own GitHub repository and send us the link.
+title: Contribute samples
+description: Is a model that you can use missing from the reference bank? Run the sampling in your own GitHub repository and send us the link.
 icon: HandHelping
 ---
 
-Some models are open only to approved organizations. We cannot get access, so the reference bank does not cover them. If you have access, you can collect the samples for us.
+If a model is missing from the reference bank, you can add it. We especially need help with restricted models that we cannot get access to.
 
-You run our sampling workflow in your own GitHub repository. Your credentials stay there, and we never see them. GitHub signs the result, which proves that this code collected the answers from the official API and that nobody changed them afterwards.
+You run our sampling workflow in your own GitHub repository. Your credentials stay there, and we never see them. Requests go only to the platform's official address. GitHub signs the result, which proves that the answers were collected this way and that nobody changed them afterwards.
+
+**We accept only samples collected this way, whatever the model.** We cannot check where answers came from if you collected them on your own computer or through a relay service, so we do not accept them.
 
 <Callout type="warn" title="Check that you may publish the answers">
   The repository has to be public, so anyone can read the model's raw answers and the run logs. Many restricted models are approved for internal use only. Make sure your agreement allows you to publish output. If you are not sure, do not run the sampling.
 </Callout>
 
-Every question asks for something like three hundred random integers from 1 to 355, so nothing sensitive is involved. One run sends 49 requests: one to check your access, 36 reference questions, and 12 evaluation questions (9 for Claude). For gpt-6.1-terra this takes about 30,000 input tokens and 130,000 output tokens. The six questions at the highest reasoning effort use 70% of the output.
+Every question asks for something like three hundred random integers from 1 to 355, so nothing sensitive is involved. One run sends 49 requests: one to check your access, 36 reference questions, and 12 evaluation questions (9 for Claude). For gpt-6.1-terra this takes about 30,000 input tokens and 130,000 output tokens. The six questions at the highest reasoning effort use 70% of the output. Each of them can use up to 64,000 output tokens. An answer that starts looping is cut off, so it does not keep spending.
 
 ## Four steps
 
 1. **Create a repository.** Make a new public repository and save [this file](https://github.com/Ikaleio/dubias/blob/main/cli/attested/caller.yml) unchanged as `.github/workflows/sample.yml`.
 2. **Add your credentials.** Open **Settings → Secrets and variables → Actions → New repository secret**. If you have an API key, save it as `PROVIDER_KEY`. If the platform does not allow keys, see [Sign in with GitHub](#github-sign-in).
-3. **Run it.** Open **Actions → Sample for Dubias → Run workflow**. Choose the platform, enter the model, and leave the rest empty. A run usually takes about ten minutes.
+3. **Run it.** Open **Actions → Sample for Dubias → Run workflow**. Choose the platform, enter the model, and leave the rest empty. A run usually takes about ten minutes. Models that think slowly at the highest effort need longer, but never more than two hours.
 4. **Submit it.** Open the **Summary** of the run, select **Submit this run to Dubias**, and follow GitHub's prompts to open a pull request.
 
 Keep the run after you submit it, because we download the result from there. GitHub keeps it for 90 days by default.
@@ -34,15 +36,17 @@ Enter the model ID exactly as the platform documents it.
 | `gemini` | Google AI Studio | `gemini-4-carbon` | Key |
 | `google-cloud` | Gemini, Claude and GPT on Google Cloud | `claude-mythos-5-2` | GitHub sign-in |
 | `azure` | GPT and Claude on Microsoft Foundry | `gpt-6.1-terra` | Key or GitHub sign-in |
-| `openrouter` | OpenRouter | `openai/gpt-6.1-terra` | Key |
+| `openrouter` | OpenRouter, only through the vendor's own provider | `qwen/qwen4-35b-a3b` | Key |
+
+For most models `openrouter` is the easiest choice, because one key covers every vendor. You do not choose a provider. The workflow uses the vendor's own one, such as Alibaba for Qwen.
 
 You can usually ignore the other three options:
 
 - `deployment`: Azure only. If your deployment name differs from the model ID, enter the deployment name here and keep the real ID in `model`.
-- `effort`: reasoning effort of the reference questions, `low` by default. If the model has no `low`, enter its lowest effort. If the effort cannot be set at all, enter `default`.
+- `effort`: reasoning effort of the reference questions. Empty means the lowest one. For `openrouter` the workflow looks up what the model supports. Other platforms use `low`; if the model has no `low`, enter its lowest effort, and if the effort cannot be set at all, enter `default`.
 - `high_effort`: reasoning effort of the comparison questions. Empty means the highest one. Enter `skip` to leave them out and save most of the cost.
 
-### Notes on some restricted models
+### Restricted models
 
 | Model | Platform and model | What to know |
 | --- | --- | --- |
@@ -111,6 +115,7 @@ Rate limits, lost connections and overloads are retried automatically, up to fiv
 | `Missing secret …` | A secret is missing or its name is misspelled. |
 | `… sign-in failed` | The platform did not recognize your repository. Check the repository name, the branch and the audience. For Claude, the [History](https://platform.claude.com/keys/workload-identity?tab=history) tab in the Console shows the exact reason. |
 | `HTTP 403` or `HTTP 404` | The sign-in worked, but the account cannot use this model. The platform's own message follows. Check the project's access and the model ID. |
+| `No trusted OpenRouter provider …` | This vendor is not registered yet. [Open an issue](https://github.com/Ikaleio/dubias/issues) and we will add it. |
 | `You entered …, but the platform answered as …` | You entered an alias. Enter the ID that the platform reports. |
 
 For anything else, [open an issue](https://github.com/Ikaleio/dubias/issues) and include the link to the run.

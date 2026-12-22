@@ -13,7 +13,7 @@ import type { BatchInfo, Completion, ReferenceBatch } from '@lmfpd/shared/refere
 import type { ApiConfig } from '@lmfpd/shared/types'
 import suite from '../data/enrollment-suite.json'
 import { CODEX_ENDPOINT, codexRequest, codexTransport } from './codex'
-import { retryDelay } from './retry'
+import { retryDelay, stopLoop } from './limits'
 import { traceTransport } from './trace'
 import { atomicWrite, missing, readJson, saveJson, sha256 } from './storage'
 
@@ -315,7 +315,7 @@ export async function collect(directory: string, manifest: Manifest, apiKey: str
           const response = await send(manifest.source.endpoint!, config, task.body, combined)
           record.http_status = response.status
           retryAfter = response.headers.get('retry-after')
-          const result = await readCompletion(response, config.format, undefined, result => {
+          const result = await readCompletion(response, config.format, text => stopLoop(text, task.expected_count), result => {
             applyCompletion(record, result, manifest); live.text = record.text; live.count = record.parsed_count; notify('progress', live)
           }, manifest.max_numbers)
           applyCompletion(record, result, manifest); validateAccepted(manifest, task, record); record.status = 'accepted'

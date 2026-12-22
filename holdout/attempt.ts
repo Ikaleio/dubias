@@ -7,6 +7,7 @@ import type { CompletionTransport } from '../shared/detection'
 import { matchesOpenRouterProvider } from '../shared/reference'
 import { throughputMeter } from '../shared/throughput'
 import type { ApiConfig, Challenge } from '../shared/types'
+import { stopLoop } from '../cli/limits'
 import { missing } from '../cli/storage'
 import { traceTransport } from '../cli/trace'
 import { hash, json, sampleId, type Manifest, type Target } from './shared'
@@ -78,7 +79,7 @@ export async function collectAttempt({manifest, target, group, challenge, attemp
   const id = sampleId(manifest, target, group, challenge)
   const started = Date.now(), controller = new AbortController(), timer = setTimeout(() => controller.abort(), timeout)
   const combined = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
-  let text = '', retryable = false, halted = false, retryAfter: string | null = null
+  let text = '', retryable = false, timedOut = false, halted = false, retryAfter: string | null = null
   const record: HoldoutRecord = {purpose: 'holdout', test_set_id: manifest.id, sample_id: id, model: target.label, group_id: group.id,
     challenge_id: challenge.id, expected_count: challenge.expected_count, prompt, request: body,
     format: target.format, provenance: target.source_kind === 'original-channel'
@@ -96,7 +97,7 @@ export async function collectAttempt({manifest, target, group, challenge, attemp
     retryable = response.status === 429 || response.status >= 500
     record.generation_id = response.headers.get('x-generation-id')
     const meter = target.format === 'responses' ? throughputMeter() : undefined
-    const completion = await readCompletion(response, target.format, part => {text = part}, undefined, challenge.expected_count, meter)
+    const completion = await readCompletion(response, target.format, part => {text = part; stopLoop(part, challenge.expected_count)}, undefined, challenge.expected_count, meter)
     Object.assign(record, {text: completion.text, response_model: completion.responseModel, response_id: completion.responseId,
       provider_reported: completion.providerReported, usage: completion.usage, completion: completion.completion,
       finish_reason: completion.finishReason ?? null, capped: Boolean(completion.capped)})
@@ -110,7 +111,8 @@ export async function collectAttempt({manifest, target, group, challenge, attemp
     record.status = record.parsed_count >= Math.max(80, Math.ceil(challenge.expected_count * .55)) ? 'accepted' : 'invalid'
     if (record.status === 'invalid') record.error = 'Insufficient valid numbers'
   } catch (error) {
-    const raw = String(error instanceof Error ? error.message : error)
+    timedOut = controller.signal.aborted
+    const raw = timedOut ? 'Upstream request timed out.' : String(error instanceof Error ? error.message : error)
     const message = (config.apiKey ? raw.replaceAll(config.apiKey, '[REDACTED]') : raw).replace(/\bsk-[\w-]+/g, '[REDACTED]')
     Object.assign(record, {status: 'failed', text, parsed_count: parseNumbers(text).length, error: message})
     const details = completionDetails(error)
@@ -119,7 +121,7 @@ export async function collectAttempt({manifest, target, group, challenge, attemp
         finish_reason: details.finishReason ?? details.finish ?? null, capped: Boolean(details.capped)})
     }
     // Without a status the request never got an answer, so nothing was billed or judged.
-    retryable ||= record.http_status === undefined || controller.signal.aborted || /timeout|timed out|fetch failed|connection|socket|ECONN/i.test(message)
+    retryable ||= record.http_status === undefined || timedOut || /timeout|timed out|fetch failed|connection|socket|ECONN/i.test(message)
     halted = record.http_status === 401 || record.http_status === 402 || /Payment Required|available credits|insufficient credits/i.test(message)
   } finally {clearTimeout(timer); controller.abort()}
   try {
@@ -131,5 +133,5 @@ export async function collectAttempt({manifest, target, group, challenge, attemp
   record.elapsed_ms = Date.now() - started
   record.collected_at = new Date().toISOString()
   record.text_sha256 = hash(record.text || '')
-  return {record, retryable, halted, retryAfter}
+  return {record, retryable, timedOut, halted, retryAfter}
 }
