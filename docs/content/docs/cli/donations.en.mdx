@@ -3,15 +3,15 @@ title: Donate verifiable samples
 description: Configure OpenAI WIF or an API credential, collect in GitHub Actions, and propose the signed job for review.
 ---
 
-**Open a PR against [Ikaleio/dubias on main](https://github.com/Ikaleio/dubias) with only the GitHub Actions job link from the official sampling workflow.** We do not accept contributor-collected files, uploaded archives or repackaged samples. Maintainers publish reviewed evidence to `dubias-collections` after acceptance.
+**You can collect samples with your own account and open a PR against [Ikaleio/dubias on main](https://github.com/Ikaleio/dubias).** Before enrollment, maintainers need to establish which platform received the requests and which provider served them. A model name, screenshot or local JSONL file alone cannot establish whether a third-party relay handled the requests.
 
-Run the pinned workflow in your own repository using your provider quota. Actions collects reference answers and paired evaluations, records requests and responses, and attests and uploads the archive. Maintainers download it directly from the run, verify its provenance, review routing, build a candidate bank and evaluate it.
+Run the pinned Dubias workflow in your repository with your provider quota. The sampler fixes the endpoint and model, captures reference answers, paired evaluations and routing evidence, and uses GitHub to attest the archive. A job link is sufficient for the PR. You can also include the original attested archive. Both delivery methods go through the same attestation and routing checks. Maintainers publish accepted evidence to `dubias-collections`.
 
 **Before starting**, confirm that your project permits sampling, GitHub-hosted execution and sharing raw responses. Public repositories may expose logs, request IDs, responses and failed attempts. Keep credentials out of issues, pull requests, workflow input fields and artifacts.
 
 ## Copy the workflow
 
-1. Use a dedicated repository that supports [GitHub artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations). Maintainers need read access to the run, artifact and attestation. Copy the [caller template](https://github.com/Ikaleio/dubias/blob/6eaa80d49f733453bbf7b771a034b30697cddb55/cli/donation/caller.yml) to `.github/workflows/donate.yml` on the default branch. Review the pinned [sampler](https://github.com/Ikaleio/dubias/tree/09e89ef51b04c77f910313879eaaa7247be3a28e/cli/donation) and [workflow](https://github.com/Ikaleio/dubias/blob/09e89ef51b04c77f910313879eaaa7247be3a28e/.github/workflows/donate.yml). The template includes the full commit SHA.
+1. Use a dedicated repository that supports [GitHub artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations). Maintainers need read access to the run, artifact and attestation. Copy the [caller template](https://github.com/Ikaleio/dubias/blob/732274686796627a1b6dd71574030b491bcf53e4/cli/donation/caller.yml) to `.github/workflows/donate.yml` on the default branch. Review the pinned [sampler](https://github.com/Ikaleio/dubias/tree/e5530adfae45d68505367fd08c9fb188219cc98f/cli/donation) and [workflow](https://github.com/Ikaleio/dubias/blob/e5530adfae45d68505367fd08c9fb188219cc98f/.github/workflows/donate.yml). The template includes the full commit SHA.
 2. Open **Settings → Secrets and variables → Actions**. Put ordinary keys or cloud access tokens in **Secrets**. OpenAI WIF uses **Variables** and requires no OpenAI key.
 3. Pick a task below. Each task fixes the model, platform and reasoning levels. Maintainers add models in `cli/donation/targets.ts`. There is no base URL to enter.
 
@@ -47,8 +47,8 @@ GitHub issues an identity token for the job. OpenAI verifies it against your map
 | `ref` | `refs/heads/main` |
 | `event_name` | `workflow_dispatch` |
 | `workflow_ref` | `OWNER/REPO/.github/workflows/donate.yml@refs/heads/main` |
-| `job_workflow_ref` | `Ikaleio/dubias/.github/workflows/donate.yml@09e89ef51b04c77f910313879eaaa7247be3a28e` |
-| `job_workflow_sha` | `09e89ef51b04c77f910313879eaaa7247be3a28e` |
+| `job_workflow_ref` | `Ikaleio/dubias/.github/workflows/donate.yml@e5530adfae45d68505367fd08c9fb188219cc98f` |
+| `job_workflow_sha` | `e5530adfae45d68505367fd08c9fb188219cc98f` |
 
 4. In your caller repository, go to **Variables → New repository variable**. Set `OPENAI_IDENTITY_PROVIDER_ID` and `OPENAI_SERVICE_ACCOUNT_ID` to the two IDs above. Do not enter a project ID, mapping ID or API key.
 5. Choose `task=openai` and `auth=openai-wif`, leaving `deployment` blank. You can omit `PROVIDER_KEY`. An exchange failure stops the run without switching to a key.
@@ -70,10 +70,10 @@ Choose `auth=api-key` and set the secret `PROVIDER_KEY` to the credential in the
 Run `bun cli/donation/plan.ts openai` in the Dubias root, substituting your task. For Azure also set `AZURE_DEPLOYMENT`. The estimate uses historical usage without calling a model. Output already includes reasoning, so the total adds only input and output. Observations may come from another platform. A row marked `lower-effort baseline only` cannot estimate the actual high-effort cost. Failures and retries are excluded.
 
 1. In **Actions → Donate Dubias samples → Run workflow**, select your task, authentication method and branch. Starting the run spends provider quota. Record the run URL and job ID. Start a new run for another batch and retain failed or cancelled runs.
-2. After success, open **Summary** and click **Propose this run to Ikaleio/dubias → main**. Check that `donations/RUN_ID.md` contains only the job URL. If GitHub does not prefill the form, [create the file in the main repository](https://github.com/Ikaleio/dubias/new/main) and copy the URL from the summary. Replace `RUN_ID` with the actual number.
+2. After success, open **Summary** and click **Propose this run to Ikaleio/dubias → main**. Check that `donations/RUN_ID.md` contains the job URL. If GitHub does not prefill the form, [create the file in the main repository](https://github.com/Ikaleio/dubias/new/main) and copy the URL from the summary. Replace `RUN_ID` with the actual number.
 3. Create a branch on your fork, then choose **Propose changes → Create pull request**. Confirm the base is **Ikaleio/dubias → main**. Include the model and platform in the title, and note any failures or prior runs in the description. Keep the run and artifact available until review finishes. Remove temporary credentials and retire the WIF mapping when appropriate.
 
-The URL has the form `https://github.com/OWNER/REPO/actions/runs/RUN_ID/job/JOB_ID`. The workflow provides the link and leaves PR submission to you. Maintainers must download the artifact before it expires.
+The URL has the form `https://github.com/OWNER/REPO/actions/runs/RUN_ID/job/JOB_ID`. The workflow provides the link and leaves PR submission to you. To preserve a copy before the artifact expires, extract `donation.tar.zst` from the downloaded ZIP and attach that file or its download link to the PR. Keep the original bytes intact. Recompressing the archive invalidates the attestation.
 
 Each batch contains 36 low-effort references and two independent evaluation sets. The low and high sets use the same six prompts. Claude xhigh uses only the first three with no retries. Other prompts get up to two attempts and keep the first eligible answer. GPT output limits are 8,192 tokens at low and 32,768 for max evaluation.
 
@@ -91,13 +91,13 @@ Checked against public documentation on 2026-12-22. No restricted accounts were 
 
 ## Maintainer review
 
-Use a trusted Dubias checkout, authenticated GitHub CLI and tar with Zstandard support. Replace `JOB_URL` with the submitted job link. Use a maintainer-approved sampler SHA as the second argument, independent of PR contents. The last argument must be a new directory.
+Use a trusted Dubias checkout, authenticated GitHub CLI and tar with Zstandard support. Replace `JOB_URL` with the submitted job link. Use a maintainer-approved sampler SHA as the second argument, independent of PR contents. The third argument must be a new directory. By default the verifier downloads the artifact from GitHub. To verify a contributor-supplied archive instead, append its local path, such as `./donation.tar.zst`, to the command.
 
 ```sh
 bun install --frozen-lockfile
-bun --no-env-file cli/donation/verify.ts JOB_URL 09e89ef51b04c77f910313879eaaa7247be3a28e review-output
+bun --no-env-file cli/donation/verify.ts JOB_URL e5530adfae45d68505367fd08c9fb188219cc98f review-output
 ```
 
-The verifier downloads the job’s `donation.tar.zst` from GitHub, checks the attestation and hosted workflow, then extracts and replays traces. New batches produce a usage and routing report in `report.json`, the references in `unified_reference.jsonl`, a single-model candidate in `rebuilt_bank.json` and baseline hashes and group metrics in `review.json`. Evaluation answers stay out of training and calibration. The official `data/` and `holdout/` remain unchanged.
+The verifier matches the archive digest, repository, job and sampler revision before extracting and replaying traces. Direct tasks check the fixed official endpoint and response model. OpenRouter tasks also reconcile each generation receipt with the public endpoint. Enrollment requires sufficient evidence of the provider route. New batches produce a usage and routing report in `report.json`, the references in `unified_reference.jsonl`, a single-model candidate in `rebuilt_bank.json` and baseline hashes and group metrics in `review.json`. Evaluation answers stay out of training and calibration. The official `data/` and `holdout/` remain unchanged.
 
 Attestation binds the archive bytes to a workflow. Model attribution relies on provider reports and cannot certify the underlying weights or rule out undisclosed runs. After a rename, use the current repository name. The verifier matches numeric repository and owner IDs against the signed name and invocation. Transfers to another owner are outside this compatibility rule.

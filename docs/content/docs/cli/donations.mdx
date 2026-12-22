@@ -3,15 +3,15 @@ title: 贡献可验签样本
 description: 选择采样渠道，配置 OpenAI WIF 或普通凭证，用 GitHub Actions 采样后提交 PR。
 ---
 
-**只向 [Ikaleio/dubias 的 main 分支](https://github.com/Ikaleio/dubias) 提交官方采样工作流的 GitHub Actions 作业链接。** 不接收贡献者自行采集、上传或重新打包的样本。`dubias-collections` 由维护者在验收后归档，不接收捐赠 PR。
+**欢迎你用自己的账号采样，向 [Ikaleio/dubias 的 main 分支](https://github.com/Ikaleio/dubias) 提交 PR。** 入库前需要核实请求实际发往哪个平台、由哪家供应商处理。仅凭模型名称、截图或一份本地采集的 JSONL，维护者无法判断请求是否经过第三方中转。
 
-贡献者在自己的 GitHub 仓库调用固定版本的采样工作流，使用自己的上游额度。Actions 采集参考回答和两档评估、保存请求与回包、签名并上传产物。维护者从对应的 GitHub 运行直接下载、验签、核对渠道、建候选库和评估。
+你可以在自己的仓库运行 Dubias 固定版本的工作流，使用自己的额度。采样器固定请求地址和型号，保存参考回答、两档评估及渠道证据，由 GitHub 为归档签名。PR 里提供作业链接就够了，也可以附上签名原包。两种交付方式都经过同一套验签和渠道复核。维护者验收后将证据发布到 `dubias-collections`。
 
 **开始前确认**项目允许这种采样、GitHub 托管执行和分享原始回答。公开仓库可能公开日志、请求 ID、回包和失败记录。凭证留在自己的仓库里，不要贴进 Issue、PR、工作流输入框或采样包。
 
 ## 复制工作流
 
-1. 准备一个可使用 [GitHub 产物证明](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) 的专用仓库，确保维护者能读取运行、产物和证明。把[调用模板](https://github.com/Ikaleio/dubias/blob/6eaa80d49f733453bbf7b771a034b30697cddb55/cli/donation/caller.yml)复制到默认分支的 `.github/workflows/donate.yml`。检查[固定的采样代码](https://github.com/Ikaleio/dubias/tree/09e89ef51b04c77f910313879eaaa7247be3a28e/cli/donation)和[工作流](https://github.com/Ikaleio/dubias/blob/09e89ef51b04c77f910313879eaaa7247be3a28e/.github/workflows/donate.yml)。模板已固定采样提交，无需自行填写 SHA。
+1. 准备一个可使用 [GitHub 产物证明](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) 的专用仓库，确保维护者能读取运行、产物和证明。把[调用模板](https://github.com/Ikaleio/dubias/blob/732274686796627a1b6dd71574030b491bcf53e4/cli/donation/caller.yml)复制到默认分支的 `.github/workflows/donate.yml`。检查[固定的采样代码](https://github.com/Ikaleio/dubias/tree/e5530adfae45d68505367fd08c9fb188219cc98f/cli/donation)和[工作流](https://github.com/Ikaleio/dubias/blob/e5530adfae45d68505367fd08c9fb188219cc98f/.github/workflows/donate.yml)。模板已固定采样提交，无需自行填写 SHA。
 2. 在 **Settings → Secrets and variables → Actions** 配置凭证。普通 Key 或云平台访问令牌放在 **Secrets**。OpenAI WIF 用 **Variables**，不需要交出 OpenAI Key。
 3. 选定下表中的任务。每个任务固定型号、平台和推理档位。新增型号由维护者在 `cli/donation/targets.ts` 配置，贡献者无需提供 Base URL。
 
@@ -47,8 +47,8 @@ GitHub 为当前作业签发身份令牌。OpenAI 按贡献者配置的映射验
 | `ref` | `refs/heads/main` |
 | `event_name` | `workflow_dispatch` |
 | `workflow_ref` | `OWNER/REPO/.github/workflows/donate.yml@refs/heads/main` |
-| `job_workflow_ref` | `Ikaleio/dubias/.github/workflows/donate.yml@09e89ef51b04c77f910313879eaaa7247be3a28e` |
-| `job_workflow_sha` | `09e89ef51b04c77f910313879eaaa7247be3a28e` |
+| `job_workflow_ref` | `Ikaleio/dubias/.github/workflows/donate.yml@e5530adfae45d68505367fd08c9fb188219cc98f` |
+| `job_workflow_sha` | `e5530adfae45d68505367fd08c9fb188219cc98f` |
 
 4. 回到调用仓库，在 **Variables → New repository variable** 分别创建 `OPENAI_IDENTITY_PROVIDER_ID` 和 `OPENAI_SERVICE_ACCOUNT_ID`。填上面的两个 ID。不要填项目 ID、映射 ID 或密钥。
 5. 运行时选 `task=openai` 和 `auth=openai-wif`，留空 `deployment`。无需设置 `PROVIDER_KEY`。换票失败会报错，不会改用普通 Key。
@@ -70,10 +70,10 @@ GitHub 的 OIDC 票据[通常约 5 分钟](https://github.com/google-github-acti
 在 Dubias 仓库根目录运行 `bun cli/donation/plan.ts openai`，其他任务替换最后一个参数。Azure 另设 `AZURE_DEPLOYMENT`。估算使用历史用量，不调用模型。输出 token 已包含推理，合计只加输入和输出。同型号数据可能来自其他平台。标为 `lower-effort baseline only` 的数字只代表低档基线。估算不含失败或重试。
 
 1. 在 **Actions → Donate Dubias samples → Run workflow** 选定任务、认证方式和分支，确认额度后启动。运行会实际消耗上游额度。记录运行链接和采样作业 ID。需要补采时重新发起一次，保留失败或取消的运行。
-2. 成功后打开运行的 **Summary**，点 **Propose this run to Ikaleio/dubias → main**。检查文件名为 `donations/RUN_ID.md`，正文只有这一条作业链接。若 GitHub 没有预填，在[主仓库新建文件](https://github.com/Ikaleio/dubias/new/main)并从摘要复制链接。把 `RUN_ID` 换成实际运行编号。
+2. 成功后打开运行的 **Summary**，点 **Propose this run to Ikaleio/dubias → main**。检查文件名为 `donations/RUN_ID.md`，正文包含本次作业链接。若 GitHub 没有预填，在[主仓库新建文件](https://github.com/Ikaleio/dubias/new/main)并从摘要复制链接。把 `RUN_ID` 换成实际运行编号。
 3. 在自己的 fork 新建分支，点 **Propose changes → Create pull request**，确认目标为 **Ikaleio/dubias → main**。标题写型号和渠道，说明里注明失败或补采。请保留运行和产物到复核完成，及时移除临时凭证，按需停用 WIF 映射。
 
-链接格式为 `https://github.com/OWNER/REPO/actions/runs/RUN_ID/job/JOB_ID`。工作流只提供入口，不会替你发 PR。维护者需要在 GitHub 产物过期前下载。
+链接格式为 `https://github.com/OWNER/REPO/actions/runs/RUN_ID/job/JOB_ID`。工作流只提供入口，不会替你发 PR。若希望保留一份副本，可以在产物到期前从下载的 ZIP 中取出 `donation.tar.zst`，在 PR 中附上这个原文件或其下载链接。请勿重新压缩，签名对应的是原始文件的完整字节。
 
 每次采 36 条低档参考及两档独立评估。低档 6 题，高档同题 6 题，Claude 的 xhigh 只跑第 1 组 3 题且不重试。其余各题最多尝试两次，取首条合格回答。GPT 低档上限 8,192 token，max 评估上限 32,768。
 
@@ -91,13 +91,13 @@ GitHub 的 OIDC 票据[通常约 5 分钟](https://github.com/google-github-acti
 
 ## 维护者复核
 
-在可信的 Dubias 检出中操作，使用已登录的 GitHub CLI 和支持 Zstandard 的 tar。将 `JOB_URL` 换成 PR 中的作业链接，第二个参数使用维护者认可的采样提交，不能从 PR 提供的代码中读取。最后一个参数是尚不存在的目录。
+在可信的 Dubias 检出中操作，使用已登录的 GitHub CLI 和支持 Zstandard 的 tar。将 `JOB_URL` 换成 PR 中的作业链接，第二个参数使用维护者认可的采样提交，不能从 PR 提供的代码中读取。第三个参数是尚不存在的目录。默认从 GitHub 下载，若已取得贡献者提供的原包，在命令末尾追加本地文件路径，例如 `./donation.tar.zst`。
 
 ```sh
 bun install --frozen-lockfile
-bun --no-env-file cli/donation/verify.ts JOB_URL 09e89ef51b04c77f910313879eaaa7247be3a28e review-output
+bun --no-env-file cli/donation/verify.ts JOB_URL e5530adfae45d68505367fd08c9fb188219cc98f review-output
 ```
 
-验签器从 GitHub 下载该作业对应的 `donation.tar.zst`，验证归档和托管工作流后再解压、回放请求和回包。新版包在复核目录生成用量与渠道报告 `report.json`、参考数据 `unified_reference.jsonl`、单模型候选库 `rebuilt_bank.json` 和记录冻结基线与各组指标的 `review.json`。评估回答不参与建库、重训或校准。正式 `data/` 和 `holdout/` 保持不变。
+验签器核对原包摘要、仓库、作业和采样代码版本，再解压并回放请求与回包。直连任务核对固定官方端点与响应型号。OpenRouter 还要逐条核对供应商回执和公开端点。只有渠道证据充分的批次才进入入库评审。新版包在复核目录生成用量与渠道报告 `report.json`、参考数据 `unified_reference.jsonl`、单模型候选库 `rebuilt_bank.json` 和记录冻结基线与各组指标的 `review.json`。评估回答不参与建库、重训或校准。正式 `data/` 和 `holdout/` 保持不变。
 
 签名把工作流与归档字节关联起来。模型来源依赖上游报告，无法证明后端权重，也无法排除其他未披露的运行。仓库更名后使用现名，验签器按 GitHub 的仓库和所有者数字 ID 核对签发时名称和运行地址。跨所有者转移不在兼容范围内。
