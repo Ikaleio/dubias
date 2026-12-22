@@ -8,6 +8,8 @@ const { endpoint, label } = targetFor('openrouter')
 const page = 'https://openrouter.ai/' + model
 const standardId = '2d2ad10f-098e-4bbf-aa95-11f705b2b9a2'
 
+export const routerIdentity = { page, endpoint_id: standardId, provider: 'OpenAI', snapshot, upstream: 'https://api.openai.com/v1', model: label }
+
 // /api/v1/models/.../endpoints has provider slugs but no UUIDs. The anonymous
 // provider page embeds the actual endpoint objects in React's JSON payloads.
 // No cookies, API keys or JavaScript execution. Fail closed on schema changes.
@@ -32,7 +34,7 @@ export async function publicRoute(html?: string) {
     }
   }
   assert(found, 'No matching public OpenAI standard endpoint in OpenRouter catalog')
-  return { page, endpoint_id: standardId, provider: 'OpenAI', snapshot, upstream: 'https://api.openai.com/v1', model: label }
+  return routerIdentity
 }
 
 export function finalResponse(raw: string) {

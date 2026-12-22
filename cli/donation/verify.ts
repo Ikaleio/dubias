@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { json } from '../../holdout/shared'
-import { sha256 } from '../storage'
+import { saveJson, sha256 } from '../storage'
 
 // The reviewer supplies the approved job and immutable signer, never the donor archive.
 const [file, repo, signer, run, job, out] = process.argv.slice(2)
@@ -51,7 +51,8 @@ assert.equal(plan.attempt, '1')
 assert.equal(plan.signer, signer)
 const { inspect } = await import('./inspect')
 const report = await inspect(dir)
-assert.deepEqual(report, await json(join(dir, 'report.json')))
+if (plan.schema === 2) await saveJson(join(out, 'report.json'), report)
+else assert.deepEqual(report, await json(join(dir, 'report.json')))
 console.log('Verified', { digest, repo, signedName, repoId, signer, run, job, ...report })
 const { review } = await import('./review')
 await review(dir)

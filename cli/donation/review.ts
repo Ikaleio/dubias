@@ -8,7 +8,7 @@ import { parseReference } from '../../shared/reference'
 import { analyzeSharedOutputs, supportsSharedDetector } from '../../shared/shared-detector'
 import type { Output } from '../../shared/types'
 import { json, jsonl, root } from '../../holdout/shared'
-import { saveJson, sha256 } from '../storage'
+import { atomicWrite, saveJson, sha256 } from '../storage'
 import { targetFor } from './targets'
 
 // Rebuild the candidate separately. A one-model bank cannot measure identification.
@@ -16,10 +16,14 @@ export async function review(dir: string) {
   const plan = await json(join(dir, 'plan.json'))
   const target = targetFor(plan.task ?? 'openrouter', plan.deployment)
   const data = join(dir, 'data')
-  const content = await readFile(join(data, 'unified_reference.jsonl'), 'utf8')
+  const content = plan.schema === 2 ? JSON.stringify(await json(join(dir, 'reference/result.json'))) + '\n'
+    : await readFile(join(data, 'unified_reference.jsonl'), 'utf8')
   const candidate = buildBank(parseReference(content))
-  const supplied = await json(join(data, 'unified_bank.json'))
-  assert.deepEqual(candidate.models, supplied.models, 'Rebuilt reference counts differ')
+  if (plan.schema === 2) await atomicWrite(join(dir, '../unified_reference.jsonl'), content)
+  else {
+    const supplied = await json(join(data, 'unified_bank.json'))
+    assert.deepEqual(candidate.models, supplied.models, 'Rebuilt reference counts differ')
+  }
   candidate.reference_sha256 = sha256(content)
 
   const bytes = await readFile(join(root, 'data/shared_detector.bin'))

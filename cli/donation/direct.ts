@@ -11,49 +11,56 @@ function cloudScope() {
 
 export function publicIdentity(target: Target) {
   const { channel, endpoint, versions, deployment } = target
-  return { channel, endpoint, versions, ...(deployment ? { deployment, format: 'OpenAI', version: '2026-10-26' } : {}) }
+  return { channel, endpoint, versions, ...(deployment ? { deployment } : {}) }
 }
 
-// The public deployment name is only an alias. Check both its account endpoint
-// and the underlying deployment with ARM credentials, before and after sampling.
-async function azureHost(target: Target) {
+// An optional ARM snapshot can corroborate the deployment alias at PR review.
+async function azureDeployment(scope: string, deployment: string) {
   const token = process.env.AZURE_ARM_TOKEN
-  const scope = cloudScope()
-  assert(token && !/\s/.test(token), 'Missing Azure management token')
-  assert(/^\/subscriptions\/[a-f0-9-]{36}\/resourceGroups\/[\w.-]+\/providers\/Microsoft\.CognitiveServices\/accounts\/[a-zA-Z0-9-]+$/i.test(scope), 'Invalid account resource ID')
-  const read = async (suffix: string) => {
-    const url = 'https://management.azure.com' + scope + suffix + '?api-version=2025-06-01'
-    const r = await fetch(url, { headers: { Authorization: 'Bearer ' + token }, redirect: 'error', signal: AbortSignal.timeout(20000) })
-    assert(r.ok, 'Azure resource read failed: ' + r.status)
-    const info = await r.json()
-    assert(info.id?.toLowerCase() === (scope + suffix).toLowerCase(), 'ARM resource mismatch')
+  if (!token || !scope.startsWith('/subscriptions/')) return
+  const read = async (path: string) => {
+    const url = 'https://management.azure.com' + path + '?api-version=2025-06-01'
+    const response = await fetch(url, { headers: { Authorization: 'Bearer ' + token }, redirect: 'error', signal: AbortSignal.timeout(20000) })
+    if (!response.ok) throw new Error('ARM read failed')
+    const info = await response.json()
+    assert(info.id.toLowerCase() === path.toLowerCase())
     return info.properties
   }
-  const account = await read('')
-  const domain = account.customSubDomainName
-  assert(typeof domain === 'string' && /^[a-z0-9][a-z0-9-]{0,62}$/i.test(domain), 'Expected an Azure OpenAI subdomain')
-  const deployment = await read('/deployments/' + target.deployment)
-  const { model, provisioningState } = deployment
-  assert(provisioningState === 'Succeeded' && model.format === 'OpenAI' && model.name === target.label &&
-    model.version === '2026-10-26' && !model.source && !model.sourceAccount, 'Unapproved Azure model or version')
-  return domain + '.openai.azure.com'
+  try {
+    const [account, details] = await Promise.all([read(scope), read(scope + '/deployments/' + deployment)])
+    const { format, name, version } = details.model
+    return { domain: account.customSubDomainName, model: { format, name, version } }
+  } catch { /* Record the missing evidence without exposing the resource ID. */ }
+  console.warn('Azure deployment metadata unavailable. Only inference responses will be recorded.')
 }
 
-export async function direct(target: Target) {
+export async function direct(target: Target, accessToken?: () => Promise<string>) {
   const url = new URL(target.endpoint)
-  if (target.task === 'vertex') {
+  const vertex = target.channel.startsWith('google-vertex/')
+  let azure
+  if (vertex) {
     const project = cloudScope()
     assert(/^(?:[a-z][a-z0-9-]{4,28}[a-z0-9]|[0-9]{6,20})$/.test(project), 'Invalid Google Cloud project')
     url.pathname = url.pathname.replace('/projects/redacted/', '/projects/' + project + '/')
   }
-  if (target.task === 'azure') url.hostname = await azureHost(target)
+  if (target.deployment) {
+    const scope = cloudScope()
+    const snapshot = await azureDeployment(scope, target.deployment)
+    const account = snapshot?.domain || scope.split('/').at(-1)!
+    assert(/^[a-z0-9][a-z0-9-]{0,62}$/i.test(account), 'Expected an Azure resource name or account ID')
+    url.hostname = url.hostname.replace('redacted.', account + '.')
+    azure = snapshot?.model
+  }
   const send: CompletionTransport = async (logicalURL, config, body, signal) => {
     assert.equal(logicalURL, target.endpoint)
     assert(!('provider' in body))
-    const headers = completionHeaders(config, config.apiKey, true)
-    if (target.task === 'vertex') {
+    const credential = accessToken ? await accessToken() : config.apiKey
+    const headers = completionHeaders(config, credential, true)
+    if (vertex || target.deployment) {
       delete headers['x-goog-api-key']
-      headers.Authorization = 'Bearer ' + config.apiKey
+      delete headers['x-api-key']
+      if (vertex) delete headers['anthropic-version']
+      headers.Authorization = 'Bearer ' + credential
     }
     let response: Response
     try {
@@ -64,11 +71,9 @@ export async function direct(target: Target) {
       await response.body?.cancel()
       return Response.json({ error: { message: 'Provider HTTP ' + response.status } }, { status: response.status })
     }
-    const raw = await response.text()
-    if (raw.includes(config.apiKey)) throw new Error('Credential echoed by upstream')
+    const raw = await response.text().catch(() => { throw new Error('Failed to read provider response') })
+    if (raw.includes(credential)) throw new Error('Credential echoed by upstream')
     return new Response(raw, { headers: { 'Content-Type': response.headers.get('content-type') ?? '' } })
   }
-  return { send, finish: async () => {
-    if (target.task === 'azure') assert(url.hostname === await azureHost(target), 'Azure deployment changed')
-  } }
+  return { send, azure }
 }

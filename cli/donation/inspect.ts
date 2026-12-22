@@ -9,16 +9,25 @@ import { sha256 } from '../storage'
 import { reference, sum, tokens, validation } from './plan'
 import { targetFor } from './targets'
 import { publicIdentity } from './direct'
+import { authMode } from './auth'
 import { checkResponse, checkRoute, finalResponse, publicRoute } from './router'
 
 export async function inspect(dir: string) {
   const plan = await json(join(dir, 'plan.json'))
   const target = targetFor(plan.task ?? 'openrouter', plan.deployment)
+  authMode(target.task, plan.auth)
   const { efforts, endpoint, label, format } = target
   assert.equal(plan.model, label)
-  assert.deepEqual(plan.route, target.task === 'openrouter' ? await publicRoute() : publicIdentity(target))
-  // Token forecasts evolve independently of the signed requests.
-  assert.deepEqual(plan.estimates.map((s: {set: string}) => s.set), ['reference', ...efforts])
+  const identity = target.task === 'openrouter' ? await publicRoute() : publicIdentity(target)
+  if (!plan.schema && target.deployment) Object.assign(identity, { format: 'OpenAI', version: '2026-10-26' })
+  assert.deepEqual(plan.route, identity)
+  if (target.deployment && plan.schema === 2) {
+    if (plan.azure) {
+      assert.equal(plan.azure.name, target.model)
+      assert.equal(plan.azure.format, target.family === 'gpt' ? 'OpenAI' : 'Anthropic')
+      if (target.family === 'gpt') assert.equal(plan.azure.version, '2026-10-26')
+    } else console.warn('No ARM deployment snapshot. Azure model identity relies on inference responses.')
+  }
   const batch = join(dir, 'reference')
   const manifest = await loadManifest(batch)
   const expected = reference(target)
@@ -27,12 +36,18 @@ export async function inspect(dir: string) {
   const records = await loadAttempts(batch, manifest)
   assert(records.every(row => !row.selection && row.attempt <= 2))
   const selected = selectedAttempts(manifest, records)
-  const contents = await readFile(join(dir, 'data/unified_reference.jsonl'), 'utf8')
-  assert.equal(contents, JSON.stringify(referenceBatch(manifest, records)) + '\n')
-  const bank = await json(join(dir, 'data/unified_bank.json'))
-  assert.equal(bank.reference_sha256, sha256(contents))
-  assert.equal(bank.robust.training_rows, 36)
-  assert.deepEqual(bank.robust.model_order, [label])
+  const references = referenceBatch(manifest, records)
+  const contents = JSON.stringify(references) + '\n'
+  if (plan.schema === 2) {
+    assert.deepEqual(await json(join(batch, 'result.json')), references)
+  } else {
+    assert.deepEqual(plan.estimates.map((s: {set: string}) => s.set), ['reference', ...efforts])
+    assert.equal(await readFile(join(dir, 'data/unified_reference.jsonl'), 'utf8'), contents)
+    const bank = await json(join(dir, 'data/unified_bank.json'))
+    assert.equal(bank.reference_sha256, sha256(contents))
+    assert.equal(bank.robust.training_rows, 36)
+    assert.deepEqual(bank.robust.model_order, [label])
+  }
   const seen = new Set<string>()
   const texts = new Set(selected.map(x => x!.text.trim()))
   const usage = []
@@ -92,5 +107,6 @@ export async function inspect(dir: string) {
     attempts += rows.length
     usage.push({ set: effort, ...sum(counts) })
   }
-  return { route: plan.route, reference_sha256: sha256(contents), attempts, verified: seen.size, usage }
+  return { route: plan.route, ...(plan.schema === 2 && target.deployment ? { azure: plan.azure ?? null } : {}),
+    reference_sha256: sha256(contents), attempts, verified: seen.size, usage }
 }

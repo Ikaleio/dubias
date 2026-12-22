@@ -8,7 +8,12 @@ on:
         description: Approved sampling task
         required: true
         type: choice
-        options: [openrouter, openai, anthropic, gemini, vertex, azure]
+        options: [openrouter, openai, anthropic, gemini, vertex, vertex-openai, vertex-anthropic, azure, azure-anthropic]
+      auth:
+        description: Authentication (openai-wif only for openai)
+        type: choice
+        required: true
+        options: [api-key, openai-wif]
       deployment:
         description: Public deployment name (Azure only)
         type: string
@@ -21,8 +26,9 @@ jobs:
     uses: Ikaleio/dubias/.github/workflows/donate.yml@APPROVED_SHA
     with:
       task: ${{ inputs.task }}
+      auth: ${{ inputs.auth }}
       deployment: ${{ inputs.deployment }}
     secrets:
-      provider_key: ${{ secrets.PROVIDER_KEY }}
+      provider_key: ${{ inputs.auth == 'api-key' && secrets.PROVIDER_KEY || '' }}
       cloud_resource: ${{ secrets.CLOUD_RESOURCE }}
       azure_arm_token: ${{ secrets.AZURE_ARM_TOKEN }}

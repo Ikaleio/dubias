@@ -1,10 +1,9 @@
 import { strict as assert } from 'node:assert'
 import { join } from 'node:path'
-import { completionBody } from '../../shared/completion-request'
 import { json, jsonl, manifestPath, root, sampleId, samplesPath, type Manifest } from '../../holdout/shared'
-import { createManifest } from '../sampling'
+import { createManifest, plannedBody } from '../sampling'
 import observedUsage from './usage-history.json'
-import { provider, targetFor, type Target } from './targets'
+import { targetFor, type Target } from './targets'
 
 export function reference(target: Target) {
   const { config, label, family, familyName, channel, versions } = target
@@ -20,8 +19,8 @@ export async function validation(target: Target, effort: string) {
     return group.challenges.map(c => ({
       sample_id: sampleId(manifest, target, group, c), group_id: group.id, challenge_id: c.id,
       expected_count: c.expected_count, prompt: c.prompt,
-      request: { ...completionBody({ ...target.config, effort }, c.prompt),
-        ...(effort === 'max' ? { max_output_tokens: 32768 } : {}), ...(target.task === 'openrouter' ? { provider } : {}) },
+      request: { ...plannedBody(target.config, target.channel, false, c.prompt, '', effort),
+        ...(effort === 'max' ? { max_output_tokens: 32768 } : {}) },
     }))
   })
 }

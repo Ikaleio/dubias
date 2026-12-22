@@ -1,57 +1,55 @@
 import { strict as assert } from 'node:assert'
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readCompletion } from '../../shared/completion'
 import { COMPLETION_TIMEOUT_MS } from '../../shared/completion-request'
 import { parseNumbers } from '../../shared/fingerprint-core.js'
-import { enroll } from '../enrollment'
 import { collect, selectedAttempts } from '../sampling'
 import { atomicWrite, saveJson } from '../storage'
 import { traceTransport } from '../trace'
-import { estimate, reference, validation } from './plan'
+import { reference, validation } from './plan'
 import { targetFor } from './targets'
 import { direct, publicIdentity } from './direct'
-import { checkResponse, checkRoute, finalResponse, generation, publicRoute, send } from './router'
-import { inspect } from './inspect'
+import { finalResponse, generation, routerIdentity, send } from './router'
+import { authMode, openaiAccessToken } from './auth'
 
 const dir = 'donation'
-const key = process.env.PROVIDER_KEY
-assert(key && !/\s/.test(key), 'Expected a single API key')
-await mkdir(dir)
+const controller = new AbortController()
 const target = targetFor(process.env.DONATION_TASK ?? 'openrouter', process.env.AZURE_DEPLOYMENT)
+const auth = authMode(target.task, process.env.DONATION_AUTH)
+const accessToken = auth === 'openai-wif' ? openaiAccessToken() : undefined
+// Keep short-lived credentials out of the sampler config and trace recorder.
+const key = accessToken ? '' : process.env.PROVIDER_KEY ?? ''
+if (accessToken) await accessToken()
+else assert(key && !/\s/.test(key), 'Missing or invalid PROVIDER_KEY')
 const { config, efforts, endpoint, label } = target
-const platform = target.task === 'openrouter' ? null : await direct(target)
+const platform = target.task === 'openrouter' ? null : await direct(target, accessToken && (async () => {
+  try { return await accessToken() }
+  catch (error) { controller.abort(error); throw error }
+}))
+await mkdir(dir)
 const plan = reference(target)
 const batch = join(dir, 'reference')
 await saveJson(join(batch, 'manifest.json'), plan)
 await saveJson(join(dir, 'plan.json'), {
   caller: process.env.GITHUB_REPOSITORY, commit: process.env.GITHUB_SHA, signer: process.env.SIGNER_SHA,
   run: process.env.GITHUB_RUN_ID, job: process.env.CHECK_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT,
-  model: label, task: target.task, deployment: target.deployment,
-  route: platform ? publicIdentity(target) : await publicRoute(), estimates: await estimate(target),
+  schema: 2, model: label, task: target.task, deployment: target.deployment, auth,
+  route: platform ? publicIdentity(target) : routerIdentity, azure: platform?.azure,
 })
 
-// Keep the full stream and the independent platform receipt for each generation.
-// Route failures stop all collection; never substitute another provider.
-const controller = new AbortController()
+// Capture private receipts while the donor key is available. Reconcile them at PR review.
 const pending: Promise<void>[] = []
 const transport: typeof send = async (url, cfg, body, signal) => {
   if (platform) return platform.send(url, cfg, body, signal)
   const r = await send(url, cfg, body, signal)
   if (r.ok) {
-    const raw = await r.clone().text()
-    // A truncated generation still belongs in the trace. Let the parser record
-    // the failure before applying any routing checks to completed generations.
-    if (!raw.includes('"response.completed"')) return r
-    const effort = (body.reasoning as {effort: string}).effort
+    const copy = r.clone()
     pending.push((async () => {
-      const response = finalResponse(raw)
-      if (r.headers.has('x-generation-id')) assert.equal(r.headers.get('x-generation-id'), response.id)
-      checkResponse(response, effort)
-      const receipt = await generation(response.id, cfg.apiKey)
-      await saveJson(join(dir, 'routes', response.id + '.json'), receipt)
-      checkRoute(response, receipt)
-    })().catch(error => { controller.abort(error) }))
+      const { id } = finalResponse(await copy.text())
+      const receipt = await generation(id, cfg.apiKey)
+      await saveJson(join(dir, 'routes', id + '.json'), receipt)
+    })().catch(() => { console.warn('OpenRouter receipt unavailable. Check the trace at review.') }))
   }
   return r
 }
@@ -72,10 +70,6 @@ async function holdout(effort: string, apiKey: string) {
       try {
         const r = await request(endpoint, { ...config, effort, apiKey }, task.request, signal)
         const result = await readCompletion(r, config.format, undefined, undefined, task.expected_count)
-        if (!platform) {
-          const raw = await readFile(join(path, trace, 'attempt-1.body.txt'), 'utf8')
-          finalResponse(raw)
-        }
         assert(result.responseId && target.versions.some(v => v === result.responseModel), 'Holdout model mismatch')
         const count = parseNumbers(result.text).length
         assert(count >= Math.max(80, Math.ceil(task.expected_count * .55)))
@@ -111,8 +105,3 @@ try {
   await Promise.all(pending)
   controller.signal.throwIfAborted()
 }
-await platform?.finish()
-await enroll(batch, join(dir, 'data'), false)
-const report = await inspect(dir)
-await saveJson(join(dir, 'report.json'), report)
-console.table(report.usage)

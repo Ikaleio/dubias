@@ -94,8 +94,20 @@ function apiConfig(manifest: Manifest, apiKey = ''): ApiConfig {
   if (!manifest.source.endpoint || !manifest.request.format || !manifest.request.model) throw new Error('Collection batch is missing its request configuration.')
   return { baseUrl: manifest.source.endpoint, apiKey, model: manifest.request.model, format: apiFormat(manifest.request.format), effort: manifest.request.reasoning_effort ?? 'default', stream: manifest.request.stream ?? true }
 }
-function plannedBody(config: ApiConfig, channel: string, codex: boolean, prompt: string, system: string, effort = config.effort): Record<string, unknown> {
+// Vertex puts the Claude model in the URL and the protocol version in the body.
+export function samplingEndpoint(config: ApiConfig, channel: string) {
+  if (channel !== 'google-vertex/anthropic/global') return endpoint(config)
+  const url = new URL(config.baseUrl)
+  if (url.origin !== 'https://aiplatform.googleapis.com' || !url.pathname.endsWith('/publishers/anthropic/models/' + config.model + ':streamRawPredict'))
+    throw new Error('Expected the Vertex Claude streaming endpoint.')
+  return url.href
+}
+export function plannedBody(config: ApiConfig, channel: string, codex: boolean, prompt: string, system: string, effort = config.effort): Record<string, unknown> {
   const body = completionBody({ ...config, effort }, prompt, system)
+  if (channel === 'google-vertex/anthropic/global') {
+    delete body.model
+    body.anthropic_version = 'vertex-2023-10-16'
+  }
   const routeChannel = channel.replace(/-subscription$/, '')
   if (routeChannel === 'openrouter' || routeChannel.startsWith('openrouter/')) {
     const url = new URL(endpoint(config))
@@ -121,7 +133,7 @@ function actualChannel(manifest: Manifest, provider: string | undefined): string
 export function createManifest(config: ApiConfig, metadata: Metadata, count: number, codex: boolean): Manifest {
   validateMetadata(metadata)
   if (!Number.isInteger(count) || count < 1 || count > suite.length) throw new Error(`count must be between 1 and ${suite.length}.`)
-  const url = endpoint(config)
+  const url = samplingEndpoint(config, metadata.channel)
   if (codex && (metadata.channel !== 'codex-subscription' || url !== CODEX_ENDPOINT || config.format !== 'responses' || !config.stream)) throw new Error('Codex requires channel codex-subscription and its fixed streaming Responses endpoint.')
   if (!codex && metadata.channel === 'codex-subscription') throw new Error('Channel codex-subscription requires the Codex local-login transport.')
   const tasks = Array.from({ length: count }, (_, index) => {
@@ -147,7 +159,7 @@ export async function loadManifest(directory: string): Promise<Manifest> {
   if (manifest.fingerprint !== fingerprint(manifest)) throw new Error('Manifest was modified. Create a new batch to change its configuration.')
   validateMetadata({ label: manifest.model.id, family: manifest.model.family, family_name: manifest.model.family_name, channel: manifest.source.channel, response_models: manifest.request.response_models })
   if (!manifest.tasks.length || new Set(manifest.tasks.map(task => task.id)).size !== manifest.tasks.length || !isDeepStrictEqual(manifest.plan.challenge_ids, manifest.tasks.map(task => task.id))) throw new Error('Challenges must be nonempty, unique, and match the batch plan.')
-  if (manifest.source.endpoint !== endpoint(apiConfig(manifest)) || !Number.isInteger(manifest.timeout_ms) || manifest.timeout_ms < 1 || (manifest.max_numbers !== undefined && (!Number.isInteger(manifest.max_numbers) || manifest.max_numbers < 1))) throw new Error('Invalid manifest request configuration.')
+  if (manifest.source.endpoint !== samplingEndpoint(apiConfig(manifest), manifest.source.channel) || !Number.isInteger(manifest.timeout_ms) || manifest.timeout_ms < 1 || (manifest.max_numbers !== undefined && (!Number.isInteger(manifest.max_numbers) || manifest.max_numbers < 1))) throw new Error('Invalid manifest request configuration.')
   for (const task of manifest.tasks) {
     if (!/^query-\d+$/.test(task.id) || !Number.isInteger(task.expected_count) || task.expected_count < 1 || typeof task.prompt !== 'string' || typeof task.system !== 'string') throw new Error('Invalid challenge ID, expected count, or prompt.')
     validateTask(manifest, task, task)
