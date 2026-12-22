@@ -1,5 +1,5 @@
 # Copy to a dedicated donor repository as .github/workflows/donate.yml.
-# Review the sampler and replace APPROVED_SHA with its full 40-character commit.
+# Review the pinned sampler. Update the OpenAI mapping if the commit changes.
 name: Donate Dubias samples
 on:
   workflow_dispatch:
@@ -23,7 +23,7 @@ permissions:
   attestations: write
 jobs:
   donate:
-    uses: Ikaleio/dubias/.github/workflows/donate.yml@APPROVED_SHA
+    uses: Ikaleio/dubias/.github/workflows/donate.yml@dbfcabe5621b8b800a8a7d45dc894a5080dcfe8c
     with:
       task: ${{ inputs.task }}
       auth: ${{ inputs.auth }}
