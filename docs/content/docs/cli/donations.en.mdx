@@ -16,15 +16,21 @@ Each task pins a model. Maintainers review new models in `cli/donation/targets.t
 | anthropic | claude-sonnet-5-6 | low / xhigh | Claude API key |
 | gemini | gemini-4-carbon | low / high | Gemini API key from Google AI Studio |
 | vertex | gemini-4-carbon | low / high | OAuth access token for the Gemini platform on Google Cloud (formerly Vertex AI) |
-| azure | gpt-6.1-terra 2026-10-26 | low / max | Entra access token for Azure OpenAI inference |
+| azure | gpt-6.1-terra 2026-10-26 | low / max | Entra access token for Azure OpenAI inference (scope `https://ai.azure.com/.default`) |
 
 - Vertex also requires a `CLOUD_RESOURCE` secret containing a Google Cloud project ID or number. The sampler uses only Google's global publisher endpoint.
 - Azure also requires a `CLOUD_RESOURCE` secret containing the account resource ID from `/subscriptions/` through `/accounts/NAME`, and an `AZURE_ARM_TOKEN` secret for reading that account and deployment. The `deployment` input is **public**. The sampler checks the model and version before and after collection and rejects mismatches. Recorded URLs replace the cloud project or account subdomain with redacted.
 - OpenRouter requests disable response caching, specify `provider.only=["openai"]` and disable fallbacks. The selected streaming provider, generation metadata and standard endpoint in the anonymous public catalog must agree for every response. A catalog schema change or missing evidence can stop collection. Other gateways are currently excluded.
 
+## Estimate tokens
+
+`bun cli/donation/plan.ts TASK` shows input, output and reasoning tokens separately for the reference, low and comparison sets. The total adds only input and output. Estimates prefer matching historical model, effort and task counts, possibly across platforms. The basis column identifies proxies. An entry marked `lower-effort baseline only` means high-effort consumption is unknown. Estimates exclude failures and retries and do not enforce a spending limit.
+
+GPT allows 8,192 output tokens at low effort and 32,768 at max. Claude compares group 1 only. The other tasks compare both groups. Only the 36 reference answers contribute to the candidate bank. Holdouts remain excluded from training and calibration.
+
 ## Run the workflow
 
-1. Agree with a maintainer on a task, a full sampler commit SHA and one run. Estimate tokens with `bun cli/donation/plan.ts openrouter`, replacing the last argument for other tasks. For Azure also set `AZURE_DEPLOYMENT`. Estimates use historical usage and include reasoning in output. The plan labels fallback estimates when matching history is unavailable. Failed attempts and retries can consume additional tokens.
+1. Agree with a maintainer on a task, a full sampler commit SHA and one run. Estimate tokens with `bun cli/donation/plan.ts openrouter`, replacing the last argument for other tasks. For Azure also set `AZURE_DEPLOYMENT`.
 2. Copy `cli/donation/caller.yml` to `.github/workflows/donate.yml` on the default branch of a dedicated repository. Replace APPROVED_SHA with the reviewed 40-character commit. The repo must support [GitHub artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations). Review the pinned code and limit credential lifetime and quota.
 3. Set the appropriate secrets under Settings → Secrets and variables → Actions. Choose your task in Actions → Donate Dubias samples. Start once and register the run URL and job ID immediately. Keep failed and cancelled runs. Register a new attempt before retrying. Remove temporary secrets when finished. Maintainers need no provider credentials.
 4. The `donation.tar.zst` archive contains 36 low-effort references, a separate candidate bank and six paired evaluation prompts at each effort. Claude uses only group 1 at xhigh with three calls and no retries. All other prompts get at most two attempts, taking the first eligible answer. Only complete, validated batches receive an attestation. Submit the unchanged archive and run URL.
@@ -35,7 +41,7 @@ Use a trusted checkout and locked dependencies. Obtain the caller repository, sa
 
 ```sh
 bun install --frozen-lockfile
-bun cli/donation/verify.ts donation.tar.zst OWNER/REPO SIGNER_SHA RUN_ID JOB_ID review-output
+bun --no-env-file cli/donation/verify.ts donation.tar.zst OWNER/REPO SIGNER_SHA RUN_ID JOB_ID review-output
 ```
 
 The reviewer needs an authenticated GitHub CLI and tar with Zstandard support. Verification checks the signing workflow and hosted runner before extraction, replays traces, rebuilds a single-model bank from reference samples alone and scores the paired holdouts against the current full detector. The output `review.json` includes baseline hashes and per-group metrics. The official `data/` and `holdout/` stay unchanged.

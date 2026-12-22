@@ -6,7 +6,7 @@ import { parseNumbers } from '../../shared/fingerprint-core.js'
 import { json, jsonl } from '../../holdout/shared'
 import { loadAttempts, loadManifest, referenceBatch, selectedAttempts, verifyTrace } from '../sampling'
 import { sha256 } from '../storage'
-import { estimate, reference, sum, tokens, validation } from './plan'
+import { reference, sum, tokens, validation } from './plan'
 import { targetFor } from './targets'
 import { publicIdentity } from './direct'
 import { checkResponse, checkRoute, finalResponse, publicRoute } from './router'
@@ -17,7 +17,8 @@ export async function inspect(dir: string) {
   const { efforts, endpoint, label, format } = target
   assert.equal(plan.model, label)
   assert.deepEqual(plan.route, target.task === 'openrouter' ? await publicRoute() : publicIdentity(target))
-  if (plan.task) assert.deepEqual(plan.estimates, await estimate(target))
+  // Token forecasts evolve independently of the signed requests.
+  assert.deepEqual(plan.estimates.map((s: {set: string}) => s.set), ['reference', ...efforts])
   const batch = join(dir, 'reference')
   const manifest = await loadManifest(batch)
   const expected = reference(target)

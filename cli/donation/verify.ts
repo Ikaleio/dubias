@@ -23,7 +23,12 @@ const digest = sha256(await readFile(archive))
 const evidence = JSON.parse(gh('attestation', 'verify', archive, '--repo', repo,
   '--signer-workflow', workflow, '--signer-digest', signer, '--source-digest', source.head_sha,
   '--deny-self-hosted-runners', '--format', 'json'))
-assert(evidence.some((e: any) => e.verificationResult.statement.subject.some((s: any) => s.digest.sha256 === digest)))
+const invocation = 'https://github.com/' + repo + '/actions/runs/' + run + '/attempts/1'
+assert(evidence.some(({ verificationResult: result }: any) => {
+  const certificate = result.signature.certificate
+  return certificate.runInvocationURI === invocation && certificate.runnerEnvironment === 'github-hosted' &&
+    result.statement.subject.some((s: any) => s.digest.sha256 === digest)
+}), 'Expected the registered invocation on a GitHub-hosted runner')
 await mkdir(out)
 execFileSync('tar', ['--zstd', '-xf', archive, '-C', out])
 const dir = join(out, 'donation')

@@ -16,15 +16,21 @@ description: 在贡献者的 GitHub Actions 中采集参考批次和两档固定
 | anthropic | claude-sonnet-5-6 | low / xhigh | Claude API Key |
 | gemini | gemini-4-carbon | low / high | Google AI Studio 的 Gemini API Key |
 | vertex | gemini-4-carbon | low / high | GCP Gemini platform（原 Vertex AI）的 OAuth 访问令牌 |
-| azure | gpt-6.1-terra 2026-10-26 | low / max | Azure OpenAI 推理用 Entra 访问令牌 |
+| azure | gpt-6.1-terra 2026-10-26 | low / max | Azure OpenAI 推理用 Entra 访问令牌（范围 `https://ai.azure.com/.default`） |
 
 - Vertex 另设 Secret `CLOUD_RESOURCE` 为 Google Cloud 项目 ID 或项目编号。只访问 global 区域的 Google 发布模型。
 - Azure 另设 Secret `CLOUD_RESOURCE` 为以 `/subscriptions/` 开头、以 `/accounts/资源名` 结尾的账户资源 ID，`AZURE_ARM_TOKEN` 为有权读取该账户和部署的 ARM 令牌。运行时的 `deployment` 输入是**公开名称**。采样前后查询 Azure 部署的实际型号和版本，拒绝不符合计划的部署。记录中用 redacted 代替项目或资源域名。
 - OpenRouter 关闭响应缓存，固定 `provider.only=["openai"]` 并禁止回退。每条回答要同时符合 SSE 所选供应商、平台成交记录和匿名公开模型页上的官方标准端点。公开网页的数据结构可能变化，缺少证据时停止。其他聚合网关暂不接受。
 
+## 估算用量
+
+`bun cli/donation/plan.ts 任务名` 分别列出参考、低档和高档的输入、输出及推理 token。总量只加输入和输出。优先采用同型号、同档和同题数的历史消耗，可能跨平台。缺少同档记录时显示参考的模型与替代依据。标记为 `lower-effort baseline only` 的数值只代表低档基线，高档真实用量仍未知。估算不包含失败、重试，也不会替代账户的额度限制。
+
+GPT 的低档输出上限是 8,192 token，max 验证放宽到 32,768 token。Claude 的高档对照只比较第 1 组，其余任务比较两组。候选库只用 36 条参考，验证回答不能参与建库、重训或校准。
+
 ## 发起采样
 
-1. 和维护者约定任务、采样代码的完整提交 SHA 及一次运行。用 `bun cli/donation/plan.ts openrouter` 查看预估，其他任务替换最后一个参数。Azure 另设环境变量 `AZURE_DEPLOYMENT`。估计只用已记录的 token，推理计入输出。没有同档历史时会标注替代依据。实际消耗还可能包括失败和重试。
+1. 和维护者约定任务、采样代码的完整提交 SHA 及一次运行。用 `bun cli/donation/plan.ts openrouter` 查看预估，其他任务替换最后一个参数。Azure 另设环境变量 `AZURE_DEPLOYMENT`。
 2. 在自己的专用仓库中把 `cli/donation/caller.yml` 复制到默认分支的 `.github/workflows/donate.yml`，将 APPROVED_SHA 替换为审核过的 40 位提交号。需要支持 [GitHub 产物证明](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) 的仓库。请先审查固定版本的代码，使用短时、小额度凭证。
 3. 在 Settings → Secrets and variables → Actions 设置对应 Secret。在 Actions → Donate Dubias samples 选择任务，单次启动并立即登记运行链接和作业 ID。取消或失败也保留记录，补采需重新登记。无需向维护者交出任何凭证。任务结束后移除临时 Secret。
 4. 产物 `donation.tar.zst` 含 36 条低档参考、独立候选库和低档 6 条、高档 6 条同题评估。Claude 高档只取第 1 组 3 条且不重试。其余每题最多尝试两次，采用首条合格回答。只有完整通过的包才签名。把原包和运行链接交给维护者，勿重新压缩。
@@ -35,7 +41,7 @@ description: 在贡献者的 GitHub Actions 中采集参考批次和两档固定
 
 ```sh
 bun install --frozen-lockfile
-bun cli/donation/verify.ts donation.tar.zst OWNER/REPO SIGNER_SHA RUN_ID JOB_ID review-output
+bun --no-env-file cli/donation/verify.ts donation.tar.zst OWNER/REPO SIGNER_SHA RUN_ID JOB_ID review-output
 ```
 
 验签依赖已登录的 GitHub CLI 和支持 Zstandard 的 tar。复核会验证签名工作流和托管运行环境、重放证据、仅从参考回答重建单模型库，并用当前完整检测器重放验证集。输出中的 `review.json` 记录冻结基线和各组指标。`data/` 和 `holdout/` 不会被改写。

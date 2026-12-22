@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { completionBody } from '../../shared/completion-request'
 import { json, jsonl, manifestPath, root, sampleId, samplesPath, type Manifest } from '../../holdout/shared'
 import { createManifest } from '../sampling'
+import observedUsage from './usage-history.json'
 import { provider, targetFor, type Target } from './targets'
 
 export function reference(target: Target) {
@@ -45,27 +46,35 @@ export function sum(rows: ReturnType<typeof tokens>[]) {
 
 // Output already includes reasoning. Preserve a missing breakdown instead of assuming zero.
 export async function estimate(target: Target) {
+  const prior = observedUsage.find(row => row.model === target.label)
   const batches = await jsonl(join(root, 'data/unified_reference.jsonl'))
   const history = await jsonl(samplesPath)
   const { resample_from_attempt: from }: Manifest = await json(manifestPath)
-  const same = batches.filter(b => b.model.id === target.label && b.samples.length === 36 && b.samples.every((s: any) => s.usage))
-  const channel = target.task === 'gemini' ? 'openrouter/google-ai-studio' : 'openrouter/google-vertex/global'
-  const base = same.find(b => b.source.channel === channel) ?? same[0]
+  const familyBatches = batches.filter(b => b.model.family === target.family && b.samples.length === 36
+    && b.samples.every((s: any) => s.usage))
+  const same = familyBatches.filter(b => b.model.id === target.label)
+  const channel = target.task === 'gemini' ? 'openrouter/google-ai-studio'
+    : target.task === 'vertex' ? 'openrouter/google-vertex/global' : target.channel
+  const base = same.find(b => b.source.channel === channel && b.request.reasoning_effort === 'low')
+    ?? same.find(b => b.request.reasoning_effort === 'low') ?? same[0]
+    ?? [...familyBatches].reverse().find(b => b.request.reasoning_effort === 'low')
+  assert(base, 'No historical reference batch in this model family')
+  const comparison = base.model.id === target.label ? 'same model' : 'proxy ' + base.model.id
   const defaultEffort = base.request.reasoning_effort || 'default'
-  const estimates = [{ set: 'reference', basis: 'same model ' + defaultEffort + ' references', ...sum(base.samples.map((s: any) => tokens(s.usage))) }]
+  const estimates = [{ set: 'reference', basis: comparison + ' ' + defaultEffort + ' references', ...sum(base.samples.map((s: any) => tokens(s.usage))) }]
   for (const effort of target.efforts) {
     const tasks = await validation(target, effort)
-    const rows = tasks.map(c => history.find(r => r.sample_id === c.sample_id &&
-      r.attempt >= (from?.[c.sample_id] ?? 1) && r.status === 'accepted' && r.usage))
+    const rows = tasks.map(c => history.find(r => r.model === base.model.id && r.challenge_id === c.challenge_id &&
+      r.attempt >= (from?.[r.sample_id] ?? 1) && r.status === 'accepted' && r.usage))
     assert(rows.every(Boolean), 'Missing historical validation usage')
     const paired = sum(rows.map(r => tokens(r.usage)))
     const known = rows.every(r => (r.request.reasoning?.effort ?? r.request.reasoning_effort ?? r.request.output_config?.effort) === effort)
     if (known || effort === 'low') {
-      estimates.push({ set: effort, basis: known ? 'same model paired holdout' : 'same model default effort (proxy)', ...paired })
+      estimates.push({ set: effort, basis: comparison + (known ? ' paired holdout' : ' default effort (proxy)'), ...paired })
       continue
     }
-    const family = batches.filter(b => b.model.family === target.family && b.request.reasoning_effort === effort && b.source.channel === 'openrouter/openai')
-    const refs = family.flatMap(b => b.samples).filter(s => s.usage && s.expected_count > 0)
+    const matching = familyBatches.filter(b => b.request.reasoning_effort === effort)
+    const refs = matching.flatMap(b => b.samples).filter(s => s.usage && s.expected_count > 0)
     if (!refs.length) {
       estimates.push({ set: effort, basis: 'no matched effort: lower-effort baseline only', ...paired })
       continue
@@ -74,14 +83,20 @@ export async function estimate(target: Target) {
     const scale = tasks.reduce((s, r) => s + r.expected_count, 0) / refs.reduce((s, r) => s + r.expected_count, 0)
     const output = Math.round(observed.output * scale)
     const reasoning = observed.reasoning === null ? null : Math.round(observed.reasoning * scale)
-    estimates.push({ set: effort, basis: 'low holdout input + ' + refs.length + ' GPT ' + effort + ' references scaled by requested count',
+    estimates.push({ set: effort, basis: 'low holdout input + ' + refs.length + ' ' + target.family.toUpperCase() + ' ' + effort + ' references scaled by requested count',
       calls: tasks.length, input: paired.input, output, reasoning, total: paired.input + output })
   }
-  return estimates
+  return estimates.map(row => {
+    const observed = prior?.sets.find(r => r.set === row.set && r.calls === row.calls)
+    if (!prior || !observed) return row
+    return { ...observed, basis: prior.source, total: observed.input + observed.output }
+  })
 }
 
 if (import.meta.main) {
   const target = targetFor(process.argv[2] ?? process.env.DONATION_TASK ?? 'openrouter', process.env.AZURE_DEPLOYMENT)
   console.log(target.channel, target.label)
-  console.table(await estimate(target))
+  const rows = await estimate(target)
+  console.table(rows)
+  console.log('Estimated tokens (no retries)', { ...sum(rows), calls: rows.reduce((s, r) => s + r.calls, 0) })
 }
