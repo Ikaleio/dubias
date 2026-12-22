@@ -42,7 +42,9 @@
    shasum -a 256 <batch>.tar.zst holdout-<label>.tar.zst
    ```
 
-   维护者用 `gh release create <batch> <batch>.tar.zst holdout-<label>.tar.zst -R Ikaleio/dubias-collections` 发布；外部贡献者在 PR 里提供这两个包，由维护者转存。从公开链接下载核对 SHA-256 后，删除本地的 `data/collections/<batch>/` 和 `holdout/raw-traces/`。
+   维护者用 `gh release create <batch> <batch>.tar.zst holdout-<label>.tar.zst -R Ikaleio/dubias-collections` 发布。从公开链接下载核对 SHA-256 后，删除本地的 `data/collections/<batch>/` 和 `holdout/raw-traces/`。
+
+   **第三方样本只收可信采样工作流签名的批次，不分模型。** 本地采集、中转站采集或自行打包的样本一律不入库。按 `docs/content/docs/cli/attested-review.mdx` 验签、入库和发布，签名原包就是证据，不另打上面两个包。贡献流程默认只对 GPT 采对照档，其他模型缺对照档时，跨推理档位验收标为未采集。
 8. **更新文档**。在 `docs/content/docs/reference/data.mdx` 和 `data.en.mdx` 的变更记录顶部加一条，写清以下内容：
    - 模型、请求型号、协议、渠道和推理参数；
    - 回答数，失败、截断和采用的情况；
@@ -54,9 +56,16 @@
 
 已有模型换渠道时，重采它的评估组：先在 `holdout/manifest.json` 里把该目标的 `provider_override` 设为只用一个供应商（`only` 只写一项）、`allow_fallbacks: false`，再运行 `HOLDOUT_MODEL=<label> bun run holdout:collect --resample`。旧尝试保留，评估只取本轮第一条合格回答。只改个别题的推理档位时，在 `reasoning_revisions` 里记录样本 ID 和从第几次尝试开始生效。
 
+## 第三方采样模板
+
+贡献者用公开模板 `Ikaleio/dubias-sampling` 建自己的仓库。它的 `.github/workflows/sample.yml` 锁定本仓库 `main` 上的一个提交，不会跟着 `main` 变。
+
+- 以下改动合进 `main` 后，把模板里 `uses:` 的提交号换成新的：修了影响贡献者的问题，加了平台或厂商，换了参考题或固定评估组。工作流的输入或 Secret 变了，模板里的对应项一起改。只更新数据、网站或检测算法不用动模板。
+- 模板用过的提交必须留在 `main` 的历史里，否则验签会拒收，所以不要用 squash 或 rebase 合并采样流程的改动。
+
 ## 跨推理档位验收
 
-- **冻结基线**。记录参考库、派生库和检测器的 SHA-256，复用第 5 步的入库档回答。对照档用同一请求型号、协议、供应商和固定评估原题，关闭回退，只改推理档位。可按需放宽输出上限，注明差异。核对回包型号、供应商和实际请求参数。
+- **冻结基线**。记录参考库、派生库和检测器的 SHA-256，复用第 5 步的入库档回答。对照档用同一请求型号、协议、供应商和固定评估原题，关闭回退，只改推理档位。对照档的输出上限放到 64000 token，模型自己的上限更低时取更低的，注明差异。核对回包型号、供应商和实际请求参数。
 - **预先定好档位和预算**。对照用该渠道支持的最高思考档（Mistral 5 用 `max`），Claude 支持 `xhigh` 时用 `xhigh`。入库档已是目标档时，改与最低思考档比较。只有一档则标为不适用。通常跑两组各三题，每题失败最多补一次。Claude 等高价模型只跑第 1 组，每款额外 3 次请求，不重试，注明仅做单组检查。用户指定的档位和预算优先。
 - **隔离证据**。对照档单独保存计划、逐次请求、回包、失败和费用，按固定样本 ID 配对，随评估证据归档。不要用 `--resample` 覆盖基线。每题只取首条合格回答，所有验收回答都排除在建库、重训和校准之外。
 - **逐组比较**。用同一份冻结检测器重放两档，报告真值排名、闭集置信度、领先分差和到自身参考的距离。分差用真值排名分减去最高的其他候选分。距离按排名器近邻分支，逐题取到同型号最近 7 条参考的平方距离均值，再对组内三题取平均。分开列出采集失败、缺组、完整组无法排名和误判。只有完整配对才能比较，预算用尽就报告缺口。

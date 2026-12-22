@@ -1,0 +1,82 @@
+---
+title: Review contributed samples
+description: "For maintainers: verify a sampling run, check the result, and enroll it."
+icon: ShieldCheck
+---
+
+This page is for Dubias maintainers. Contributors should read [Contribute samples](./attested-sampling.mdx).
+
+We accept third-party samples only as batches signed by this workflow, whatever the model. If a pull request has no signed run, ask the contributor to collect again as the contributor page describes.
+
+The workflow only collects answers that we can trust. Whether to use them, and whether the algorithm needs changes, is decided when you review the pull request.
+
+## 1. Verify and download
+
+Run this on the latest `main` with the run link from the pull request. It needs a signed-in `gh` and `zstd`.
+
+```sh
+bun cli/attested/verify.ts https://github.com/OWNER/REPO/actions/runs/RUN_ID
+```
+
+The command checks three things: our sampling workflow signed the result, the run used GitHub's own machines, and the sampling code is in the history of your checkout. The last check matters because a commit from a fork can also be called through this repository's workflow path.
+
+If everything passes, the result is unpacked to `data/collections/<batch>/`, together with the signed archive.
+
+## 2. Check the result
+
+The command ends with a table. Look at these points:
+
+- **Model.** `asked for` is what the contributor entered. `answered as` is what the platform reported, and that is the one that counts. If the command says that Azure reported only the deployment name, nothing shows which model is behind it. Do not accept the batch.
+- **Missing answers.** Enrollment needs all 36 reference answers. If some are missing, ask the contributor to select **Re-run failed jobs**, then verify again. Missing evaluation answers do not block enrollment, but that group cannot be evaluated.
+- **Errors.** If the same error keeps appearing, the contributor probably has a quota or access problem.
+
+## 3. Enroll
+
+`reference/` is an ordinary sampling batch. Follow [Enrollment and retraining](./enroll.mdx):
+
+```sh
+bun run enroll data/collections/<batch>/reference --dry-run
+bun run enroll data/collections/<batch>/reference
+bun run retrain --data-dir ./data
+
+# Check whether earlier groups changed
+bun run holdout:evaluate
+
+# Import the contributed evaluation answers instead of running holdout:collect, then check the new model
+bun cli/attested/import-holdout.ts data/collections/<batch>
+bun run holdout:evaluate
+```
+
+By default only GPT gets comparison questions at the highest effort, because other models can burn tokens there without answering. If they are missing, record the cross-effort check as not collected; it is not a failure. If they were collected, the answers stay in `holdout/<effort>/samples.jsonl`. They are only for the cross-effort check and are not imported. Their output limit is 64,000 tokens, or the model's own limit if that is lower. The reference effort keeps 8,192.
+
+To publish the evidence, upload the signed archive `<batch>.tar.zst` as it is. Compressing it again breaks the signature. It already contains the evaluation answers, so no separate `holdout-<label>` archive is needed.
+
+## What the signature proves
+
+It proves that this version of the sampling code collected these answers in this run of this repository, from the official address in the table, and that nobody changed them afterwards.
+
+It does not prove which model the platform really runs. For that we rely on the name that the platform reports. It also does not prove that the contributor ran the sampling only once.
+
+## Contents of a batch
+
+```files
+<batch>
+├── run.json
+├── <batch>.tar.zst
+├── preflight
+├── reference
+└── holdout
+    ├── low
+    └── max
+```
+
+- `run.json`: platform, model, sign-in method, reported model name, and run ID.
+- `preflight/`: the request that checked access before sampling.
+- `reference/`: the 36 reference questions. See [Batch and sample format](./sampling.mdx#batch-format).
+- `holdout/<effort>/`: evaluation answers, in the same format as `holdout/samples.jsonl`.
+
+## Support another vendor or platform
+
+Add a new OpenRouter vendor to `openRouterVendors` in `cli/attested/platforms.ts`, with the vendor's own provider only. Addresses of other platforms are in `routes` in the same file, and sign-in methods are in `exchanges` in `cli/attested/auth.ts`. Models need no registration, because contributors enter them.
+
+After the change is on `main`, update the commit in the template repository [`Ikaleio/dubias-sampling`](https://github.com/Ikaleio/dubias-sampling). Contributors get the change only then.

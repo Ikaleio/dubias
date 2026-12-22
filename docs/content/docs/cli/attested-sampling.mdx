@@ -1,0 +1,131 @@
+---
+title: 贡献样本
+description: 参考库里缺哪个模型，你又用得上它？在自己的 GitHub 仓库里跑一次采样，把链接发给我们。
+icon: HandHelping
+---
+
+参考库里没有的模型，欢迎你来补。我们申请不到权限的受限模型尤其需要你帮忙。
+
+做法是在你自己的 GitHub 仓库里运行我们写好的采样流程。密钥留在你的仓库里，我们看不到。请求只会发往平台的官方地址，GitHub 会给结果签名，证明这些回答确实是这样采到的，之后没人改过。你的仓库锁定了采样代码的一个版本，我们以后改代码，不会悄悄在你那里生效。
+
+**不管什么模型，我们只收这样采来的样本。** 自己在本地采的、从中转站采的，我们没法核实来源，一律不收。
+
+<Callout type="warn" title="先确认你可以公开这些回答">
+  仓库必须是公开的，模型的原始回答和运行日志任何人都能看到。很多受限模型只批准内部使用，请先确认你的协议允许公开输出。拿不准就先别采。
+</Callout>
+
+题目都是「随便写三百多个 1 到 355 的整数」这一类，不涉及敏感内容。一次共 43 个请求：1 个用来确认权限，36 道参考题，6 道评估题。GPT 模型再加 6 道最高推理档的对照题。以 gpt-6.1-terra 为例，前 43 个请求大约用 3 万输入 token 和 4 万输出 token，6 道对照题另需约 9 万输出 token。
+
+## 四步完成
+
+1. **建仓库。** 打开[这个链接](https://github.com/new?template_owner=Ikaleio&template_name=dubias-sampling&name=dubias-sampling&visibility=public)，点 **Create repository**。你会得到一个公开仓库，里面只有采样流程。
+2. **放凭证。** 打开 **Settings → Secrets and variables → Actions → New repository secret**。有 API Key 就新建一个 `PROVIDER_KEY`。平台不允许用 Key 的，看下面的[不用 API Key](#github-sign-in)。
+3. **运行。** 打开 **Actions → Sample for Dubias → Run workflow**，选平台，填型号，其余留空。一般几分钟到十几分钟跑完，慢的模型会更久，最多不到两小时。
+4. **提交。** 打开这次运行的 **Summary**，点 **Submit this run to Dubias**，按 GitHub 的提示发 PR。
+
+提交后请保留这次运行，审核时要从里面下载结果。GitHub 默认保留 90 天。
+
+再次贡献不用重新建仓库，直接从第 3 步开始。运行前看一眼[模板](https://github.com/Ikaleio/dubias-sampling/blob/main/.github/workflows/sample.yml)，如果 `uses:` 那一行和你的不一样，把它复制过来。
+
+## 平台和型号怎么填
+
+型号填平台文档里的 ID，一个字都不要改。
+
+| 平台 | 走哪里 | 型号示例 | 可用的凭证 |
+| --- | --- | --- | --- |
+| `openai` | OpenAI API | `gpt-6.2-cyber` | Key 或 GitHub 登录 |
+| `anthropic` | Claude API | `claude-mythos-5-2` | Key 或 GitHub 登录 |
+| `gemini` | Google AI Studio | `gemini-4-carbon` | Key |
+| `google-cloud` | Google Cloud 上的 Gemini、Claude、GPT | `claude-mythos-5-2` | GitHub 登录 |
+| `azure` | Microsoft Foundry 上的 GPT、Claude | `gpt-6.1-terra` | Key 或 GitHub 登录 |
+| `openrouter` | OpenRouter，只走模型厂商自家的线路 | `qwen/qwen4-35b-a3b` | Key |
+
+普通模型用 `openrouter` 最省事，一个 Key 就能采各家的模型。你不用选供应商，流程会锁定厂商自家的线路，例如 Qwen 只走阿里云。
+
+另外三个选项通常不用动：
+
+- `deployment`：只有 Azure 用。部署名和型号 ID 不一样时，在这里填部署名，型号仍填真实 ID。
+- `effort`：参考题的推理档位，留空时用最低档。`openrouter` 会自动查模型支持哪几档；其他平台默认 `low`，模型没有这一档就填它最低的一档，完全不能调就填 `default`。
+- `high_effort`：对照题的推理档位，**只建议 GPT 模型打开**。留空时，GPT 采最高档，其他模型不采。GPT 不想采就填 `skip`。
+
+其他模型在高档容易反复验算，停不下来。我们试跑 Qwen 时，有一题写满 6.4 万 token 也没给出答案，这些 token 照样收费。确实想采，就填档位名，例如 `xhigh`；每题最多会用掉 6.4 万输出 token，失败还可能再采一次。
+
+### 受限模型
+
+| 模型 | 平台和型号 | 要注意什么 |
+| --- | --- | --- |
+| GPT-6.2 Cyber | `openai`，`gpt-6.2-cyber` | 用 GitHub 登录。项目要开通 Daybreak Red 和这个型号，并请 OpenAI 客户团队[确认可以不设 IP 白名单](https://developers.openai.com/api/docs/guides/daybreak#set-up-cyber-models)。GitHub 的机器没有固定 IP，只靠白名单走不通。 |
+| GPT-6 Rosalind | `openai`，`gpt-6-rosalind` | API 权限要[单独批准](https://help.openai.com/en/articles/20001193-gpt-rosalind-for-life-sciences-research)，有 ChatGPT 里的权限不算。 |
+| Claude Mythos 5.2 | `anthropic`，`claude-mythos-5-2` | [Red Team 和 Specialized 权限](https://support.claude.com/en/articles/14604842-cyber-verification-program)不能用 Key，只能用 GitHub 登录。Defense 权限暂时可以用 7 天内过期的 Key，2027 年 2 月 28 日起也不行。 |
+
+其他模型只要平台给了型号 ID，直接填就行。
+
+## 不用 API Key，用 GitHub 登录 [#github-sign-in]
+
+你在平台后台登记「信任我这个仓库」，之后每次运行，GitHub 会证明请求来自这个仓库，平台当场发一个短期令牌。整个过程没有长期密钥，令牌过期会自动更换。
+
+登记完，把下面列出的值逐个存成 Secret，名字照抄。**不要**再建 `PROVIDER_KEY`，有它就会优先用 Key。下文的 `你/仓库` 换成你自己的，例如 `acme/dubias-sampling`。
+
+Claude 和 Azure 还要填 **Subject**，也就是 GitHub 给你这个仓库的身份。里面有数字编号，不用自己拼：先不放凭证，照第 3 步运行一次。这次会失败，但运行页面的 **Annotations** 里会显示 `GitHub Subject`，把那一整串复制下来，形如：
+
+```text
+repo:acme@123456/dubias-sampling@7890123:ref:refs/heads/main
+```
+
+### OpenAI
+
+需要组织管理员操作，参考 [OpenAI 的说明](https://developers.openai.com/api/docs/guides/workload-identity-federation/github-actions)。
+
+1. 打开 **Organization Settings → Security → Workload Identity Provider**，新建一个 OIDC 提供方。Issuer 填 `https://token.actions.githubusercontent.com`，Audience 填 `https://api.openai.com/v1`。
+2. 在里面新建 Service account mapping，选择有这个模型权限的项目和服务账号，加一个条件：Key 填 `repository`，Value 填 `你/仓库`。
+3. 存两个 Secret：`OPENAI_IDENTITY_PROVIDER_ID` 和 `OPENAI_SERVICE_ACCOUNT_ID`。
+
+### Claude
+
+需要组织管理员操作，参考 [Anthropic 的说明](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions)。
+
+1. 打开 Claude Console 的 [Workload identity](https://platform.claude.com/keys/workload-identity) 页面，点 **Connect workload**，选 **GitHub Actions**。
+2. Subject 填上面复制的那一整串，Audience 填 `https://api.anthropic.com`，工作区选有这个模型权限的那个。
+3. 存两个 Secret：`ANTHROPIC_FEDERATION_RULE_ID`（`fdrl_` 开头）和 `ANTHROPIC_ORGANIZATION_ID`。如果这条规则对多个工作区生效，再加一个 `ANTHROPIC_WORKSPACE_ID`。
+
+### Google Cloud
+
+参考 [Google 的说明](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines)。
+
+1. 新建 Workload Identity Pool 和 GitHub 提供方，条件限定为你的仓库。Audience 保持默认。
+2. 准备一个服务账号，给它 **Agent Platform User**（`roles/aiplatform.user`）角色，并允许上面的仓库以它的身份运行（`roles/iam.workloadIdentityUser`）。
+3. 存三个 Secret：
+   - `GOOGLE_CLOUD_PROJECT`：项目 ID。
+   - `GOOGLE_WORKLOAD_IDENTITY_PROVIDER`：提供方全名，形如 `projects/123456789/locations/global/workloadIdentityPools/github/providers/dubias`。
+   - `GOOGLE_SERVICE_ACCOUNT`：服务账号邮箱。
+
+### Azure
+
+参考 [Microsoft 的说明](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation-create-trust)。
+
+1. 在 Microsoft Entra 注册一个应用，添加联合凭据，场景选 **Other issuer**。Issuer 填 `https://token.actions.githubusercontent.com`，Subject 填上面复制的那一整串，Audience 保持默认。
+2. 在 Foundry 资源上给这个应用 **Cognitive Services User** 角色。
+3. 存三个 Secret：`AZURE_TENANT_ID`、`AZURE_CLIENT_ID` 和 `AZURE_RESOURCE`。最后一个是资源名，也就是接口地址最前面那一段。
+
+Azure 用 Key 时也要存 `AZURE_RESOURCE`，再加上 `PROVIDER_KEY`。
+
+## 运行失败怎么办
+
+限流、断线和上游过载会自动重试，每题最多 5 次，间隔逐次拉长。重试后还是没有回答的题会空着，其余照常签名。
+
+| 看到什么 | 怎么办 |
+| --- | --- |
+| 有几题没采到 | 点 **Re-run failed jobs**，只补缺的题。别点旁边的 **Re-run all jobs**，GitHub 会先删掉已有的回答，所有题都得重采，重新花一遍钱。不想补也可以直接提交。 |
+| `Missing secret …` | 少了一个 Secret，或者名字写错了。 |
+| `… sign-in failed` | 平台没认出你的仓库。检查 Audience，再检查仓库名；Claude 和 Azure 检查 Subject 是不是和 **Annotations** 里显示的完全一样。Claude 可以在 Console 的 [History](https://platform.claude.com/keys/workload-identity?tab=history) 里看到具体原因。 |
+| `HTTP 403` 或 `HTTP 404` | 登录成功了，但账号用不了这个模型。后面跟着平台返回的原话，按它说的检查项目权限和型号。 |
+| `No trusted OpenRouter provider …` | 这家厂商还没登记，[提 Issue](https://github.com/Ikaleio/dubias/issues) 让我们加上。 |
+| `You entered …, but the platform answered as …` | 型号填的是别名。改填平台报出来的那个 ID。 |
+
+其他问题请带上运行链接[提 Issue](https://github.com/Ikaleio/dubias/issues)。
+
+## 哪些内容会公开
+
+会公开的有：题目、模型的原始回答、token 用量、请求编号、运行日志，以及你的 GitHub 仓库名。
+
+不会写进结果的有：密钥、令牌、Google Cloud 项目 ID 和 Azure 资源名。平台报错里如果带了这些内容，会先替换成 `[REDACTED]`。

@@ -1,0 +1,131 @@
+---
+title: Contribute samples
+description: Is a model that you can use missing from the reference bank? Run the sampling in your own GitHub repository and send us the link.
+icon: HandHelping
+---
+
+If a model is missing from the reference bank, you can add it. We especially need help with restricted models that we cannot get access to.
+
+You run our sampling workflow in your own GitHub repository. Your credentials stay there, and we never see them. Requests go only to the platform's official address. GitHub signs the result, which proves that the answers were collected this way and that nobody changed them afterwards. Your repository is locked to one version of the sampling code, so later changes on our side do not take effect there without you.
+
+**We accept only samples collected this way, whatever the model.** We cannot check where answers came from if you collected them on your own computer or through a relay service, so we do not accept them.
+
+<Callout type="warn" title="Check that you may publish the answers">
+  The repository has to be public, so anyone can read the model's raw answers and the run logs. Many restricted models are approved for internal use only. Make sure your agreement allows you to publish output. If you are not sure, do not run the sampling.
+</Callout>
+
+Every question asks for something like three hundred random integers from 1 to 355, so nothing sensitive is involved. One run sends 43 requests: one to check your access, 36 reference questions, and 6 evaluation questions. GPT models get 6 more comparison questions at their highest reasoning effort. For gpt-6.1-terra the first 43 requests take about 30,000 input tokens and 40,000 output tokens, and the 6 comparison questions take about 90,000 more output tokens.
+
+## Four steps
+
+1. **Create a repository.** Open [this link](https://github.com/new?template_owner=Ikaleio&template_name=dubias-sampling&name=dubias-sampling&visibility=public) and select **Create repository**. You get a public repository that contains only the sampling workflow.
+2. **Add your credentials.** Open **Settings → Secrets and variables → Actions → New repository secret**. If you have an API key, save it as `PROVIDER_KEY`. If the platform does not allow keys, see [Sign in with GitHub](#github-sign-in).
+3. **Run it.** Open **Actions → Sample for Dubias → Run workflow**. Choose the platform, enter the model, and leave the rest empty. A run usually takes between a few minutes and a quarter of an hour. Slow models need longer, but never more than two hours.
+4. **Submit it.** Open the **Summary** of the run, select **Submit this run to Dubias**, and follow GitHub's prompts to open a pull request.
+
+Keep the run after you submit it, because we download the result from there. GitHub keeps it for 90 days by default.
+
+To contribute again, use the same repository and start at step 3. First compare your `sample.yml` with [the template](https://github.com/Ikaleio/dubias-sampling/blob/main/.github/workflows/sample.yml). If the `uses:` line is different, copy it over.
+
+## Platform and model
+
+Enter the model ID exactly as the platform documents it.
+
+| Platform | Where requests go | Example model | Credentials |
+| --- | --- | --- | --- |
+| `openai` | OpenAI API | `gpt-6.2-cyber` | Key or GitHub sign-in |
+| `anthropic` | Claude API | `claude-mythos-5-2` | Key or GitHub sign-in |
+| `gemini` | Google AI Studio | `gemini-4-carbon` | Key |
+| `google-cloud` | Gemini, Claude and GPT on Google Cloud | `claude-mythos-5-2` | GitHub sign-in |
+| `azure` | GPT and Claude on Microsoft Foundry | `gpt-6.1-terra` | Key or GitHub sign-in |
+| `openrouter` | OpenRouter, only through the vendor's own provider | `qwen/qwen4-35b-a3b` | Key |
+
+For most models `openrouter` is the easiest choice, because one key covers every vendor. You do not choose a provider. The workflow uses the vendor's own one, such as Alibaba for Qwen.
+
+You can usually ignore the other three options:
+
+- `deployment`: Azure only. If your deployment name differs from the model ID, enter the deployment name here and keep the real ID in `model`.
+- `effort`: reasoning effort of the reference questions. Empty means the lowest one. For `openrouter` the workflow looks up what the model supports. Other platforms use `low`; if the model has no `low`, enter its lowest effort, and if the effort cannot be set at all, enter `default`.
+- `high_effort`: reasoning effort of the comparison questions. **We recommend it only for GPT models.** Empty means the highest effort for GPT and no comparison questions for other models. To leave them out for GPT, enter `skip`.
+
+At a high effort, other models can check their list over and over without stopping. In our trial with Qwen, one question used 64,000 tokens without giving an answer, and those tokens are still billed. If you do want these questions, enter the name of the effort, such as `xhigh`. Each question can use up to 64,000 output tokens, and a failed one may be asked a second time.
+
+### Restricted models
+
+| Model | Platform and model | What to know |
+| --- | --- | --- |
+| GPT-6.2 Cyber | `openai`, `gpt-6.2-cyber` | Use GitHub sign-in. The project needs Daybreak Red and approval for this model. Ask your OpenAI account team to [confirm that you can go without an IP allowlist](https://developers.openai.com/api/docs/guides/daybreak#set-up-cyber-models). GitHub's machines have no fixed IP address, so an allowlist alone will not work. |
+| GPT-6 Rosalind | `openai`, `gpt-6-rosalind` | API access needs [separate approval](https://help.openai.com/en/articles/20001193-gpt-rosalind-for-life-sciences-research). Access in ChatGPT is not enough. |
+| Claude Mythos 5.2 | `anthropic`, `claude-mythos-5-2` | [Red Team and Specialized Access](https://support.claude.com/en/articles/14604842-cyber-verification-program) do not allow keys, so use GitHub sign-in. Defense Access still allows keys that expire within seven days, until February 28, 2027. |
+
+For any other model, enter the ID that the platform gives you.
+
+## Sign in with GitHub instead of a key [#github-sign-in]
+
+You tell the platform to trust your repository. On every run, GitHub proves that the request comes from that repository, and the platform issues a short-lived token. There is no long-lived key, and expired tokens are replaced automatically.
+
+After the setup, save each value listed below as a secret under exactly that name. **Do not** create `PROVIDER_KEY` as well, because a key takes priority. Replace `you/repo` with your own repository, such as `acme/dubias-sampling`.
+
+Claude and Azure also ask for the **subject**, which is GitHub's name for your repository. It contains numeric IDs, so do not write it yourself. Run step 3 once before you add any credentials. The run fails, but its **Annotations** show `GitHub Subject`. Copy the whole value, which looks like this:
+
+```text
+repo:acme@123456/dubias-sampling@7890123:ref:refs/heads/main
+```
+
+### OpenAI
+
+An organization administrator has to do this. See [OpenAI's guide](https://developers.openai.com/api/docs/guides/workload-identity-federation/github-actions).
+
+1. Open **Organization Settings → Security → Workload Identity Provider** and create an OIDC provider. Set the issuer to `https://token.actions.githubusercontent.com` and the audience to `https://api.openai.com/v1`.
+2. Add a service account mapping. Choose the project and service account that can use the model, and add one condition with the key `repository` and the value `you/repo`.
+3. Save two secrets: `OPENAI_IDENTITY_PROVIDER_ID` and `OPENAI_SERVICE_ACCOUNT_ID`.
+
+### Claude
+
+An organization administrator has to do this. See [Anthropic's guide](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions).
+
+1. Open the [Workload identity](https://platform.claude.com/keys/workload-identity) page in the Claude Console, select **Connect workload**, and choose **GitHub Actions**.
+2. Set the subject to the value you copied and the audience to `https://api.anthropic.com`. Choose the workspace that can use the model.
+3. Save two secrets: `ANTHROPIC_FEDERATION_RULE_ID`, which starts with `fdrl_`, and `ANTHROPIC_ORGANIZATION_ID`. If the rule covers several workspaces, also save `ANTHROPIC_WORKSPACE_ID`.
+
+### Google Cloud
+
+See [Google's guide](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines).
+
+1. Create a workload identity pool with a GitHub provider, and limit it to your repository. Keep the default audience.
+2. Give a service account the **Agent Platform User** role (`roles/aiplatform.user`), and let the repository act as that account (`roles/iam.workloadIdentityUser`).
+3. Save three secrets:
+   - `GOOGLE_CLOUD_PROJECT`: the project ID.
+   - `GOOGLE_WORKLOAD_IDENTITY_PROVIDER`: the full provider name, such as `projects/123456789/locations/global/workloadIdentityPools/github/providers/dubias`.
+   - `GOOGLE_SERVICE_ACCOUNT`: the email address of the service account.
+
+### Azure
+
+See [Microsoft's guide](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation-create-trust).
+
+1. Register an application in Microsoft Entra and add a federated credential with the scenario **Other issuer**. Set the issuer to `https://token.actions.githubusercontent.com` and the subject to the value you copied. Keep the default audience.
+2. Give the application the **Cognitive Services User** role on the Foundry resource.
+3. Save three secrets: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_RESOURCE`. The last one is the resource name, which is the first part of the API address.
+
+To use a key with Azure, save `AZURE_RESOURCE` and `PROVIDER_KEY`.
+
+## When a run fails
+
+Rate limits, lost connections and overloads are retried automatically, up to five times per question with growing pauses. A question that still has no answer stays empty, and everything else is signed as usual.
+
+| What you see | What to do |
+| --- | --- |
+| Some answers are missing | Select **Re-run failed jobs**. It requests only the missing answers. Do not select **Re-run all jobs** next to it: GitHub first deletes the answers you have, and you pay for every question again. You can also submit the run as it is. |
+| `Missing secret …` | A secret is missing or its name is misspelled. |
+| `… sign-in failed` | The platform did not recognize your repository. Check the audience and the repository name. For Claude and Azure, check that the subject is exactly the one shown under **Annotations**. For Claude, the [History](https://platform.claude.com/keys/workload-identity?tab=history) tab in the Console shows the exact reason. |
+| `HTTP 403` or `HTTP 404` | The sign-in worked, but the account cannot use this model. The platform's own message follows. Check the project's access and the model ID. |
+| `No trusted OpenRouter provider …` | This vendor is not registered yet. [Open an issue](https://github.com/Ikaleio/dubias/issues) and we will add it. |
+| `You entered …, but the platform answered as …` | You entered an alias. Enter the ID that the platform reports. |
+
+For anything else, [open an issue](https://github.com/Ikaleio/dubias/issues) and include the link to the run.
+
+## What becomes public
+
+Public: the questions, the raw answers, token usage, request IDs, run logs, and the name of your GitHub repository.
+
+Left out of the result: keys, tokens, your Google Cloud project ID and your Azure resource name. If an error message from the platform contains any of them, they are replaced with `[REDACTED]`.
