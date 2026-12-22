@@ -6,7 +6,7 @@ icon: HandHelping
 
 参考库里没有的模型，欢迎你来补。我们申请不到权限的受限模型尤其需要你帮忙。
 
-做法是在你自己的 GitHub 仓库里运行我们写好的采样流程。密钥留在你的仓库里，我们看不到。请求只会发往平台的官方地址，GitHub 会给结果签名，证明这些回答确实是这样采到的，之后没人改过。
+做法是在你自己的 GitHub 仓库里运行我们写好的采样流程。密钥留在你的仓库里，我们看不到。请求只会发往平台的官方地址，GitHub 会给结果签名，证明这些回答确实是这样采到的，之后没人改过。你的仓库锁定了采样代码的一个版本，我们以后改代码，不会悄悄在你那里生效。
 
 **不管什么模型，我们只收这样采来的样本。** 自己在本地采的、从中转站采的，我们没法核实来源，一律不收。
 
@@ -18,12 +18,14 @@ icon: HandHelping
 
 ## 四步完成
 
-1. **建仓库。** 新建一个公开仓库，把[这个文件](https://github.com/Ikaleio/dubias/blob/main/cli/attested/caller.yml)原样存为 `.github/workflows/sample.yml`。
+1. **建仓库。** 打开[这个链接](https://github.com/new?template_owner=Ikaleio&template_name=dubias-sampling&name=dubias-sampling&visibility=public)，点 **Create repository**。你会得到一个公开仓库，里面只有采样流程。
 2. **放凭证。** 打开 **Settings → Secrets and variables → Actions → New repository secret**。有 API Key 就新建一个 `PROVIDER_KEY`。平台不允许用 Key 的，看下面的[不用 API Key](#github-sign-in)。
 3. **运行。** 打开 **Actions → Sample for Dubias → Run workflow**，选平台，填型号，其余留空。一般几分钟到十几分钟跑完，慢的模型会更久，最多不到两小时。
 4. **提交。** 打开这次运行的 **Summary**，点 **Submit this run to Dubias**，按 GitHub 的提示发 PR。
 
 提交后请保留这次运行，审核时要从里面下载结果。GitHub 默认保留 90 天。
+
+再次贡献不用重新建仓库，直接从第 3 步开始。运行前看一眼[模板](https://github.com/Ikaleio/dubias-sampling/blob/main/.github/workflows/sample.yml)，如果 `uses:` 那一行和你的不一样，把它复制过来。
 
 ## 平台和型号怎么填
 
@@ -64,18 +66,18 @@ icon: HandHelping
 
 登记完，把下面列出的值逐个存成 Secret，名字照抄。**不要**再建 `PROVIDER_KEY`，有它就会优先用 Key。下文的 `你/仓库` 换成你自己的，例如 `acme/dubias-sampling`。
 
+Claude 和 Azure 还要填 **Subject**，也就是 GitHub 给你这个仓库的身份。里面有数字编号，不用自己拼：先不放凭证，照第 3 步运行一次。这次会失败，但运行页面的 **Annotations** 里会显示 `GitHub Subject`，把那一整串复制下来，形如：
+
+```text
+repo:acme@123456/dubias-sampling@7890123:ref:refs/heads/main
+```
+
 ### OpenAI
 
 需要组织管理员操作，参考 [OpenAI 的说明](https://developers.openai.com/api/docs/guides/workload-identity-federation/github-actions)。
 
 1. 打开 **Organization Settings → Security → Workload Identity Provider**，新建一个 OIDC 提供方。Issuer 填 `https://token.actions.githubusercontent.com`，Audience 填 `https://api.openai.com/v1`。
-2. 在里面新建 Service account mapping，选择有这个模型权限的项目和服务账号，加上两个条件：
-
-   | Key | Value |
-   | --- | --- |
-   | `repository` | `你/仓库` |
-   | `job_workflow_ref` | `Ikaleio/dubias/.github/workflows/attested-sampling.yml@refs/heads/main` |
-
+2. 在里面新建 Service account mapping，选择有这个模型权限的项目和服务账号，加一个条件：Key 填 `repository`，Value 填 `你/仓库`。
 3. 存两个 Secret：`OPENAI_IDENTITY_PROVIDER_ID` 和 `OPENAI_SERVICE_ACCOUNT_ID`。
 
 ### Claude
@@ -83,7 +85,7 @@ icon: HandHelping
 需要组织管理员操作，参考 [Anthropic 的说明](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions)。
 
 1. 打开 Claude Console 的 [Workload identity](https://platform.claude.com/keys/workload-identity) 页面，点 **Connect workload**，选 **GitHub Actions**。
-2. Subject 填 `repo:你/仓库:ref:refs/heads/main`，Audience 填 `https://api.anthropic.com`，工作区选有这个模型权限的那个。
+2. Subject 填上面复制的那一整串，Audience 填 `https://api.anthropic.com`，工作区选有这个模型权限的那个。
 3. 存两个 Secret：`ANTHROPIC_FEDERATION_RULE_ID`（`fdrl_` 开头）和 `ANTHROPIC_ORGANIZATION_ID`。如果这条规则对多个工作区生效，再加一个 `ANTHROPIC_WORKSPACE_ID`。
 
 ### Google Cloud
@@ -101,7 +103,7 @@ icon: HandHelping
 
 参考 [Microsoft 的说明](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation-create-trust)。
 
-1. 在 Microsoft Entra 注册一个应用，添加联合凭据，场景选 GitHub Actions，填你的仓库和 `main` 分支。
+1. 在 Microsoft Entra 注册一个应用，添加联合凭据，场景选 **Other issuer**。Issuer 填 `https://token.actions.githubusercontent.com`，Subject 填上面复制的那一整串，Audience 保持默认。
 2. 在 Foundry 资源上给这个应用 **Cognitive Services User** 角色。
 3. 存三个 Secret：`AZURE_TENANT_ID`、`AZURE_CLIENT_ID` 和 `AZURE_RESOURCE`。最后一个是资源名，也就是接口地址最前面那一段。
 
@@ -115,7 +117,7 @@ Azure 用 Key 时也要存 `AZURE_RESOURCE`，再加上 `PROVIDER_KEY`。
 | --- | --- |
 | 有几题没采到 | 点 **Re-run failed jobs**，只补缺的题。别点旁边的 **Re-run all jobs**，GitHub 会先删掉已有的回答，所有题都得重采，重新花一遍钱。不想补也可以直接提交。 |
 | `Missing secret …` | 少了一个 Secret，或者名字写错了。 |
-| `… sign-in failed` | 平台没认出你的仓库。检查仓库名、分支和 Audience。Claude 可以在 Console 的 [History](https://platform.claude.com/keys/workload-identity?tab=history) 里看到具体原因。 |
+| `… sign-in failed` | 平台没认出你的仓库。检查 Audience，再检查仓库名；Claude 和 Azure 检查 Subject 是不是和 **Annotations** 里显示的完全一样。Claude 可以在 Console 的 [History](https://platform.claude.com/keys/workload-identity?tab=history) 里看到具体原因。 |
 | `HTTP 403` 或 `HTTP 404` | 登录成功了，但账号用不了这个模型。后面跟着平台返回的原话，按它说的检查项目权限和型号。 |
 | `No trusted OpenRouter provider …` | 这家厂商还没登记，[提 Issue](https://github.com/Ikaleio/dubias/issues) 让我们加上。 |
 | `You entered …, but the platform answered as …` | 型号填的是别名。改填平台报出来的那个 ID。 |

@@ -46,8 +46,7 @@ async function preflight({ endpoint, config, channel }: Target, transport: Compl
 async function start() {
   const { PLATFORM = '', MODEL = '', DEPLOYMENT, EFFORT, HIGH_EFFORT } = process.env
   const target = await targetFor({ platform: PLATFORM, model: MODEL.trim(), deployment: DEPLOYMENT || undefined, effort: EFFORT, highEffort: HIGH_EFFORT })
-  const connection = connect(target)
-  await connection.signIn()
+  const connection = await connect(target)
   const { responseModel, servedModel } = await preflight(target, connection.transport)
   const matches = (reported: string, requested: string) => reported.startsWith(requested.replace('@', '-'))
   // An Azure deployment can have any name, so the body may repeat that name while the header reports the model.

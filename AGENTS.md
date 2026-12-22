@@ -56,6 +56,13 @@
 
 已有模型换渠道时，重采它的评估组：先在 `holdout/manifest.json` 里把该目标的 `provider_override` 设为只用一个供应商（`only` 只写一项）、`allow_fallbacks: false`，再运行 `HOLDOUT_MODEL=<label> bun run holdout:collect --resample`。旧尝试保留，评估只取本轮第一条合格回答。只改个别题的推理档位时，在 `reasoning_revisions` 里记录样本 ID 和从第几次尝试开始生效。
 
+## 第三方采样模板
+
+贡献者用公开模板 `Ikaleio/dubias-sampling` 建自己的仓库。它的 `.github/workflows/sample.yml` 锁定本仓库 `main` 上的一个提交，不会跟着 `main` 变。
+
+- 以下改动合进 `main` 后，把模板里 `uses:` 的提交号换成新的：修了影响贡献者的问题，加了平台或厂商，换了参考题或固定评估组。工作流的输入或 Secret 变了，模板里的对应项一起改。只更新数据、网站或检测算法不用动模板。
+- 模板用过的提交必须留在 `main` 的历史里，否则验签会拒收，所以不要用 squash 或 rebase 合并采样流程的改动。
+
 ## 跨推理档位验收
 
 - **冻结基线**。记录参考库、派生库和检测器的 SHA-256，复用第 5 步的入库档回答。对照档用同一请求型号、协议、供应商和固定评估原题，关闭回退，只改推理档位。对照档的输出上限放到 64000 token，模型自己的上限更低时取更低的，注明差异。核对回包型号、供应商和实际请求参数。

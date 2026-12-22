@@ -78,3 +78,5 @@ bun run holdout:evaluate
 ## 支持新的厂商或平台
 
 OpenRouter 上的新厂商加到 `cli/attested/platforms.ts` 的 `openRouterVendors`，只填厂商自家的供应商。其他平台的地址写在同一文件的 `routes` 里，登录方式写在 `cli/attested/auth.ts` 的 `exchanges` 里。型号不用登记，贡献者自己填。
+
+改完合进 `main`，再把模板仓库 [`Ikaleio/dubias-sampling`](https://github.com/Ikaleio/dubias-sampling) 里的提交号换成新的，贡献者才用得上。

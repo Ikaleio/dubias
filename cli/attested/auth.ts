@@ -43,6 +43,13 @@ async function githubToken(audience: string) {
   return value
 }
 
+/** How GitHub names this run to other platforms. New repositories have numeric IDs in it, so contributors copy it instead of writing it. */
+async function githubSubject() {
+  const [, payload = ''] = (await githubToken('dubias'))?.split('.') ?? []
+  const { sub }: { sub: string } = JSON.parse(Buffer.from(payload, 'base64url').toString())
+  return sub
+}
+
 const exchanges: Record<string, () => Promise<TokenReply>> = {
   // https://developers.openai.com/api/reference/workload-identity-federation
   openai: async () => post('OpenAI sign-in', 'https://auth.openai.com/oauth/token', {
@@ -115,13 +122,11 @@ function account(platform: string) {
 
 export interface Connection {
   auth: 'key' | 'github-oidc'
-  /** Fails early when the credentials are wrong. */
-  signIn(): Promise<void>
   transport: CompletionTransport
 }
 
-/** Sends requests to the target platform. With PROVIDER_KEY it uses the key; otherwise it signs in with the job's GitHub identity. */
-export function connect({ platform, config }: Target): Connection {
+/** Signs in to the target platform, with PROVIDER_KEY if it is set and otherwise with the job's GitHub identity. */
+export async function connect({ platform, config }: Target): Promise<Connection> {
   const { 'x-api-key': _anthropic, 'x-goog-api-key': _google, Authorization: _bearer, ...common } = completionHeaders(config, '', true)
   if (platform === 'google-cloud') delete common['anthropic-version'] // Google takes the version in the body.
   if (platform === 'openrouter' && config.format === 'responses') common['X-OpenRouter-Metadata'] = 'enabled'
@@ -129,6 +134,8 @@ export function connect({ platform, config }: Target): Connection {
   const key = process.env.PROVIDER_KEY?.trim() ? secret('PROVIDER_KEY') : ''
   if (key && platform === 'google-cloud') throw new Error('google-cloud has no API keys. Remove PROVIDER_KEY and set up GitHub sign-in.')
   if (!key && !exchanges[platform]) throw new Error(`Missing secret PROVIDER_KEY. ${platform} only accepts API keys.`)
+  // Printed before anything is checked: contributors need it to set up the platform.
+  if (!key) console.log('::notice title=GitHub Subject::' + await githubSubject())
   const token = key ? undefined : tokenSource(exchanges[platform])
   const credential = async (): Promise<Record<string, string>> => {
     if (token) return { Authorization: 'Bearer ' + await token() }
@@ -137,10 +144,10 @@ export function connect({ platform, config }: Target): Connection {
     return headers
   }
   const own = account(platform)
+  await credential()
 
   return {
     auth: key ? 'key' : 'github-oidc',
-    signIn: async () => { await credential() },
     transport: async (url, _config, body, signal) => {
       const headers = { ...common, ...await credential() }
       // Bun drops a connection after five silent minutes, and hidden reasoning can take longer. `signal` limits the time instead.
