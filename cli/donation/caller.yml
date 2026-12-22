@@ -23,7 +23,7 @@ permissions:
   attestations: write
 jobs:
   donate:
-    uses: Ikaleio/dubias/.github/workflows/donate.yml@dbfcabe5621b8b800a8a7d45dc894a5080dcfe8c
+    uses: Ikaleio/dubias/.github/workflows/donate.yml@09e89ef51b04c77f910313879eaaa7247be3a28e
     with:
       task: ${{ inputs.task }}
       auth: ${{ inputs.auth }}
