@@ -42,7 +42,9 @@
    shasum -a 256 <batch>.tar.zst holdout-<label>.tar.zst
    ```
 
-   维护者用 `gh release create <batch> <batch>.tar.zst holdout-<label>.tar.zst -R Ikaleio/dubias-collections` 发布；外部贡献者在 PR 里提供这两个包，由维护者转存。从公开链接下载核对 SHA-256 后，删除本地的 `data/collections/<batch>/` 和 `holdout/raw-traces/`。
+   外部贡献者向 `Ikaleio/dubias` 的 `main` 发 PR，仅提交固定采样工作流的 GitHub Actions 作业链接。维护者从对应运行下载并验签，不接收贡献者自采或自行上传的样本包。复核流程见 `docs/content/docs/cli/donations.mdx`。
+
+   维护者用 `gh release create <batch> <batch>.tar.zst holdout-<label>.tar.zst -R Ikaleio/dubias-collections` 发布。从公开链接下载核对 SHA-256 后，删除本地的 `data/collections/<batch>/` 和 `holdout/raw-traces/`。
 8. **更新文档**。在 `docs/content/docs/reference/data.mdx` 和 `data.en.mdx` 的变更记录顶部加一条，写清以下内容：
    - 模型、请求型号、协议、渠道和推理参数；
    - 回答数，失败、截断和采用的情况；

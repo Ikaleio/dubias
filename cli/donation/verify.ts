@@ -5,11 +5,12 @@ import { join, resolve } from 'node:path'
 import { json } from '../../holdout/shared'
 import { saveJson, sha256 } from '../storage'
 
-// The reviewer supplies the approved job and immutable signer, never the donor archive.
-const [file, repo, signer, run, job, out] = process.argv.slice(2)
-assert(file && out && /^[\w.-]+\/[\w.-]+$/.test(repo) && /^[a-f\d]{40}$/.test(signer) && /^\d+$/.test(run) && /^\d+$/.test(job),
-  'Usage: bun cli/donation/verify.ts ARCHIVE DONOR_REPO SIGNER_SHA RUN_ID JOB_ID NEW_DIRECTORY')
-const archive = resolve(file)
+// New submissions point to a job. Keep the local archive form for historical runs.
+const args = process.argv.slice(2)
+const link = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/actions\/runs\/(\d+)\/job\/(\d+)$/.exec(args[0])
+const [repo, signer, run, job, out] = link ? [link[1], args[1], link[2], link[3], args[2]] : args.slice(1)
+assert(out && /^[\w.-]+\/[\w.-]+$/.test(repo) && /^[a-f\d]{40}$/.test(signer) && /^\d+$/.test(run) && /^\d+$/.test(job),
+  'Usage: bun cli/donation/verify.ts JOB_URL SIGNER_SHA NEW_DIRECTORY')
 const gh = (...args: string[]) => execFileSync('gh', args, { encoding: 'utf8' })
 const source = JSON.parse(gh('api', 'repos/' + repo + '/actions/runs/' + run))
 const { id: repoId, owner, full_name: currentName } = source.repository
@@ -22,6 +23,9 @@ assert(source.referenced_workflows.some((w: any) => w.sha === signer && w.path =
 const record = JSON.parse(gh('api', 'repos/' + repo + '/actions/jobs/' + job))
 assert.equal(String(record.run_id), run)
 assert.equal(record.conclusion, 'success')
+await mkdir(out)
+if (link) gh('run', 'download', run, '--repo', repo, '--name', 'donation-' + run + '-' + job, '--dir', out)
+const archive = link ? resolve(out, 'donation.tar.zst') : resolve(args[0])
 const digest = sha256(await readFile(archive))
 // --repo also checks the mutable repository URI. Query within the current
 // owner, then require BOTH immutable IDs and the original run in one certificate.
@@ -39,7 +43,6 @@ const match = evidence.find(({ verificationResult: result }: any) => {
 })
 assert(match, 'Expected the registered repository ID, owner ID and invocation on a GitHub-hosted runner')
 const signedName = match.verificationResult.signature.certificate.sourceRepositoryURI.slice('https://github.com/'.length)
-await mkdir(out)
 execFileSync('tar', ['--zstd', '-xf', archive, '-C', out])
 const dir = join(out, 'donation')
 const plan = await json(join(dir, 'plan.json'))

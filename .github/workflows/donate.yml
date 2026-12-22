@@ -80,3 +80,16 @@ jobs:
           path: donation.tar.zst
           compression-level: 0
           if-no-files-found: error
+      - name: Link to the Dubias contribution form
+        env:
+          JOB_ID: ${{ job.check_run_id }}
+        run: |
+          job_url="https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/job/$JOB_ID"
+          form="https://github.com/Ikaleio/dubias/new/main?filename=donations/$GITHUB_RUN_ID.md&value=$job_url"
+          {
+            echo "[Propose this run to Ikaleio/dubias → main]($form)"
+            echo
+            echo "Create a branch and open a PR with just this job link. Leave the samples in Actions."
+            echo
+            echo "$job_url"
+          } >> "$GITHUB_STEP_SUMMARY"
