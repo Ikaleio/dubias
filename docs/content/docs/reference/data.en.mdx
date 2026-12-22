@@ -57,6 +57,20 @@ Tokenizer classes are grouped by authoring lab and series. Tokenizers with ident
 ## Change log
 
 <Accordions type="multiple">
+  <Accordion title="2026-12-22 Added Claude Opus 5.6 and Sonnet 5.6" id="2026-12-22-claude-5-6">
+    Added 36 reference answers each for `claude-opus-5.6` and `claude-sonnet-5.6`, bringing the bank to 4,141 answers across 86 identities. Both reference and holdout requests used `anthropic/claude-opus-5.6` and `anthropic/claude-sonnet-5.6` via streaming Messages on OpenRouter, with `openrouter/anthropic` pinned, fallback disabled, default reasoning and an 8,192-token output limit. All 84 requests passed on the first attempt. Every response reported Anthropic and the requested model.
+
+    All 72 reference answers ended naturally, with no failures, truncations, duplicates or manual selections. Three Opus answers matched the requested count, 32 exceeded it and one fell short. For Sonnet the counts were 18, five and 13 respectively. The bank retains the original text and scoring uses at most the requested count. Of the 12 separate holdout answers, all six Sonnet answers and one Opus answer ended naturally. The collector stopped the other five Opus streams at the requested count and retained the capped answers.
+
+    On the same answers, all 168 previously complete groups kept their first choice, with 156 correct. Both new models ranked first in both of their groups. Closed-set confidence was 99.67% and 99.98% for Opus and 97.31% and 99.99% for Sonnet. The holdout now covers 172/174 groups and 516/522 answers, with 160 correct groups. Two groups per model provide a regression check only.
+
+    Nested validation after retraining gave 1,277/1,357 top-1 hits, including 12/12 for each new model. Temperature τ was 4.316, binary NLL 0.1371, ECE 0.0123 and AUC 0.9300.
+
+    - [Opus 5.6 reference batch and enrollment receipt](https://github.com/Ikaleio/lm-detector-collections/releases/download/claude-opus-5.6-openrouter-anthropic-default-20261222/claude-opus-5.6-openrouter-anthropic-default-20261222.tar.zst) · SHA-256 `f4904a544c7a7b3b926127b8e3bfd28fa3ae19e04094b8cb8081ba4955610783`
+    - [Opus 5.6 holdout requests and responses](https://github.com/Ikaleio/lm-detector-collections/releases/download/claude-opus-5.6-openrouter-anthropic-default-20261222/holdout-claude-opus-5.6.tar.zst) · SHA-256 `c47dfe3b9989487ab31a2d7c845642ee8d3c08fedf3c9a3430186c7352590427`
+    - [Sonnet 5.6 reference batch and enrollment receipt](https://github.com/Ikaleio/lm-detector-collections/releases/download/claude-sonnet-5.6-openrouter-anthropic-default-20261222/claude-sonnet-5.6-openrouter-anthropic-default-20261222.tar.zst) · SHA-256 `d13b441ba126072301b39dbdb5a28ac6ea93fca51b0fe8f9d4f04992b156c452`
+    - [Sonnet 5.6 holdout requests and responses](https://github.com/Ikaleio/lm-detector-collections/releases/download/claude-sonnet-5.6-openrouter-anthropic-default-20261222/holdout-claude-sonnet-5.6.tar.zst) · SHA-256 `7f9e4c0f5de6a233cf0ea7e51c8f287605ee103531c42638e0059584e8443f6d`
+  </Accordion>
   <Accordion title="2026-12-19 Added 108 AI Studio references for Gemini Helium" id="2026-12-19-helium-supplement">
     The reference count for `gemini-helium` rose from 36 to 144. The bank now contains 4,069 answers across 84 identities. Three more rounds used the same 36 challenges and requested `google/gemini-helium` via OpenRouter streaming Chat Completions, with `google-ai-studio` pinned, fallback disabled, low reasoning effort and an 8,192-token limit. All four rounds came from AI Studio.
 

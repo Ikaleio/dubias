@@ -57,6 +57,20 @@ data
 ## 变更记录
 
 <Accordions type="multiple">
+  <Accordion title="2026-12-22 新增 Claude Opus 5.6 和 Sonnet 5.6" id="2026-12-22-claude-5-6">
+    `claude-opus-5.6` 和 `claude-sonnet-5.6` 各新增 36 条参考回答，全库共 86 个身份、4,141 条回答。参考和固定评估均通过 OpenRouter 流式 Messages 请求 `anthropic/claude-opus-5.6` 和 `anthropic/claude-sonnet-5.6`，固定 `openrouter/anthropic`，关闭回退，使用默认推理设置，输出上限为 8,192 token。84 次请求均在首次尝试通过，回包报告的供应商均为 Anthropic，型号均与请求一致。
+
+    72 条参考回答全部自然结束，无失败、截断、重复或人工选取。Opus 有 3 条数量准确、32 条超出、1 条不足，Sonnet 分别为 18、5、13 条。保留原文，评分最多取题目要求的数量。固定评估另采 12 条，Sonnet 的 6 条和 Opus 的 1 条自然结束，Opus 其余 5 条由采集器在达到要求数量时截断并采用。
+
+    用原回答复评，旧的 168 个完整组均保持原来的第一候选，仍命中 156 组。两款新型号各两组均排第一，Opus 的闭集置信度为 99.67% 和 99.98%，Sonnet 为 97.31% 和 99.99%。合计覆盖 172/174 组、516/522 条，命中 160 组。每款仅两组，结果用于回归对照。
+
+    重训的嵌套留出 Top-1 为 1,277/1,357，两款各命中 12/12 组。温度 τ 为 4.316，二元 NLL 为 0.1371，ECE 为 0.0123，AUC 为 0.9300。
+
+    - [Opus 5.6 参考批次与入库收据](https://github.com/Ikaleio/lm-detector-collections/releases/download/claude-opus-5.6-openrouter-anthropic-default-20261222/claude-opus-5.6-openrouter-anthropic-default-20261222.tar.zst) · SHA-256 `f4904a544c7a7b3b926127b8e3bfd28fa3ae19e04094b8cb8081ba4955610783`
+    - [Opus 5.6 固定评估原始请求与回包](https://github.com/Ikaleio/lm-detector-collections/releases/download/claude-opus-5.6-openrouter-anthropic-default-20261222/holdout-claude-opus-5.6.tar.zst) · SHA-256 `c47dfe3b9989487ab31a2d7c845642ee8d3c08fedf3c9a3430186c7352590427`
+    - [Sonnet 5.6 参考批次与入库收据](https://github.com/Ikaleio/lm-detector-collections/releases/download/claude-sonnet-5.6-openrouter-anthropic-default-20261222/claude-sonnet-5.6-openrouter-anthropic-default-20261222.tar.zst) · SHA-256 `d13b441ba126072301b39dbdb5a28ac6ea93fca51b0fe8f9d4f04992b156c452`
+    - [Sonnet 5.6 固定评估原始请求与回包](https://github.com/Ikaleio/lm-detector-collections/releases/download/claude-sonnet-5.6-openrouter-anthropic-default-20261222/holdout-claude-sonnet-5.6.tar.zst) · SHA-256 `7f9e4c0f5de6a233cf0ea7e51c8f287605ee103531c42638e0059584e8443f6d`
+  </Accordion>
   <Accordion title="2026-12-19 Gemini Helium 补采 108 条 AI Studio 参考" id="2026-12-19-helium-supplement">
     `gemini-helium` 的参考回答从 36 条增至 144 条，全库共 84 个身份、4,069 条回答。沿用原来的 36 道固定挑战再采三轮，通过 OpenRouter 流式 Chat Completions 请求 `google/gemini-helium`，固定 `google-ai-studio`，关闭回退，推理档位为 `low`，输出上限为 8,192 token。四轮均来自 AI Studio。
 
