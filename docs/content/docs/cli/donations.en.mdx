@@ -47,3 +47,5 @@ bun --no-env-file cli/donation/verify.ts donation.tar.zst OWNER/REPO SIGNER_SHA 
 The reviewer needs an authenticated GitHub CLI and tar with Zstandard support. Verification checks the signing workflow and hosted runner before extraction, replays traces, rebuilds a single-model bank from reference samples alone and scores the paired holdouts against the current full detector. The output `review.json` includes baseline hashes and per-group metrics. The official `data/` and `holdout/` stay unchanged.
 
 The attestation binds the archive bytes to a workflow. Model attribution relies on provider reporting and cannot certify the underlying weights. Registration narrows which run to accept but cannot rule out undisclosed runs. The workflow reads authenticated OpenRouter generation records. Independent reviewers compare the signed extracts with the public endpoint without a donor credential.
+
+After a repository rename, pass its current name. The verifier matches the numeric GitHub repository and owner IDs and checks the run URL and embedded caller against the name recorded at signing. This does not cover transfers to a different owner.
