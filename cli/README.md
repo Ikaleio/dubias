@@ -79,7 +79,7 @@ With `--codex-cli`, every challenge uses a fresh `codex exec --json` process in 
 
 On Windows, `--codex-cli` requires an explicit path to the native `codex.exe`; npm `.cmd` shims and bare `codex` command resolution are not supported.
 
-The last `agent_message` is scored. Tool calls, unknown items, errors, nonzero exits, and incomplete turns are rejected. Relaxed mode trims excess integers after completion rather than stopping a stream at the requested count. The timeout covers the whole child process, including Codex's own connection retries. Reports identify `request.transport` as `codex-cli` and save the Codex thread ID as `transportSessionId`; an unobservable `responseModel` is not inferred. The original rollout is under `$CODEX_HOME/sessions/` (default `~/.codex/sessions/`). These results describe the Codex environment and should not be treated as controlled bare-API samples.
+The last `agent_message` is scored. Non-fatal warning items (`type: "error"` with `severity: "warning"`) are ignored; tool calls, unknown items, errors, nonzero exits, and incomplete turns are rejected. Relaxed mode trims excess integers after completion rather than stopping a stream at the requested count. The timeout covers the whole child process, including Codex's own connection retries. Reports identify `request.transport` as `codex-cli` and save the Codex thread ID as `transportSessionId`; an unobservable `responseModel` is not inferred. The original rollout is under `$CODEX_HOME/sessions/` (default `~/.codex/sessions/`). These results describe the Codex environment and should not be treated as controlled bare-API samples.
 
 ## Update notifications
 
