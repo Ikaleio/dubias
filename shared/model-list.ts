@@ -127,7 +127,7 @@ export async function fetchModelList(
     if (error instanceof TypeError) throw coded('API 连接失败，请检查地址和网络', 'network')
     if (error instanceof Error) {
       const codedError = error as CodedError
-      codedError.message = codedError.message.replaceAll(config.apiKey, '[REDACTED]')
+      if (config.apiKey) codedError.message = codedError.message.replaceAll(config.apiKey, '[REDACTED]')
       const details = isObject(codedError.completionDetails) ? codedError.completionDetails : {}
       if (!details.url) codedError.completionDetails = { ...details, url }
       if (typeof details.body === 'string' && config.apiKey) {
