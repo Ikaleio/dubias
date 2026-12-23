@@ -46,7 +46,7 @@ export async function complete(config:ApiConfig,prompt:string|ImagePrompt,system
     if(error instanceof TypeError)throw coded('API 连接失败，请检查地址和网络','network')
     if(error instanceof Error){
       const e=error as CodedError
-      e.message=e.message.replaceAll(config.apiKey,'[REDACTED]')
+      if(config.apiKey)e.message=e.message.replaceAll(config.apiKey,'[REDACTED]')
       throw e
     }
     throw coded('调用失败','network')
