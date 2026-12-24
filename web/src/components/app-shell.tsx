@@ -154,13 +154,23 @@ export function AppShell({ detect }: { detect: ReactNode }) {
       <header className="fp-topbar">
         <div className="fp-topbar-inner">
           <div className="fp-topbar-start">
-            <NavLink to="/" onClick={event => navigatePage(event, '/')} className="fp-brand">
+            <div className="fp-brand relative">
               <img src={brandLogo} alt="" width={32} height={32} className="fp-brand-mark" />
               <span className="fp-brand-text">
-                <span className="fp-brand-title">{t('app.name')}</span>
-                <span className="fp-brand-byline">by Ikaleio</span>
+                {/* Extend the home link over the logo, keeping the byline independently clickable. */}
+                <NavLink to="/" onClick={event => navigatePage(event, '/')} className="fp-brand-title after:absolute after:inset-0">
+                  {t('app.name')}
+                </NavLink>
+                <a
+                  className="fp-brand-byline relative hover:underline underline-offset-2"
+                  href="https://ikale.io/?utm_source=dubias&utm_medium=referral&utm_campaign=byline"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  by Ikaleio
+                </a>
               </span>
-            </NavLink>
+            </div>
             <DetectorProgress />
           </div>
           <nav ref={navRef} className="fp-nav" aria-label={t('app.navigation')}>
