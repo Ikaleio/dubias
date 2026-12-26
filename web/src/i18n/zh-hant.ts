@@ -137,7 +137,7 @@ export const zhHant: Messages = {
     limitsTitle: '如何解讀檢測結果',
     confidence: '信賴度',
     rankingNote: '依演算法比對順序顯示。信賴度是庫內相對機率，所有候選合計 100%，不包含庫外模型。',
-    imageScope: '前 {n} 項候選 · 依據 {samples} 個有效樣本',
+    imageScope: '依據 {samples} 個有效樣本',
     limitsDetail: '本站無法辨識樣本庫中未收錄的模型。測得同名結果可作為支持證據，但不能獨立證明身分；測得其他模型也不能直接斷定模型被替換，因為某些模型的指紋天生相近。本站無法可靠檢驗間歇性替換模型的行為。',
     limitsExamples: '例如，命中 gpt-6-astra/6.1-sol 合併類別後，可搭配鵜鶘、髒 Token 和加密推論等 API 行為補測。GPT 系列測出 gpt-5.6-luna 等其他名稱，可能與中轉有關，也可能與 ChatGPT 訂閱服務端的行為變化有關；僅憑本次檢測無法確定原因。',
     imageSaved: '已儲存圖片',

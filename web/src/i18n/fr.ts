@@ -137,7 +137,7 @@ export const fr: Messages = {
     limitsTitle: 'Comprendre les résultats',
     confidence: 'Confiance',
     rankingNote: 'Ordre de correspondance de l’algorithme. La confiance est une probabilité relative au sein de la bibliothèque ; le total des candidats fait 100 %. Les modèles hors bibliothèque ne sont pas pris en compte.',
-    imageScope: '{n} premiers candidats · sur {samples} échantillons valides',
+    imageScope: 'Sur {samples} échantillons valides',
     limitsDetail: 'Les modèles absents de la bibliothèque de référence ne peuvent pas être identifiés. Un résultat du même nom appuie l’identité sans la prouver ; un autre modèle détecté ne prouve pas une substitution, car certaines empreintes sont naturellement proches. Ce site ne peut pas détecter de façon fiable une substitution intermittente.',
     limitsExamples: 'Par exemple, si la classe fusionnée gpt-6-astra/6.1-sol ressort, complétez par des tests de comportement API : pélican, Token sales, raisonnement chiffré. Un modèle GPT détecté comme gpt-5.6-luna ou un autre nom peut s’expliquer par un relais ou par un changement côté abonnement ChatGPT ; cette seule détection ne permet pas d’en connaître la cause.',
     imageSaved: 'Image enregistrée',
