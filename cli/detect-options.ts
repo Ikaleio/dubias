@@ -32,6 +32,7 @@ export interface DetectOptions extends DetectionOptions {
   image: boolean
   codexCli: boolean
   codexCliPath: string
+  codexStrictConfig: boolean
 }
 
 function parseModels(values: string[] | undefined, envModel: string | undefined): string[] {
@@ -61,14 +62,18 @@ export function parseOptions(args: string[], env = process.env, command: 'detect
     'no-update-check': { type: 'boolean' }, tokenizer: { type: 'boolean' },
     'max-probes': { type: 'string' }, 'tokenizer-bank': { type: 'string' }, image: { type: 'boolean' },
     'codex-cli': { type: 'boolean' }, 'codex-cli-path': { type: 'string' },
+    'no-codex-strict-config': { type: 'boolean' },
   }, strict: true, allowPositionals: false })
   if (values.help) return undefined
   if (standalone) {
-    const unsupported = (['count', 'repeat', 'retries', 'strict', 'bank', 'challenges', 'tokenizer', 'no-update-check', 'image', 'codex-cli', 'codex-cli-path'] as const)
+    const unsupported = (['count', 'repeat', 'retries', 'strict', 'bank', 'challenges', 'tokenizer', 'no-update-check', 'image', 'codex-cli', 'codex-cli-path', 'no-codex-strict-config'] as const)
       .filter(name => values[name] !== undefined)
     if (unsupported.length) throw new Error(`fpd tokenizer does not use ${unsupported.map(name => `--${name}`).join(', ')}. Use fpd detect for number fingerprint detection.`)
   }
   const codexCli = !!values['codex-cli'] || values['codex-cli-path'] !== undefined
+  if (!codexCli && values['no-codex-strict-config']) {
+    throw new Error('--no-codex-strict-config applies only to --codex-cli. Add --codex-cli or --codex-cli-path, or remove --no-codex-strict-config.')
+  }
   if (codexCli && values.input) throw new Error('--codex-cli cannot be combined with --input; it uses local Codex CLI processes for live sampling.')
   if (codexCli) {
     const unsupported = (['api', 'apikey', 'api-key', 'baseurl', 'base-url', 'service-tier', 'no-stream', 'image', 'tokenizer', 'max-probes', 'tokenizer-bank'] as const)
@@ -141,5 +146,6 @@ export function parseOptions(args: string[], env = process.env, command: 'detect
     tokenizer: standalone ? !values.input : !!values.tokenizer, maxProbes, tokenizerBank: values['tokenizer-bank'],
     image: !!values.image, codexCli,
     codexCliPath: (values['codex-cli-path'] ?? env.CODEX_CLI ?? 'codex').trim() || 'codex',
+    codexStrictConfig: !values['no-codex-strict-config'],
   }
 }

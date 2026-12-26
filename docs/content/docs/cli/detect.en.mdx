@@ -50,6 +50,7 @@ npx lmfpd@latest -a cc --tokenizer
 | `-m, --model MODEL` | Model to request. Accepts a comma-separated list or repeated `-m` flags to scan multiple models sequentially | `$MODEL` |
 | `--codex-cli` | Sample through independent local `codex exec` processes instead of a compatible HTTP API | Off |
 | `--codex-cli-path PATH` | Codex executable. Implies `--codex-cli` | `$CODEX_CLI` or `codex` |
+| `--no-codex-strict-config` | Omit `--strict-config` when invoking `codex exec`. Use only with `--codex-cli` | Off (sends `--strict-config`) |
 | `-a, --api TYPE` | `responses`, `chatcompletion` (or `cc`), `message`, or `gemini`. Any prefix works | `responses` |
 | `-e, --effort LEVEL` | Reasoning effort, such as `low` or `high`, or a provider-specific value | Not sent |
 | `-t, --service-tier TIER` | Service tier: `flex`, `default`, `fast`, or `ultrafast`. Any prefix works. Aliases: `slow` (flex), `f` (fast), `uf` (ultrafast), `priority` (fast), `standard` (default) | `default`, not sent |
@@ -77,7 +78,7 @@ For Gemini API, use `--api gemini --baseurl https://generativelanguage.googleapi
 
 ### Codex CLI process sampling
 
-`--codex-cli` uses an installed, logged-in Codex CLI with `exec --json` support. It reads neither an API key nor a base URL. Each challenge starts a new `codex exec` in an empty temporary directory with a read-only sandbox. The prompt arrives unchanged through stdin, and the command explicitly sets `tools.web_search=false`. `--effort` becomes `model_reasoning_effort`. Use `--codex-cli-path` or `CODEX_CLI` to select another executable.
+`--codex-cli` uses an installed, logged-in Codex CLI with `exec --json` support. It reads neither an API key nor a base URL. Each challenge starts a new `codex exec` with `--strict-config` by default in an empty temporary directory with a read-only sandbox. The prompt arrives unchanged through stdin, and the command explicitly sets `tools.web_search=false`. `--effort` becomes `model_reasoning_effort`. Use `--codex-cli-path` or `CODEX_CLI` to select another executable. Pass `--no-codex-strict-config` to omit `--strict-config` when `~/.codex/config.toml` contains fields unrecognized by Codex CLI (such as Codex Desktop-only settings).
 
 The last `agent_message` is the scored reply. Non-fatal warnings (`type: "error"` with `severity: "warning"`) are ignored; tool calls, unknown items, other CLI errors, a nonzero exit, a missing `turn.completed`, or an empty final response fail the sample. Relaxed mode can trim excess integers only after the complete reply arrives. Unlike SSE sampling, it cannot stop as soon as the requested count is reached. `--timeout` covers the whole child process, including Codex's own queueing and connection retries.
 
