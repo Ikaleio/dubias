@@ -79,6 +79,16 @@ The detector ranks candidate models. It cannot determine which reasoning effort 
 
 The library lists each identity once. If it has several effort levels, select a level on the detail page to see its replies and counts. The original challenge numbers stay in place. A per-challenge override takes precedence over the batch setting. “Default” means no explicit effort was sent. “Not recorded” marks missing historical metadata. Multiple request models can share a fingerprint identity. The reply headers then show the requested model as well.
 
+## Detection history
+
+Open **Detection history** next to the mode switch to see the last 50 rounds, newest first. Each entry shows the number of valid replies, the top three candidates and confidence values when available. For API samples, it also shows the requested model, the API address and whether the tokenizer probe was enabled.
+
+Open an entry and select a sample under **Prompts and replies** to read the original prompt and the reply submitted for detection. Prompts remain visible even when no reply was submitted. Older entries without saved text still show their rankings and warnings. Reviewing a result leaves your current inputs intact and runs no new sampling or scoring. If the tokenizer probe finishes after the ranking appears, its report is added to the same entry.
+
+History, including prompts and replies, stays in this browser’s `localStorage`. It is never uploaded and excludes API keys. Exported result JSON omits prompts and reply text.
+
+Use the trash icon to delete one entry. Check the detection mode and time before confirming. **Clear history** shows the total number of entries before you delete them all. Once confirmed, deletion is permanent. Saved API profiles are unaffected.
+
 ## Export
 
 - **PNG image**: generated in a browser Canvas at twice the pixel density. It contains the site name, the date, the top candidate, the top five entries, the number of valid samples, and a note on the limitations, in the current language and theme. It does not contain the API key, the Base URL, the model ID you entered, or the reply text.

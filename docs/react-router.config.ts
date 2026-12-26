@@ -14,7 +14,7 @@ export default {
   ssr: false,
   async prerender({ getStaticPaths }) {
     const pages = new Set<string>()
-    for await (const entry of glob('**/*.mdx', { cwd: 'content/docs' })) pages.add(parseContentFile(entry).path)
+    for await (const entry of glob('**/*.mdx', { cwd: 'content/docs' })) pages.add(parseContentFile(entry.replaceAll('\\', '/')).path)
     const paths = [...getStaticPaths()]
     // Pages missing in one language fall back to the other, so every page exists under every locale.
     for (const path of pages) {

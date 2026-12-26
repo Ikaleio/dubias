@@ -1,6 +1,14 @@
 import type { CodedError, ErrorCode } from '@lmfpd/shared/types'
 import type { I18n } from '@/i18n'
 
+export function redactSecrets(text: string, key: string) {
+  const redacted = key ? text.replaceAll(key, '[REDACTED]') : text
+  return redacted
+    .replace(/\b(?:Bearer|Basic)\s+[^\s"',;]+/gi, '[REDACTED]')
+    .replace(/\bsk-[\w-]+/gi, '[REDACTED]')
+    .replace(/((?:api[_-]?key|authorization|access_token|refresh_token)["']?\s*[:=]\s*["']?)[^\s"',;}]+/gi, '$1[REDACTED]')
+}
+
 const codeKeys: Record<ErrorCode, Parameters<I18n['t']>[0]> = {
   invalid_base_url: 'errors.invalid_base_url',
   aborted: 'errors.aborted',
