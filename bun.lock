@@ -45,6 +45,7 @@
         "@fumadocs/language": "^0.2.7",
         "@lmfpd/shared": "workspace:*",
         "@react-router/node": "^8.4.0",
+        "@tanstack/react-virtual": "^3.14.13",
         "fumadocs-core": "16.15.17",
         "fumadocs-mdx": "15.4.5",
         "fumadocs-openapi": "12.1.0",

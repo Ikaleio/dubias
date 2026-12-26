@@ -1,93 +1,178 @@
 ---
-title: Project structure
-description: What each directory in the Bun workspace does, the shared algorithm modules, and the conventions to follow when you change the code.
-icon: Code
+title: Contribute
+description: Run the project, find the file to change, check your work before you commit, and see how each package is released.
 ---
 
-```files
-.
-├── cli/
-├── web/
-├── shared/
-├── sdk/
-├── data/
-├── docs/
-├── offline/
-├── worker/
-├── api/
-├── package.json
-└── wrangler.jsonc
+All the code is in one repository, [Ikaleio/dubias](https://github.com/Ikaleio/dubias). If you only want to add a model to the reference library, you don't need to change any code. See [Contribute samples](../cli/attested-sampling.mdx).
+
+## Run it
+
+Install [Bun](https://bun.com) 1.5, then run:
+
+```sh
+git clone https://github.com/Ikaleio/dubias.git
+cd dubias
+bun install
+bun run dev
 ```
 
-| Directory | Role |
+Open `http://127.0.0.1:5173` for the detection page. It reloads when you change the code. The local site includes the relay proxy, so "This site's proxy" works right away.
+
+To run the other parts:
+
+| Command | What it does |
 | --- | --- |
-| `cli/` | `fpd` command line tool (Bun + Ink), published as the npm package `lmfpd` |
-| `web/` | Detection website and read-only reference library (React, shadcn/ui, Tailwind CSS) |
-| `shared/` | Challenge, parsing, scoring, live sampling, and tokenizer probe algorithms shared by the website, the CLI, and the TypeScript SDK |
-| `sdk/` | TypeScript, Rust, Go, and Python SDKs and the conformance data the four share. See [SDK](../sdk/index.mdx) |
-| `data/` | Reference data, derived bank, frozen detector, fixed challenges, and tokenizer bank. See [Data files](../reference/data.mdx) |
-| `docs/` | These docs (Fumadocs + React Router, all pages prerendered) |
-| `offline/` | Offline retraining and calibration (TypeScript, in a Node or Bun worker thread) |
-| `worker/` | Single-file Cloudflare Worker API proxy, also used by the same-origin proxy entry points |
-| `api/` | Shared same-origin entry point for Vercel, Cloudflare Pages, and the proxy Worker |
+| `bun run dev:docs` | Previews the docs. Open the address shown in the terminal and add `/docs` |
+| `bun run fpd --help` | Runs the command-line tool from the repository |
+| `bun run dev:worker` | Runs the relay Worker at `http://127.0.0.1:8787`. Enter that address as "Worker URL" on the website to debug it |
 
-## Shared algorithms [#shared]
+## Where to make a change
 
-`shared/` does not depend on React, browser storage, or the outer research directory:
-
-| Module | Role |
+| Directory | Contents |
 | --- | --- |
-| `challenge-browser.js` | Detection challenge generation |
-| `completion-request.ts`, `completion.ts`, `detection.ts` | Request bodies, response parsing, and the website's detection flow |
-| `detect-request.ts`, `detect-run.ts` | Live detection for the CLI and the TypeScript SDK: request endpoints, single samples, and round scoring |
-| `cache-dir.ts` | The `lmfpd` cache directory, which holds the CLI's update check and the SDKs' reference data |
-| `fingerprint-core.js` | Number features and base scoring |
-| `shared-detector.ts` | Frozen ranker and confidence calibration |
-| `detector-codec.ts` | Encodes and decodes the binary detector file `shared_detector.bin`. Shared by the CLI, the website, and the evaluators |
-| `sample-distribution.ts` | Flags anomalous samples whose smallest valid number is at least 200. Used only for interface hints, not for scoring |
-| `palette.ts` | Fingerprint palette: maps a set of replies through a frozen projection to the colors of a 12×12 grid. Display only, not used for scoring. Its parameters, `data/fingerprint_palette.json`, are fitted once by `bun offline/palette.ts` and then frozen |
-| `builder.ts` | Builds the bank offline from reference samples. Rejects samples with an evaluation mark |
-| `tokenizer-bank.ts`, `tokenizer-usage.ts` | Tokenizer bank types and validation, and reading usage from JSON or SSE responses |
-| `tokenizer-posterior.ts`, `tokenizer-probe.ts` | Tokenizer posterior, probe selection, and the probe flow |
-| `privacy.ts`, `types.ts` | Redaction and shared types |
+| `web/` | Detection page and library pages |
+| `cli/` | Command-line tool, including sampling, enrollment and retraining |
+| `shared/` | Code used by the website, the command line and the SDK |
+| `sdk/` | The SDK in four languages |
+| `worker/` | Relay proxy |
+| `api/` | Extra limits and rate limits of this site's proxy |
+| `docs/` | The docs you are reading |
+| `data/` | Reference data and the trained detector |
+| `offline/` | Code that trains the detector |
+| `holdout/` | Prompts and replies for measuring accuracy |
 
-The official data and frozen parameters are in `data/`. The website calls only the detection modules and does not bundle the bank-building entry point.
+Interface text is in `web/src/i18n/`, one file per language, except that Chinese and English share `messages.ts`. Read `web/design.md` before you change the interface.
 
-## Detection website
+The docs are in `docs/content/docs/`. Every page has a Chinese `page.mdx` and an English `page.en.mdx`, and you change both. `checkProxy.mdx` and `relayRequest.mdx` under `reference/proxy-api/` are generated. To change them, edit `worker/openapi.json` and run `bun run --cwd docs openapi`.
 
-`web/src/` contains the detection pages, the read-only sample library, and the interface copy (Simplified Chinese, Traditional Chinese, English, Japanese, French, and Russian). Routing uses the HashRouter of React Router. The interface uses shadcn/ui (Base UI), Tailwind CSS v4, and Framer Motion. The [design spec](./design.mdx) defines the visual primitives and interaction constraints. Colors and brand fonts are in `web/src/tokens.css`, and these docs use the same file.
+### Shared code [#shared]
 
-- `src/i18n/messages.ts` contains the Simplified Chinese and English copy and defines the `Messages` type that all languages share. `zh-hant.ts`, `ja.ts`, `fr.ts`, and `ru.ts` hold the other languages. `LOCALES` in `src/i18n/index.tsx` lists the available languages, and the file provides the language preference, interpolation, and date and number formatting. Update all languages together. Switching the language does not change the algorithm prompts or user answers. Both Chinese interfaces link to the Chinese docs. All other languages link to the English docs.
-- The website has no enrollment feature. It does not merge or rebuild reference data.
-- The interface and docs load Twemoji Country Flags on demand for flag characters, including in Windows browsers. The font loads from the pinned `country-flag-emoji-polyfill@0.1.10` package on jsDelivr, with a self-hosted copy as a fallback if loading fails. The original artwork comes from [Twemoji](https://github.com/twitter/twemoji) and is distributed under CC BY 4.0, with the full license served at `fonts/twemoji-country-flags-LICENSE.txt`.
-- Before the build, `scripts/sync-data.ts` validates and redacts the official data, compresses the reference bank, derived bank, and detector into static zstd chunks, and generates the data manifest.
-- Production builds load the self-hosted Rybbit script configured in `telemetry.json`. When API detection statistics are enabled, each eligible detection sends a `detect` event with the requested model (`model`), the top-ranked model (`top`), and the detection outcome (`outcome`). A confident match also sends `detect-genuine` with the requested model. Both events include `detector_version` (the scoring result’s `model_version.base_sha256`) and `web_commit` (the web build’s short commit ID). Unavailable values use `unknown`. Group by requested model and both version fields, then divide the number of `detect-genuine` events by the number of `detect` events to get the confident match rate.
-- Both API events require all accepted replies to come through this site’s proxy from the same full hostname and requested model. Mixing subdomains suppresses both events, as do manual edits, missing origins, and failures to extract or hash the domain. The browser checks the preference at sampling and dispatch.
-- For reporting, the browser extracts the registrable domain using the ICANN section of the Public Suffix List, ignoring private suffixes. For example, `api.example.co.uk` counts under `example.co.uk` and `a.workers.dev` under `workers.dev`. Both events include `api_host_scope=icann_domain` and `api_host_hash`. The hash is the lowercase hex SHA-256 of the UTF-8 string `dubias:api-host:v1:` followed by the registrable domain. Older events with a hash but no scope used the full hostname. Exclude them when counting distinct registrable domains.
-- A successful copy of the third prompt in manual mode gets one 10% draw per prompt set. The page records an invitation as `manual-poll-view`. Only a completed choice followed by a detection sends `detect-manual`. It includes the self-reported `source` (`codex`, `claude_code`, `antigravity`, `grokbot`, or `other`), expected `model` (`unknown` when unsure), `top`, and `outcome`. “Not an official subscription” dismisses the questions without recording that choice. Source labels do not verify a subscription. Manual events stay separate from the API match rate. All three detection events include the version fields and `used_outputs`, the number of replies accepted by the scorer (0–3).
-- All three detection events include `reasoning_effort`. This describes the requested or self-reported level. The actual upstream effort is unverified. API events use the sampling settings for accepted replies only. Standard levels are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`. An unspecified level is `default`, numeric budgets are `budget`, other custom values are `other`, and differing categories are `mixed`. Manual users who choose Codex and a specific model can optionally report the level. An explicit default is `default`. Skipped, uncertain, and unasked levels are `unknown`. Older builds omit this field.
-- `detect` and `detect-manual` include up to four candidates in the order returned by the detector. Fields `top`, `top2`, `top3`, and `top4` hold model IDs. Each rank has a raw `score1`–`score4` and, when calibrated, a `probability1`–`probability4` in [0, 1]. Unavailable values are omitted. Without a ranking, only the existing `top` status remains. `detect-genuine` does not repeat the ranking. Compare complete results within one detector version and web build. The expected model may be incorrect, so agreement measures consistency with the request, not verified accuracy.
-- The two sponsor links on the detection page are tracked by `slot` (`promo` for the CLI promo bar, `result` for the result section): each appearance sends one `sponsor-view` once at least half of the link is on screen, and each click, middle clicks included, sends `sponsor-click`. Their ratio per `slot` is the click-through rate.
+A change in `shared/` affects the website, the command line and the TypeScript SDK together:
 
-## These docs
-
-`docs/` is a React Router SPA. It declares its content collections with the macro API of Fumadocs MDX. Pages are stored in pairs, as `page.mdx` (Chinese) and `page.en.mdx` (English). A page without an English file falls back to Chinese on the English site. Links in pages are written as relative paths to content files (for example `../cli/detect.mdx#options`), and the build resolves them to URLs in the current language.
-
-Run `bun run dev:docs` for local development. `vite.config.ts` scans shared component dependencies from `app/root.tsx` and pre-bundles Fumadocs' internal client dependencies through `optimizeDeps.include`. After upgrading Fumadocs or adding an internal client dependency, check page interactions on a cold start. Add any missed dependency to this list: a second pre-bundling pass at runtime can mix React runtime exports and prevent hydration.
-
-| File | Purpose |
+| What to change | File |
 | --- | --- |
-| `site.config.ts` | Path prefix `DOCS_BASE` (`/docs` by default) and public origin `SITE_ORIGIN` (`https://lm.ikale.io` by default) |
-| `source.config.ts` | Global MDX plugins: math, Mermaid, file trees, and steps |
-| `app/lib/source.ts` | Content collections, page tree, and `llms.txt` |
-| `app/routes/*.ts(x)` | Pages, search index, Markdown versions, and Open Graph images |
-| `scripts/generate-openapi.ts` | Generates the [Proxy API](../reference/proxy-api/index.mdx) pages from `worker/openapi.json` |
+| Wording and languages of the prompts | `challenge-browser.js` |
+| Reading numbers from a reply | `fingerprint-core.js` |
+| Ranking, confidence and the "not like a model" check | `shared-detector.ts`, `positional.ts`, `rerank.ts` |
+| Request headers and bodies for each protocol | `completion-request.ts` |
+| How the website reads API replies | `detection.ts`, `completion.ts` |
+| Requests and rounds in the command line and SDK | `detect-request.ts`, `detect-run.ts` |
+| Tokenizer probe | `tokenizer-*.ts` |
+| Model lists | `model-list.ts` |
+| Reference data format and the statistics built at enrollment | `reference.ts`, `builder.ts` |
 
-## Conventions
+The Rust, Go and Python SDKs have their own implementations of ranking and requests. If you change how numbers are read, how replies are ranked or what is requested, make the same change in all three. Then use `sdk:check`, described below, to compare the results.
 
-- Use Bun to manage dependencies and run TypeScript. The product build does not depend on files outside the repository. Configuration, lock files, and deployment entry points are all in the root directory.
-- `web/` provides only the detection and read-only reference library pages. Sampling is in `cli/`, algorithms are in `shared/`, and data is in `data/`.
-- Do not add test files. After a change, run `bun run typecheck` and `bun run build`.
-- Numeric versions in reference bank model labels use a decimal point (for example `claude-opus-5.5`). The display and reference label of `claude-haiku-4-5-20251001` is always `claude-haiku-4.5`. API request models and raw sampling evidence keep the original upstream values.
-- Do not call model APIs automatically. Send requests only when the user asks to collect samples from an upstream or to detect it.
-- Evaluation samples must not enter the reference bank, the model centroids, or the calibration. Sampling records keep failures and earlier attempts.
+After changing `rerank-kernel.rs`, run `bun sdk/scripts/build-rerank.ts` to regenerate `rerank-wasm.ts`. It needs Rust with the `wasm32-unknown-unknown` target.
+
+## Before you commit
+
+Always run:
+
+```sh
+bun run typecheck
+bun run build
+```
+
+Then add the checks for what you changed:
+
+| You changed | Also run |
+| --- | --- |
+| Ranking code | `bun run holdout:evaluate`, then read `holdout/report/latest.md` to see whether accuracy dropped |
+| An SDK, or shared code for prompts, reading numbers, ranking or requests | `bun run sdk:generate`, then `bun run sdk:check`. This needs Rust, Go and uv |
+| Reference data in `data/` | The same two commands |
+
+None of these commands calls a model API. `holdout:collect` does, and your API bills you for it. Use it only to collect new evaluation replies.
+
+Never add the replies in `holdout/` to the reference library or use them for training. The accuracy report would no longer mean anything.
+
+If users can see your change, update the Chinese and English docs in the same pull request.
+
+## Release [#release]
+
+These steps need maintainer access to the repository.
+
+| What | How to trigger it |
+| --- | --- |
+| Command line, `lmfpd` | Published when a change lands on `main`. The version comes from the time |
+| SDK data package, `lmfpd-data` | Published when reference data lands on `main`, and skipped if the content is the same |
+| SDKs in four languages | Push a tag that starts with `sdk/v` |
+| Website | `bun run build`, then `bun run deploy:pages` |
+| This site's proxy | `bun run deploy:proxy` |
+
+An SDK release takes three steps:
+
+<Steps>
+<Step>
+
+### Set the version
+
+Set the same version in `sdk/rust/Cargo.toml`, `sdk/python/pyproject.toml` and `sdk/ts/package.json`, and update their lockfiles. The release stops if either of the first two doesn't match the tag.
+
+</Step>
+<Step>
+
+### Check and merge
+
+Run `bun run sdk:check`. When it passes, merge into `main`.
+
+</Step>
+<Step>
+
+### Push the tag
+
+```sh
+git tag sdk/v0.5.0
+git push origin sdk/v0.5.0
+```
+
+</Step>
+</Steps>
+
+The workflow repeats the checks, publishes to npm (`lmfpd-sdk`), crates.io and PyPI (both `lmfpd`), and tags the Go module as `sdk/go/v0.5.0`. If it fails partway, run it again. It skips whatever is already published.
+
+When a pull request changes the attested sampling workflow, its platforms or the fixed prompts, don't squash or rebase it. The contributors' template points to a specific commit on `main`, and signatures can't be verified if that commit is missing from the history.
+
+## Statistics events the website sends [#telemetry]
+
+This section lists what the website sends, so that you can compare it with the code. To turn it off, see [What the website records](../web/connection.mdx#statistics).
+
+Only the built site loads the statistics script. `bun run dev` doesn't. The script address is in `web/telemetry.json`, and the code that sends events is in `web/src/lib/telemetry.ts`.
+
+| Event | When it is sent |
+| --- | --- |
+| `detect` | An API test produced a result, and all valid replies came through this site's proxy |
+| `detect-genuine` | Same as above, and the top model is the one you selected, with a confidence of at least 75% |
+| `detect-manual` | You pasted replies by hand and answered the short poll "Which app are you using?" |
+| `manual-poll-view` | That poll was shown |
+| `sponsor-view`, `sponsor-click` | At least half of the sponsor link was visible, or it was clicked |
+
+With "Help improve model fingerprint statistics" turned off, the first four are never sent. With "Direct" or "Own Worker", `detect` and `detect-genuine` are not sent. They are also not sent if you edited a reply by hand, or changed the API or the model partway.
+
+`detect` has these fields:
+
+| Field | Content |
+| --- | --- |
+| `model` | The model name you entered, without the part before `/` |
+| `top`, `top2` to `top4` | The top four models |
+| `score1` to `score4` | Their scores |
+| `probability1` to `probability4` | Their confidence, sent only if there is one |
+| `outcome` | `match`, `mismatch`, `low`, `not_model` or `unscorable` |
+| `used_outputs` | Number of valid replies |
+| `reasoning_effort` | Reasoning effort. Any other value you typed is sent only as `other`, and a number as `budget` |
+| `detector_version`, `web_commit` | Versions of the detector and the website |
+| `api_host_hash` | SHA-256 of the API's main domain, without subdomains |
+| `api_host_scope` | Always `icann_domain` |
+
+The method behind `api_host_hash` is public, so anyone who knows a domain can compute its hash and compare. The hash avoids sending the domain as text, but it doesn't make a well-known domain anonymous.
+
+Fields of the other events:
+
+| Event | Fields |
+| --- | --- |
+| `detect-genuine` | `model`, `used_outputs`, `reasoning_effort`, `detector_version`, `web_commit`, `api_host_hash`, `api_host_scope` |
+| `detect-manual` | The same as `detect` without the two `api_host_` fields, plus `source`, the app you selected. `outcome` can also be `unknown` |
+| `manual-poll-view` | `web_commit` |
+| `sponsor-view`, `sponsor-click` | `slot`, the position of the link on the page |
+
+The script itself also records page visits, clicks on external links and clicks on buttons, with the page address, the referrer, the browser language and the screen size. This is configured in the statistics service, so you won't find it in the repository.

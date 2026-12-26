@@ -1,494 +1,109 @@
 ---
-title: Data files
-description: The official reference samples, derived fingerprint bank, frozen detector, fixed challenges, and tokenizer bank in the data/ directory, and their change log.
-icon: Database
+title: Reference data
+description: The data files and which ones you can edit, the fields of a sample batch, and how to download and verify the original records.
 ---
 
-`data/` holds the official reference samples, the derived fingerprint bank, the frozen detector parameters, the fixed sampling challenges, and the tokenizer bank of the tokenizer probe.
+All the data Dubias compares against is in the [`data/`](https://github.com/Ikaleio/dubias/tree/main/data) directory of the repository. If you only want to know whether a model is in the library, searching the [library](https://lm.ikale.io/#/library) is faster. To see how a batch of samples was collected, go to [download and verify](#batches).
 
-```files
-data
-├── unified_reference.jsonl
-├── unified_bank.json
-├── shared_detector.bin
-├── enrollment-suite.json
-├── tokenizer_bank.json
-├── fingerprint_palette.json
-└── collections
-    └── README.md
+## The files
+
+| File | Content | Made by | Can you edit it? |
+| --- | --- | --- | --- |
+| `enrollment-suite.json` | The 36 fixed prompts used to collect reference samples. | Part of the repository | No. All models answer the same prompts. If the prompts change, the answers can no longer be compared. |
+| `unified_reference.jsonl` | The full text of every reference reply, one batch per line. | `fpd enroll` appends to it | No. `unified_bank.json` stores its SHA-256, so enrolling and retraining fail after an edit. |
+| `unified_bank.json` | Statistics calculated from the replies, including how often each model writes each number. | `fpd enroll` rebuilds it | No. |
+| `shared_detector.bin` | The trained ranking and confidence parameters that score a test. | `fpd retrain` | No. |
+| `tokenizer_bank.json` | Test texts, token counts and model names for the [tokenizer probe](../principles/tokenizer.mdx). | The `llm-tokenizer-fingerprint` tool, outside this repository | Only `api_models` and `aliases`, to add model names. Carry your edits over when the file is generated again. |
+| `fingerprint_palette.json` | Colors for the fingerprint images in the library. It does not affect results. | `bun offline/palette.ts` | No. Recalculating it changes the colors of every model. |
+| `collections/` | Batches you collected on this computer. Git ignores them. | `fpd sample` | No. Enrolling checks every reply against its original record. |
+
+To add a model, follow [build your own reference library](../cli/sampling.mdx): sample, enroll, retrain. The files update themselves along the way.
+
+The `holdout/` directory of the repository holds the prompts and replies of the [fixed evaluation](../principles/ranking.mdx#evaluation). Do not add them to the reference library, or the evaluation scores will be too high.
+
+## Fields of a reference batch
+
+Each line of `unified_reference.jsonl` is one collection run, with its replies in `samples`. This command shows which channels a model's samples came from and which reasoning effort they used:
+
+```sh
+jq -r 'select(.model.id == "kimi-k3.2-flash")
+  | [.id, .source.channel, .request.reasoning_effort, (.samples | length)]
+  | @tsv' data/unified_reference.jsonl
 ```
 
-| File | Content |
-| --- | --- |
-| `unified_reference.jsonl` | Reference batches. Each line holds one version-1 batch: the model, channel, and call settings are shared, and the answers are in the `samples` array |
-| `unified_bank.json` | Statistics derived from the reference batches |
-| `shared_detector.bin` | Frozen ranker and calibration parameters, bound to the reference data by SHA-256. A JSON header plus float32 values, written by `fpd retrain` and read through `shared/detector-codec.ts` |
-| `enrollment-suite.json` | The 36 fixed sampling challenges. This file is sampling input, not reference answers |
-| `tokenizer_bank.json` | Tokenizer bank: probe texts, per-class counts, and model mappings for the tokenizer probe |
-| `fingerprint_palette.json` | Frozen parameters of the fingerprint palette: the standardization of the positional features, the projection and scaling of 24 discriminant coordinates, and the color and tone fields. Fitted once from the reference data by `bun offline/palette.ts`, which records the reference hash and model list it used. Display only on the website; not used for scoring |
-| `collections/README.md` | [Archive index](https://github.com/Ikaleio/dubias-collections#batches) for sampling requests, attempts, and provenance checks |
+Some details of early, imported records are no longer known. Those fields are `null`.
 
-Raw collection evidence is published by batch in the [collection archive](https://github.com/Ikaleio/dubias-collections). The [initial index](https://github.com/Ikaleio/dubias-collections/blob/36faad98930db97d97d04ae3df9e65d307bc843c/index.json) records each download URL and SHA-256. Extract a batch from the checkout root to restore its original `data/collections/<batch>/` path. Earlier reference rows remain available in Git history. When a closed model shows a reproducible fingerprint change under the same name, the active bank uses the latest verified reference batch. The local research archive keeps the earlier references and their independent evaluation answers for historical replay. For the fields of batches and samples, see [Sampling and resuming](../cli/sampling.mdx#batch-format).
-
-## Maintenance rules
-
-- `fpd sample`, `fpd enroll DIR`, and `fpd retrain --data-dir DIR` can all run outside the repository. Enrollment validates complete batches and raw evidence, deduplicates by identity, requested model, effective reasoning effort, channel, condition, challenge, and text, and rebuilds the derived bank. Retraining fits the ranker and the confidence calibration offline from the target reference bank. If nested calibration fails, `shared_detector.bin` is not replaced. Neither command keeps backups of previous versions.
-- The data bundled with the CLI is read-only. The maintenance destination must be specified explicitly, or confirmed after the CLI detects this repository during interactive enrollment.
-- Publish new raw collection evidence to the archive repository. Include the versioned download URL and SHA-256 in the enrollment PR.
-- The fixed evaluation set lives in the repository's `holdout/` directory and must not be added to the reference bank, the model centroids, or the calibration. Its raw requests and responses are published to the archive repository like the collection evidence, not committed here.
-- Enrollment and retraining leave `fingerprint_palette.json` unchanged. New models get their palettes from the frozen projection, and an existing model's colors change only when its own reference answers change. Refitting requires `bun offline/palette.ts --refit` and changes the colors of every model.
-- The website build writes redacted data to `web/public/data/`. That directory is a build output and must not be maintained as a second official bank.
-
-## Tokenizer bank
-
-`tokenizer_bank.json` is generated offline from 290 open tokenizers by `token-fp export-api-bank` of the tokenizer archive tool llm-tokenizer-fingerprint. It is independent of the reference samples. An update replaces the whole file directly and does not go through `fpd enroll`.
+### Batch
 
 | Field | Content |
 | --- | --- |
-| `schema` | Always `tokenizer-bank-v1` |
-| `source` | Generating tool, tokenizer count, and candidate text count. `archive_manifest_sha256` records the hash of the archive manifest used, and `excluded` lists the repositories that were not exported because their archived files are untrusted, with the reasons |
-| `wrapper` | The fixed prefix and suffix of every request: `prefix` and `suffix` |
-| `probes` | ID, category, and text of each probe text |
-| `classes` | Lab, series, members, and aliases of each tokenizer class, and its count difference for each probe text in `counts`. When members disagree, `alternatives` lists their values separately |
-| `api_models` | Mapping from vendor models to tokenizer classes. A `class` of `null` means the vendor has not published its tokenizer |
-
-Tokenizer classes are grouped by authoring lab and series. Tokenizers with identical counts form one class, and classes of one lineage that differ on only a few texts are merged. For the full list of classes, see [How the tokenizer probe works](../principles/tokenizer.mdx#classes).
-
-## Change log
-
-<Accordions type="multiple">
-  <Accordion title="2026-12-22 Added 36 max-effort references for Kimi K3.2 Flash" id="2026-12-22-kimi-k3-2-max">
-    The bank now contains 4,285 answers across 89 identities. The original 36 low-effort references for `kimi-k3.2-flash` were retained alongside 36 new answers to the same challenges and system prompts. Streaming Chat Completions used the official Kimi Code subscription channel (`kimi-code-subscription`), `reasoning_effort=max` and an 8,192-token output limit. The requested and returned model ID was `k3.2-flash`.
-
-    All 36 answers finished naturally on the first attempt and were enrolled, with no failures, truncations or duplicate answers. Of these, 34 matched the requested count. Challenge 27 exceeded it by eight integers and challenge 29 fell short by one. Over the prefixes used for scoring, the mean share of repeated integers fell from 13.64% at low effort to 1.47% at max effort, with decreases on 35 of 36 challenges.
-
-    Replaying the original two independent groups per effort level kept K3.2 Flash in first place throughout. At max effort, closed-set confidence rose from 41.30% and 53.73% to 99.94% and 99.97%. The leads over the runners-up grew from 0.239 and 0.120 to 2.113 and 2.107. At low effort, confidence rose from 99.81% and 99.49% to 99.96% and 99.85%, with leads up from 1.803 and 1.673 to 2.223 and 1.899.
-
-    A separate comparison held out each of the 12 environments across all models. In each fold, rankers trained with low-effort references alone or with both settings scored the same held-out answers. Max-effort hits rose from 8/12 to 12/12. All four previous misses favored DeepSeek V4.1 Flash 1214. The mean lead rose from 0.426 to 1.978. Low effort held at 12/12. Nested validation across the bank gave 1,327/1,405 top-1 hits, temperature τ of 4.301, binary NLL of 0.1324, ECE of 0.0130 and AUC of 0.9298.
-
-    The fixed holdout reused the same answers, covering 178/180 groups and 534/540 answers with 166 correct groups. Only GPT-5.4 group 2 changed its first choice, from DeepSeek V4.1 Flash 1214 to Kimi K3.2 Flash (80.10%). GPT-5.4 fell from second to fourth. Top-3 hits fell from 175 to 174 complete groups. Holdout binary NLL rose from 0.1480 to 0.1539 and ECE rose from 0.0477 to 0.0533.
-
-    - [Max-effort reference batch and enrollment receipt](https://github.com/Ikaleio/dubias-collections/releases/download/kimi-k3.2-flash-kimi-code-subscription-max-20261222/kimi-k3.2-flash-kimi-code-subscription-max-20261222.tar.zst) · SHA-256 `022865e2580be8b4a45b6fd177abf53738745b192950757430dc95772d580909`
-    - [Reused low- and max-effort holdout answers](https://github.com/Ikaleio/dubias-collections/releases/download/kimi-k3.2-flash-kimi-code-subscription-low-20261222/holdout-kimi-k3.2-flash.tar.zst) · SHA-256 `79e32d186c60f8eaa7d3bfe229e5bc658a1b28c09c77a05e44c27748bf9fb5da`
-  </Accordion>
-  <Accordion title="2026-12-22 Added Kimi K3.2 Flash" id="2026-12-22-kimi-k3-2-flash">
-    Added 36 reference answers for `kimi-k3.2-flash`, bringing the bank to 4,249 answers across 89 identities. Both reference and holdout requests used the official Kimi Code subscription channel (`kimi-code-subscription`) via streaming Chat Completions at `https://api.kimi.com/coding/v1/chat/completions`. The requested and returned model ID was `k3.2-flash`. The reference batch used `reasoning_effort=low` with an 8,192-token output limit.
-
-    Five early requests returned HTTP 400 because the API did not recognize the model ID. Two were in the main batch. The other three used Responses and Messages in China and Chat Completions on the international endpoint. Once the model appeared in the official API list, sampling resumed on the same challenges. Eight attempts across five challenges yielded too few valid integers. All attempts were retained and the first valid answer per challenge was selected. Of the 36 answers, 26 finished naturally and ten were capped at 500 integers and retained. One matched the requested count, nine fell short and 26 exceeded it. Scoring uses at most the requested count and the bank keeps the collected text.
-
-    Nested validation gave 1,313/1,393 top-1 hits, including 12/12 for K3.2 Flash. Temperature τ was 4.277, binary NLL 0.1341, ECE 0.0120 and AUC 0.9313. Replaying the same 176 previously complete groups kept 164 correct. Only GPT-5.4 group 2 changed its first choice, from DeepSeek V4.1 Flash 1017 to 1214. Both were incorrect. The updated holdout covers 178/180 groups and 534/540 answers, with 166 correct groups.
-
-    The fixed holdout used `low` for two groups of three. A separate `max` run used the same model, endpoint, prompts and output limit. Both sets were excluded from training and calibration. Five low-effort attempts had too few valid integers. Of the six accepted answers, three ended naturally and three were capped at the requested count. One max-effort attempt hit the output limit and succeeded on retry. All six accepted max-effort answers ended naturally.
-
-    The frozen detector ranked K3.2 Flash first in both groups at both settings. From `low` to `max`, closed-set confidence fell from 99.81% to 41.30% and from 99.49% to 53.73%. The leads over the runners-up shrank from 1.803 to 0.239 and from 1.673 to 0.120. Mean distances to the model’s own references in the nearest-neighbor branch changed from 1.768 to 1.776 and from 1.772 to 1.749. DeepSeek V4.1 Flash and its 1214 variant ranked second at max effort. The comparison covers only two groups.
-
-    - [Reference batch, enrollment receipt and early attempts](https://github.com/Ikaleio/dubias-collections/releases/download/kimi-k3.2-flash-kimi-code-subscription-low-20261222/kimi-k3.2-flash-kimi-code-subscription-low-20261222.tar.zst) · SHA-256 `952b19c2c7c43ebe17d0854da49b4809b2fae4022e113bd53fab318d1838f3c7`
-    - [Fixed holdout and cross-effort evidence](https://github.com/Ikaleio/dubias-collections/releases/download/kimi-k3.2-flash-kimi-code-subscription-low-20261222/holdout-kimi-k3.2-flash.tar.zst) · SHA-256 `79e32d186c60f8eaa7d3bfe229e5bc658a1b28c09c77a05e44c27748bf9fb5da`
-  </Accordion>
-  <Accordion title="2026-12-22 Added Mistral 5 Flash and Nano" id="2026-12-22-mistral-5">
-    Added 36 reference answers each for `mistral-5-flash` and `mistral-5-nano`, bringing the bank to 4,213 answers across 88 identities. Both reference and holdout requests used `mistralai/mistral-5-flash` and `mistralai/mistral-5-nano` via streaming Chat Completions on OpenRouter, with `mistral/zdr` pinned, fallback disabled, low reasoning effort and an 8,192-token output limit. The reference requests used `reasoning_effort` and the holdout requests used `reasoning.effort`.
-
-    All 36 Flash references passed on the first attempt. Nano hit the output limit seven times across five challenges. Retries used the same prompts and effort, with challenge 20 passing on attempt four. The first valid answer for each challenge entered the bank. All 72 ended naturally, with no duplicates, accepted truncations or manual selections. Flash matched the requested count 31 times, fell short three times and exceeded it twice. Nano matched 35 times and exceeded it once. The bank retains the original text and scoring uses at most the requested count.
-
-    The reference archives also contain the earlier default-effort batches, excluded from training and calibration. Each model produced 29 valid answers before the switch to low effort. Flash had one attempt at the output limit and four interruptions. Nano had 14 attempts at the limit and three interruptions.
-
-    The separate holdout contains six answers per model. Five Flash answers ended naturally and one was capped at the requested count and retained. One other Flash attempt reached the output limit. All six accepted Nano answers ended naturally. Seven other Nano attempts hit the output limit and two contained too few valid integers. The archives retain all failed attempts.
-
-    On the same answers, all 172 previously complete groups kept their first choice, with 160 correct. Both new models ranked first in both groups. Closed-set confidence was 99.97% and 99.56% for Flash and 99.94% and 99.998% for Nano. The holdout now covers 176/178 groups and 528/534 answers, with 164 correct groups. Nested validation gave 1,302/1,381 top-1 hits, including 12/12 for each new model. Temperature τ was 4.302, binary NLL 0.1346, ECE 0.0118 and AUC 0.9300.
-
-    - [Flash references, receipt and earlier default batch](https://github.com/Ikaleio/dubias-collections/releases/download/mistral-5-flash-openrouter-mistral-zdr-low-20261222/mistral-5-flash-openrouter-mistral-zdr-low-20261222.tar.zst) · SHA-256 `1d14a577249c12b4f1de03dc991e980a4a14ecee9d7063d064c1ae3e83adc29d`
-    - [Flash holdout requests and responses](https://github.com/Ikaleio/dubias-collections/releases/download/mistral-5-flash-openrouter-mistral-zdr-low-20261222/holdout-mistral-5-flash.tar.zst) · SHA-256 `76537114a42e64b95909824822898d4c3a01957a9a285267badea5e310756fd1`
-    - [Nano references, receipt and earlier default batch](https://github.com/Ikaleio/dubias-collections/releases/download/mistral-5-nano-openrouter-mistral-zdr-low-20261222/mistral-5-nano-openrouter-mistral-zdr-low-20261222.tar.zst) · SHA-256 `00ee09b055240924de9a159d35ed2b0046649520250e9d1b41cfea6af6437cef`
-    - [Nano holdout requests and responses](https://github.com/Ikaleio/dubias-collections/releases/download/mistral-5-nano-openrouter-mistral-zdr-low-20261222/holdout-mistral-5-nano.tar.zst) · SHA-256 `6b29f881370be66fd3adeee92b952cfb2a2d6762de75c3918cb96b57ee04a5f3`
-  </Accordion>
-  <Accordion title="2026-12-22 Added Claude Opus 5.6 and Sonnet 5.6" id="2026-12-22-claude-5-6">
-    Added 36 reference answers each for `claude-opus-5.6` and `claude-sonnet-5.6`, bringing the bank to 4,141 answers across 86 identities. Both reference and holdout requests used `anthropic/claude-opus-5.6` and `anthropic/claude-sonnet-5.6` via streaming Messages on OpenRouter, with `openrouter/anthropic` pinned, fallback disabled, default reasoning and an 8,192-token output limit. All 84 requests passed on the first attempt. Every response reported Anthropic and the requested model.
-
-    All 72 reference answers ended naturally, with no failures, truncations, duplicates or manual selections. Three Opus answers matched the requested count, 32 exceeded it and one fell short. For Sonnet the counts were 18, five and 13 respectively. The bank retains the original text and scoring uses at most the requested count. Of the 12 separate holdout answers, all six Sonnet answers and one Opus answer ended naturally. The collector stopped the other five Opus streams at the requested count and retained the capped answers.
-
-    On the same answers, all 168 previously complete groups kept their first choice, with 156 correct. Both new models ranked first in both of their groups. Closed-set confidence was 99.67% and 99.98% for Opus and 97.31% and 99.99% for Sonnet. The holdout now covers 172/174 groups and 516/522 answers, with 160 correct groups. Two groups per model provide a regression check only.
-
-    Nested validation after retraining gave 1,277/1,357 top-1 hits, including 12/12 for each new model. Temperature τ was 4.316, binary NLL 0.1371, ECE 0.0123 and AUC 0.9300.
-
-    - [Opus 5.6 reference batch and enrollment receipt](https://github.com/Ikaleio/dubias-collections/releases/download/claude-opus-5.6-openrouter-anthropic-default-20261222/claude-opus-5.6-openrouter-anthropic-default-20261222.tar.zst) · SHA-256 `f4904a544c7a7b3b926127b8e3bfd28fa3ae19e04094b8cb8081ba4955610783`
-    - [Opus 5.6 holdout requests and responses](https://github.com/Ikaleio/dubias-collections/releases/download/claude-opus-5.6-openrouter-anthropic-default-20261222/holdout-claude-opus-5.6.tar.zst) · SHA-256 `c47dfe3b9989487ab31a2d7c845642ee8d3c08fedf3c9a3430186c7352590427`
-    - [Sonnet 5.6 reference batch and enrollment receipt](https://github.com/Ikaleio/dubias-collections/releases/download/claude-sonnet-5.6-openrouter-anthropic-default-20261222/claude-sonnet-5.6-openrouter-anthropic-default-20261222.tar.zst) · SHA-256 `d13b441ba126072301b39dbdb5a28ac6ea93fca51b0fe8f9d4f04992b156c452`
-    - [Sonnet 5.6 holdout requests and responses](https://github.com/Ikaleio/dubias-collections/releases/download/claude-sonnet-5.6-openrouter-anthropic-default-20261222/holdout-claude-sonnet-5.6.tar.zst) · SHA-256 `7f9e4c0f5de6a233cf0ea7e51c8f287605ee103531c42638e0059584e8443f6d`
-  </Accordion>
-  <Accordion title="2026-12-19 Added 108 AI Studio references for Gemini Helium" id="2026-12-19-helium-supplement">
-    The reference count for `gemini-helium` rose from 36 to 144. The bank now contains 4,069 answers across 84 identities. Three more rounds used the same 36 challenges and requested `google/gemini-helium` via OpenRouter streaming Chat Completions, with `google-ai-studio` pinned, fallback disabled, low reasoning effort and an 8,192-token limit. All four rounds came from AI Studio.
-
-    All 108 new answers passed on the first attempt. There were no failures, duplicates or manual selections. The collector retained 107 natural completions and one answer capped at 500 integers (round 4, challenge 14). Of the 108 answers, 98 matched the requested count, four fell short by one and six exceeded it, including the capped answer. Scoring uses at most the requested count and the reference retains the collected text.
-
-    Both fits evaluated the same 48 Helium groups, excluding every model and batch in the evaluation environment from training. First-choice hits rose from 32 to 44. The original 12 groups improved from 5 to 10 hits and the new 36 from 27 to 34. Neon took two of the remaining groups, Hydrogen one and Argon one. Among the four earlier models with 48 groups each, Argon fell from 38 to 37 hits. Carbon, Hydrogen and Neon held at 43, 45 and 48.
-
-    The fixed holdout retained the same answers and covered 168/170 groups and 504/510 answers. All complete groups kept their first choice, with 156 correct. Both Helium groups ranked first. Closed-set confidence rose from 64.78% to 98.21% and from 78.66% to 99.47%. Nested validation yielded 1,253/1,333 Top-1 hits, τ 4.307, binary NLL 0.1401, ECE 0.0120 and AUC 0.9281.
-
-    - [Reference rounds 2 through 4 and enrollment receipts](https://github.com/Ikaleio/dubias-collections/releases/download/gemini-helium-openrouter-google-ai-studio-low-20261219-r2-r4/gemini-helium-openrouter-google-ai-studio-low-20261219-r2-r4.tar.zst) · SHA-256 `28ef43f40b08a11f150b26345cac0fa71da6107b932ebd4b2d336ac81da522b8`
-    - [Unchanged fixed holdout traces](https://github.com/Ikaleio/dubias-collections/releases/download/gemini-helium-openrouter-google-ai-studio-low-20261219/holdout-gemini-helium.tar.zst) · SHA-256 `b827f4334cbcdebfbe02f274827b9c75f10fa53d407ea0dd3abac136a719457d`
-  </Accordion>
-  <Accordion title="2026-12-19 Reference counts and sequence transitions" id="2026-12-19-transitions">
-    All 3,961 reference answers from the Helium enrollment remain unchanged. Every identity uses the same [ranking and calibration](../principles/ranking.mdx) algorithm. Both discriminants correct for centroid estimation noise using training sample counts. Shortlist feature normalization gives each candidate equal total weight. The linear kernel adds 249 statistics for lagged transitions, consecutive triples, step sizes and reversals.
-
-    The original algorithm ranked 1,212 of 1,297 held-out reference groups correctly. The intercept correction alone gave 1,213 hits. Adding equal-weight normalization gave 1,212 and adding the transition features gave 1,215. Helium improved from 3/12 to 5/12 at the first step. It finished in the top three in all 12 groups, with three first choices going to Neon, three to Hydrogen and one to Argon. Among the four earlier models with 48 groups each, Carbon rose from 42 to 43 hits. Argon, Hydrogen and Neon held at 38, 45 and 48.
-
-    On the same fixed holdout answers, first-choice hits rose from 155 to 156 with 168/170 groups and 504/510 answers complete. Helium group 1 switched from Neon to Helium. The two Helium groups scored 64.78% and 78.66% closed-set confidence. All eight groups for the four earlier models remained correct. GPT-5.4 group 2 switched from DeepSeek V4.1 Flash 1214 to 1017 and remained incorrect. Holdout binary NLL rose from 0.1590 to 0.1595 and ECE from 0.0396 to 0.0470.
-
-    Nested validation yielded 1,215/1,297 Top-1 hits, τ 4.094, binary NLL 0.1402, ECE 0.0109 and AUC 0.9329. Older clients retain their respective scoring methods and calibration temperatures. The fixed holdout and reference folds are separate regression comparisons.
-  </Accordion>
-  <Accordion title="2026-12-19 Gemini Helium" id="2026-12-19-gemini-helium">
-    Added 36 reference answers for `gemini-helium`, bringing the bank to 3,961 answers across 84 identities. Both the reference and holdout batches requested `google/gemini-helium` via streaming Chat Completions on OpenRouter with `google-ai-studio` pinned, fallback disabled, low reasoning effort and an 8,192-token limit. The first request pinned to `google-vertex/us` returned HTTP 404. OpenRouter listed only Google AI Studio at collection time, so the bank has no Vertex answers for Helium.
-
-    All 36 reference answers ended naturally. Challenges 5 and 8 returned HTTP 429 on the first attempt and succeeded on retry with the same prompts. Challenges 17 and 22 returned three and one extra integers respectively. The reference retains the full text and scoring uses the requested first 319 and 296 integers. All six holdout answers passed on the first attempt. Five ended naturally and the collector capped the first answer in group 1 at the requested 322 integers. No answers were selected manually. The public archive redacts the account ID in both 429 responses.
-
-    After retraining the December 17 ranker, all 166 previously complete groups kept their first choice, with 154 correct. Only GPT-5.4 group 2 changed its true-label rank, moving from fourth to third. Helium group 1 ranked Neon first (37.02%) and Helium second (29.98%). Group 2 ranked Helium first (52.36%). Coverage reached 168/170 groups and 504/510 answers, with 155 correct groups.
-
-    Nested validation yielded 1,212/1,297 Top-1 hits, τ 3.935, binary NLL 0.1410, ECE 0.0077 and AUC 0.9358. Only three of the 12 held-out Helium groups ranked first. Four went to Neon, four to Hydrogen and one to Argon.
-
-    - [Reference batch, enrollment receipt and Vertex request](https://github.com/Ikaleio/dubias-collections/releases/download/gemini-helium-openrouter-google-ai-studio-low-20261219/gemini-helium-openrouter-google-ai-studio-low-20261219.tar.zst) · SHA-256 `32cd230a97f6dbcfd6fb465e9e4b631db4160cb9b7ef0324ad4229f6d4caa865`
-    - [Fixed holdout traces](https://github.com/Ikaleio/dubias-collections/releases/download/gemini-helium-openrouter-google-ai-studio-low-20261219/holdout-gemini-helium.tar.zst) · SHA-256 `b827f4334cbcdebfbe02f274827b9c75f10fa53d407ea0dd3abac136a719457d`
-  </Accordion>
-  <Accordion title="2026-12-17 Astra and Sol multi-effort references and shortlist ranking" id="2026-12-17-astra-sol">
-    Added 360 responses across 10 batches for `openai/gpt-6-astra`, `openai/gpt-6.1-sol`, `openai/gpt-6.2-sol`, `openai/gpt-6.2-astra` and `openai/gpt-6.3-astra`. Each requested model contributed 36 answers at each of `xhigh` and `max`. Streaming Responses requests through OpenRouter pinned the OpenAI provider, disabled fallback and set `max_output_tokens=8192`. GPT-6 Astra and GPT-6.1 Sol still share one identity. The bank contains 3,925 responses across 83 identities.
-
-    All 360 selected responses ended naturally. The archive retains 116 failed attempts (63 local rejections, 42 prompt errors and 11 HTTP 402 responses) and eight interruptions. All 43 attempts marked truncated were excluded. A separate replay archive contains 108 completed answers and 15 unsuccessful attempts with the original evaluation prompts, excluded from training and calibration.
-
-    The unchanged fixed evaluation covered 166/168 groups and 498/504 answers. Top-1 rose from 152 to 154. Gemini 3.7 Flash, GLM 5.3 Flash and DeepSeek V4 Flash each recovered group 2, and DeepSeek V4 Pro recovered group 1. Gemini 3.8 Flash lost group 2 and DeepSeek V4 Flash 0731 lost group 1. MiMo V2.5 group 2 changed from one incorrect prediction to another. Top-3 fell from 98.2% to 97.6% and binary NLL rose from 0.1372 to 0.1560.
-
-    With the original high-effort prompts, GPT-6.3 Astra scored 5/6 at xhigh and 6/6 at max. GPT-6.2 Astra scored 6/6 at both levels. Each of the three other requested models scored 2/2 per level. Combining different rounds of the same prompt set yielded 40/48 and 42/48 for GPT-6.3 Astra, and 48/48 and 47/48 for GPT-6.2 Astra, in xhigh and max order. Each set of 48 reuses 18 answers, so the groups are correlated.
-
-    Nested held-out Top-1 was 1,211/1,285. The reranked temperature τ was 4.026, with binary NLL 0.1335, ECE 0.0066 and AUC 0.9316.
-
-    - [Reference batches](https://github.com/Ikaleio/dubias-collections/releases/download/gpt-astra-sol-openrouter-openai-xhigh-max-20261217/gpt-astra-sol-openrouter-openai-xhigh-max-20261217.tar.zst) · SHA-256 `ba27b09a46cfc05f36b262dc1329f58df80c39f1026ca70e403e08a6d1ea227a`
-    - [High-effort evaluation answers](https://github.com/Ikaleio/dubias-collections/releases/download/gpt-astra-sol-openrouter-openai-xhigh-max-20261217/holdout-gpt-astra-sol-openrouter-openai-xhigh-max-20261217.tar.zst) · SHA-256 `6276bbd72464c9e6832533a0140471b6087715e91c221cf6f267283a8daeeefa`
-  </Accordion>
-  <Accordion title="2026-12-14 Retire the openPangu 2.0 series" id="2026-12-14-retire-openpangu-2-0">
-    Removing 36 reference answers each for `openpangu-2.0-pro` and `openpangu-2.0-flash` leaves 83 fingerprint identities and 3,565 answers in the rebuilt bank. The four historical holdout groups remain on record as retired and no longer count toward evaluation. Paired comparisons count only complete groups shared by both runs.
-
-    Top-1 hits stayed at 152 across the same 166 complete groups. Two predictions changed and both remained incorrect. Group 2 for `qwen3.8-omni-flash` switched from openPangu Pro to `mimo-v2.5`, and group 2 for `qwen3.8-flash` switched from openPangu Flash to `mimo-v2.6-flash`. Both groups for `deepseek-v4.1-flash-1214`, added earlier the same day, still ranked it first at 99.76% and 91.46% closed-set confidence. The holdout covers 166/168 groups and 498/504 answers.
-
-    Retraining yielded 932/996 top-1 hits on the nested holdout, with temperature τ of 5.202. Top-candidate confidence had binary NLL of 0.1300, ECE of 0.0126, and AUC of 0.9460.
-  </Accordion>
-  <Accordion title="2026-12-14 Add DeepSeek V4.1 Flash 1214" id="2026-12-14-deepseek-flash-1214">
-    The 36 reference answers for `deepseek-v4.1-flash-1214` bring the bank to 85 fingerprint identities and 3,637 answers. Reference requests used OpenRouter streaming Chat Completions with `deepseek/deepseek-v4.1-flash-1017`, the pinned official `openrouter/deepseek` route, fallback disabled, and `reasoning_effort=low`. All 36 answers finished naturally on the first attempt and contained exactly the requested number of integers.
-
-    Why does the request model still say `1017`? [DeepSeek’s December 14 announcement](https://api-docs.deepseek.com/updates/#deepseek-v41-flash-1214-update) says the official API switched `deepseek-flash` to `1214`. At collection time, OpenRouter still listed DeepSeek’s route under `1017` with catalog version `20261017`. The reference responses’ `system_fingerprint` changed from `e72d3c7f663d3e1383b00b3884cb4501` in October to `73542ed2c8053d571c85d712aa4ac397` in this batch. The `1214` label relies on the announcement and the pinned route. Response metadata alone cannot verify the dated version.
-
-    Both independent holdout groups used the same request model, protocol, route, and reasoning effort. All six answers finished naturally on the first attempt. All 42 responses reported DeepSeek, the model ID ending in `1017`, and the same system fingerprint. There were no failures, truncations, or manual selections.
-
-    After adding `1214` alone, both new holdout groups ranked it first at 99.75% and 90.97% closed-set confidence, with `1017` second. The two earlier V4.1 Flash versions retained all four correct predictions. Among the same 168 complete historical groups, top-1 hits fell from 155 to 154. Only `gpt-5.4` group 2 changed, ranking `1214` first and the correct model second. Including the new groups, the holdout covered 170/172 groups and 510/516 answers, with 156/170 complete groups correct.
-
-    Retraining yielded 955/1,020 top-1 hits on the nested holdout, with temperature τ of 5.194. Top-candidate confidence had binary NLL of 0.1297, ECE of 0.0133, and AUC of 0.9460.
-
-    [Reference samples and enrollment receipt](https://github.com/Ikaleio/dubias-collections/releases/download/deepseek-v4.1-flash-1214-openrouter-deepseek-low-20261214/deepseek-v4.1-flash-1214-openrouter-deepseek-low-20261214.tar.zst) (SHA-256 `efbba87b1db621de2b9c4b66936cbfb41b120a34a245b130941bf5f153d89ca4`) · [Raw holdout requests and responses](https://github.com/Ikaleio/dubias-collections/releases/download/deepseek-v4.1-flash-1214-openrouter-deepseek-low-20261214/holdout-deepseek-v4.1-flash-1214.tar.zst) (SHA-256 `f7640a8ae90036352d214ecd3dec821421115f16bfed1d461854268474ef33f3`)
-  </Accordion>
-  <Accordion title="2026-12-12 Add GPT-6.3 Astra" id="2026-12-12-gpt-6-3-astra">
-    The 36 reference answers for `gpt-6.3-astra` bring the bank to 84 fingerprint identities and 3,601 answers. Reference and holdout requests used the OpenRouter streaming Responses API with `openai/gpt-6.3-astra` (catalog version `openai/gpt-6.3-astra-20261211`), the pinned `openrouter/openai` route, fallback disabled, and `low` reasoning effort. All 36 reference answers and six independent holdout answers finished naturally and passed validation on the first attempt. Every response reported OpenAI as the provider.
-
-    Both holdout groups ranked GPT-6.3 Astra first, with closed-set confidence of 95.34% and 91.96%. GPT-6.2 Astra ranked second in both and remained first in its own two groups. On the same 166 complete historical groups, top-1 hits fell from 154 to 153. Only `deepseek-v4-flash-0731` group 2 changed, ranking `deepseek-v4-flash` first and the correct model second. With the new groups, the holdout covers 168/170 groups and 504/510 answers, with 155/168 complete groups correct.
-
-    Retraining yielded 944/1,008 top-1 hits on the nested holdout, with temperature τ of 5.168. Top-candidate confidence had binary NLL of 0.1291, ECE of 0.0123, and AUC of 0.9465.
-
-    [Reference samples and enrollment receipt](https://github.com/Ikaleio/dubias-collections/releases/download/gpt-6.3-astra-openrouter-openai-low-20261212/gpt-6.3-astra-openrouter-openai-low-20261212.tar.zst) (SHA-256 `9ad42b9c89698c4479c373a20a89cf50e09553b140d67062394c5c4e85719d6b`) · [Raw holdout requests and responses](https://github.com/Ikaleio/dubias-collections/releases/download/gpt-6.3-astra-openrouter-openai-low-20261212/holdout-gpt-6.3-astra.tar.zst) (SHA-256 `ed34403d6213f6d027bcec60eeb89d24455282404b16bc6fe9752c38cfbaa793`)
-  </Accordion>
-  <Accordion title="2026-12-09 Add Muse Ember 1.1" id="2026-12-09-muse-ember-1-1">
-    The 36 reference answers for `muse-ember-1.1` bring the bank to 83 fingerprint identities and 3,565 answers. Both reference and holdout requests used OpenRouter streaming Chat Completions with `meta/muse-ember-1.1:free`, the pinned `openrouter/meta` route, fallback disabled, and `low` reasoning effort. All 36 reference answers and six holdout answers finished naturally and passed validation on the first attempt. Every response reported Meta as the provider.
-
-    Both new holdout groups ranked Muse Ember 1.1 first, with closed-set confidence of 99.9828% and 99.9947%. The original `muse-ember` ranked second in both groups and remained first in its own two groups. On the same 164 complete historical groups, top-1 hits rose from 151 to 152. Only `deepseek-v4-flash-0731` group 2 changed, from `deepseek-v4-flash` to the correct model. The full holdout now covers 166/168 groups and 498/504 answers, with 154/166 complete groups correct.
-
-    Retraining yielded 933/996 top-1 hits on the nested holdout, with temperature τ of 5.070. Top-candidate confidence had binary NLL of 0.1281, ECE of 0.0117, and AUC of 0.9468.
-
-    [Reference sampling and enrollment receipt](https://github.com/Ikaleio/dubias-collections/releases/download/muse-ember-1.1-openrouter-meta-low-20261209/muse-ember-1.1-openrouter-meta-low-20261209.tar.zst) (SHA-256 `89d9c8ed4d3ada05645bfe8e0db6c9688c5c5bf03cf1fc3bcb9246d1e3ee6433`) · [Raw holdout requests and responses](https://github.com/Ikaleio/dubias-collections/releases/download/muse-ember-1.1-openrouter-meta-low-20261209/holdout-muse-ember-1.1.tar.zst) (SHA-256 `98585f8126f57e731fb803584b6f9b3ea436a18c8f63de581ba335cf467aac45`)
-  </Accordion>
-  <Accordion title="2026-12-05 Add Qwen4 35B A3B" id="2026-12-05-qwen4-35b-a3b">
-    The 36 fixed-challenge reference answers for `qwen4-35b-a3b` bring the bank to 82 fingerprint identities and 3,529 answers. Requests used `qwen/qwen4-35b-a3b` through OpenRouter streaming Chat Completions with `reasoning_effort=minimal` and the fixed `openrouter/alibaba` provider route, with fallback disabled. Responses identified Alibaba as the provider.
-
-    All 36 accepted answers passed validation: 35 finished naturally and 1 was cut off at the sampler's 500-integer cap; `query-06`, `query-12`, and `query-23` passed on their second attempt. The sampling evidence and enrollment receipt are in [qwen4-35b-a3b-openrouter-alibaba-minimal-20261205](https://github.com/Ikaleio/dubias-collections/releases/download/qwen4-35b-a3b-openrouter-alibaba-minimal-20261205/qwen4-35b-a3b-openrouter-alibaba-minimal-20261205.tar.zst) (SHA-256 `f64d28b97f55413e000ebb085d21329ed23e8dd7eae2a0fcc7f3198ef1851a66`), and the raw requests and responses of the new evaluation groups are in [holdout-qwen4-35b-a3b](https://github.com/Ikaleio/dubias-collections/releases/download/qwen4-35b-a3b-openrouter-alibaba-minimal-20261205/holdout-qwen4-35b-a3b.tar.zst) (SHA-256 `1b44e769c227981019b02628d861af93b454892a145b32de2d3fb9c62a4a5bca`).
-
-    The retrained nested holdout top-1 is 921/984, with temperature τ 5.056, binary NLL 0.130, ECE 0.011, and AUC 0.946 for the top-candidate confidence. Replaying the same old evaluation groups, full-group hits among the 162 complete old groups fall from 150 to 149: the first candidate of `deepseek-v4-flash-0731` group 2 changes from itself to `deepseek-v4-flash` (truth rank 2), while the other 161 groups keep their first candidate. Both new fixed evaluation groups rank Qwen4 35B A3B first, with confidence of 99.95% and 99.995%; the fixed evaluation covers 164/166 groups and 492/498 answers.
-  </Accordion>
-  <Accordion title="2026-12-05 Move the fixed evaluation set into the repository" id="2026-12-05-holdout">
-    The fixed evaluation set moved from the private research directory to the repository's `holdout/`: the challenge manifest, all 932 attempts, the collection and evaluation scripts, and the latest report. Collect with `bun run holdout:collect` and evaluate with `bun run holdout:evaluate`. Private gateway hostnames are replaced with `private.invalid`. The 12 old GPT-6.2 attempts collected through a discontinued third-party relay were deleted; the current groups of both models had already been resampled through OpenRouter, and the results of all 164 groups are unchanged. The raw requests and responses are published as [holdout-raw-traces-2026-12-05](https://github.com/Ikaleio/dubias-collections/releases/download/holdout-2026-12-05/holdout-raw-traces-2026-12-05.tar.zst) (SHA-256 `d2bae624a19adcca3540259a1fad4ab8be25ed9eb379cdba1c87309239dfe83c`).
-  </Accordion>
-  <Accordion title="2026-12-04 Add MiniMax M4" id="2026-12-04-minimax-m4">
-    The 36 fixed-challenge reference answers for `minimax-m4` bring the bank to 81 fingerprint identities and 3,493 answers. Requests used `minimax/minimax-m4` through OpenRouter streaming Chat Completions with `reasoning_effort=low` and the fixed `openrouter/minimax` provider route, with fallback disabled. Responses identified Minimax as the provider.
-
-    All 36 accepted answers passed validation on their first attempt and finished naturally, with no failures, truncations, or exhausted output budgets. The sampling evidence and enrollment receipt are in [minimax-m4-openrouter-minimax-low-20261204](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/minimax-m4-openrouter-minimax-low-20261204.tar.zst). The two independent evaluation groups reuse the same fixed challenges, provider route, and reasoning effort; each holds three naturally completed answers, collected in six requests.
-
-    Before enrollment, both groups ranked `gpt-6-astra` first, with closed-set confidence of 48.32% and 48.60%. After retraining, both rank MiniMax M4 first, at 99.9999% and 99.9997%. The nested holdout top-1 is 909/972, with temperature τ 5.049, binary NLL 0.131, ECE 0.013, and AUC 0.945 for the top-candidate confidence. Replaying the 104 previously complete groups available in the historical archive with the detectors from before and after enrollment keeps the same first candidate in every group, with 72/104 top-1 and 85/104 top-3 hits in both; this archive is a public subset, and the official fixed evaluation suite is not part of this checkout. Independent groups newly collected for the related `minimax-m3.1-flash` and `step-5` rank their own model first both before and after enrollment, with confidence above 0.99.
-  </Accordion>
-  <Accordion title="2026-12-02 Add Amazon Ergo 1.0" id="2026-12-02-ergo-1-0">
-    The 36 fixed-challenge reference answers for `ergo-1.0` bring the bank to 80 fingerprint identities and 3,457 answers. Reference collection and independent evaluation both requested `amazon/ergo-1.0` through OpenRouter, pinned to `amazon-bedrock/global` with provider fallback disabled. Responses identified Amazon Bedrock as the provider. Both batches used the provider's default reasoning settings.
-
-    Reference collection took 47 requests. Eleven exhausted the output token budget. All 36 accepted answers finished naturally, and challenge 25 passed on its fourth attempt. The two independent fixed evaluation groups each contain three naturally completed answers. Collecting them took 13 requests, seven of which exhausted the output token budget.
-
-    After retraining, both independent evaluation groups ranked Ergo 1.0 first, with closed-set confidence of 99.99% and 99.95%, respectively. On the same 158 previously complete groups, the detectors from before and after enrollment ranked the same model first in every group. Both had 146/158 top-1 hits and 155/158 top-3 hits. With Ergo included, the fixed evaluation covers 160/162 groups and 480/486 answers.
-  </Accordion>
-  <Accordion title="2026-12-01 Add Step 5" id="2026-12-01-step-5">
-    The released `step-5` and `step-5-preview` have separate fingerprint identities in the Step family. The 36 new reference answers bring the bank to 79 identities and 3,421 reference answers.
-
-    The reference requests and both three-answer holdout groups used `stepfun/step-5` through OpenRouter, pinned to `stepfun/fp8` with fallback disabled, using streaming Chat Completions and `low` reasoning effort. Of the reference answers, 23 finished naturally and 13 reached the sampler’s cap of 500 integers. Challenge 16 produced only 97 valid integers on its first attempt and passed on its second. All 37 reference requests and their raw responses are in [step-5-openrouter-stepfun-fp8-low-20261201](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/step-5-openrouter-stepfun-fp8-low-20261201.tar.zst).
-
-    After retraining, both Step 5 holdout groups ranked Step 5 first, and both Preview groups ranked Preview first. All 156 previously complete groups kept the same first candidate, with 144 top-1 and 153 top-3 hits. The fixed evaluation covers 158 of 160 groups and 474 of 480 answers.
-  </Accordion>
-  <Accordion title="2026-12-01 Refit the fingerprint palette parameters" id="2026-12-01-fingerprint-palette-refit">
-    `fingerprint_palette.json` was refitted on the current 78 fingerprint identities and 3,385 reference answers, so the palette of every model changes. The fitting method and the file format are unchanged.
-
-    The refit follows a change of the palette's input: reference and detected answers now both contribute only their first N integers, while the previous parameters were fitted on whole reference answers. The palette on a model page and the palette of a detection of that model now read the same stretch of numbers. The palette is still for display only and is not used for scoring.
-  </Accordion>
-  <Accordion title="2026-12-01 Add 108 reference answers to each Gemini 4 model" id="2026-12-01-gemini-4-route-resample">
-    `gemini-4-argon`, `gemini-4-carbon`, `gemini-4-hydrogen`, and `gemini-4-neon` each gain 108 reference answers, going from 36 to 144. The bank contains 78 fingerprint identities and 3,385 answers.
-
-    The new answers come from one collection on November 19: each of the 36 fixed challenges was requested once through OpenRouter's `google-ai-studio`, `google-vertex/global`, and `google-vertex/us` routes, using streaming Chat Completions with `low` reasoning effort and provider fallback disabled. All 432 answers completed naturally. The maintainer confirmed that the references include answers from the AI Studio route. This collection did not use `fpd sample`; every attempt of every challenge is kept unchanged in [gemini-4-route-resample-20261119](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gemini-4-route-resample-20261119.tar.zst).
-
-    The purpose is to tell sibling models apart. On 227 Gemini 4 groups that are not used as references, first-candidate hits rise from 84/124 to 101/124 for Argon and Carbon and from 90/103 to 95/103 for Hydrogen and Neon. No group is ranked outside the four Gemini 4 models. These groups are the other round of the same collection, the fixed evaluation challenges, earlier archived reference batches, and the holdout. On the archived answers, which were collected on other days than the new references, Argon and Carbon rise from 15/24 to 18/24, while the 12 Hydrogen groups fall from 11 to 10.
-
-    After retraining, nested held-out top-1 is 873/936, previously 871/936, with temperature τ = 5.030. On the same 156 complete holdout groups top-1 rises from 143 to 144 and top-3 stays at 153: only one `gemini-3.6-flash` group changes its first candidate, and it is now correct. The binary NLL of the top-candidate confidence rises from 0.163 to 0.171, and its ECE falls from 0.047 to 0.045. Evaluation covers 156 of 158 groups and 468 of 474 answers.
-  </Accordion>
-  <Accordion title="2026-12-01 Restore SWE-2.1" id="2026-12-01-restore-swe-2-1">
-    Now that reference and detected answers are cut alike, the `swe-2.1` reference batch is back in the active bank. The reference file is byte for byte identical to the one before the removal. The bank contains 78 fingerprint identities and 2,953 answers.
-
-    After retraining, nested held-out top-1 is 871/936 and temperature τ is 4.770. Every first-ranked model is identical across the same 154 previously complete holdout groups: top-1 stays at 141 and top-3 at 151. Both SWE-2.1 holdout groups rank it first, with confidence 0.74 and 0.97. Evaluation covers 156 of 158 groups and 468 of 474 answers.
-
-    `kimi-k3.1-pro` and SWE-2.1 remain close. Of the 15 `kimi-k3.1-pro` groups on hand (2 holdout groups and 13 collected on December 1), none is ranked as SWE-2.1: 14 rank `kimi-k3.1-pro` first and 1 is ranked as `kimi-k3`. SWE-2.1 comes second in 6 of them, and the lowest `kimi-k3.1-pro` confidence is 0.83.
-  </Accordion>
-  <Accordion title="2026-12-01 Use the first N integers of reference and detected answers alike" id="2026-12-01-reference-cut">
-    The bank now keeps only the first `expected_count` valid integers of every reference answer, and scoring uses only the first `expected_count` of every detected answer. `unified_reference.jsonl` still stores the full text. The bank still contains 77 fingerprint identities and 2,917 answers.
-
-    Until now the bank was built from whole reference answers, while relaxed mode stops a detected answer at the requested count. Of the 2,917 reference answers, 912 run past the requested count, across 64 identities. Positional and order features describe where a number sits within the whole answer, so the references and the detected answers of one model did not line up. `kimi-k3.1-pro` was hit hardest: 33 of its 36 references are over-long, with a median length of 1.18 times the requested count. Before SWE-2.1 was removed, one of its fixed evaluation groups was ranked as `swe-2.1`. After the removal both groups ranked it first, with confidence of only 0.39 and 0.60.
-
-    After rebuilding and retraining, top-1 on the same 154 complete holdout groups rises from 138 to 141. Top-3 stays at 151 and family hits rise from 151 to 152. Both `deepseek-v4-flash-0731` groups and one group each of `deepseek-v4.1-flash` and `deepseek-v3.2` are now ranked correctly; one `deepseek-v4-pro` group moves to `deepseek-v4-pro-0813`. The confidence of the two `kimi-k3.1-pro` groups rises to 0.99 and 0.97. The binary NLL of the top-candidate confidence falls from 0.168 to 0.163, and its ECE from 0.053 to 0.049. Nested held-out top-1 within the bank is 861/924, previously 860/924, with temperature τ = 4.769.
-
-    Another 148 groups of enrolled models took no part in this change: 65 from September 14, 72 collected on December 1, and 11 `kimi-k3.1-pro` groups collected after the problem was found. Top-1 on the first two sets is 116 before and after: one `claude-haiku-4.5` group is now correct, one `gemini-3.7-flash` group moves to `gemini-3.8-flash`, and one `kimi-k3.1-pro` group from December 1 is ranked as `kimi-k3` both times. Of the 11 new `kimi-k3.1-pro` groups, only 3 ranked it first before the change; the other 8 were ranked as `qwen3.8-omni-flash`, `hy4`, `kimi-k3`, or `gemini-4-carbon`. After the change all 11 are correct, each with confidence of at least 0.94.
-
-    The fingerprint palette also reads only the first N integers, which changes the palette of 64 of the 77 models. `fingerprint_palette.json` was not refitted.
-
-    The scorers of all four SDKs change with it and ship in 0.2.1. Version 0.2.0 still scores whole answers in strict mode, which no longer matches the new bank for over-long answers. Relaxed mode is unaffected.
-  </Accordion>
-  <Accordion title="2026-12-01 Add the fingerprint palette parameters" id="2026-12-01-fingerprint-palette">
-    `fingerprint_palette.json` is new. The website uses it to draw a set of replies as a 12×12 fingerprint palette. The parameters were fitted once from the reference answers of the current 77 fingerprint identities: a shrunk Fisher discriminant over the positional features gives 24 coordinates, 18 of which set six colors while the other six set the light and dark pattern. The file is frozen; enrollment and retraining leave it unchanged. The palette is for display only and is not used for scoring, so detection results do not change.
-  </Accordion>
-  <Accordion title="2026-12-01 Temporarily remove SWE-2.1" id="2026-12-01-remove-swe-2-1">
-    At the maintainer's request, the one reference batch of `swe-2.1` (36 answers, channel `devin-cli-subscription`) was temporarily removed from the active bank. The bank now contains 77 fingerprint identities and 2,917 answers. The batch is kept unchanged in `SWE-2.1-reference-batch.jsonl` in the [SWE-2.1 archive](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/swe-2.1-devin-cli-max-20261125.tar.zst), byte for byte identical to the removed reference row; enrolling it again restores the model.
-
-    Before the removal, SWE-2.1 was hard to tell apart from `kimi-k3.1-pro`: the detector's relative distance between them was only 1.07 (1.00 is the spread between SWE-2.1's own samples), and its distances to `gpt-5.4` and `hy4` were also 1.07. In the fixed evaluation, group 1 of `kimi-k3.1-pro` ranked SWE-2.1 first. The fixed evaluation set keeps both SWE-2.1 groups. The evaluator lists it as a retired model and does not count it in the planned groups.
-
-    Retraining after the removal: nested held-out top-1 is 860/924, binary NLL 0.144 (constant baseline 0.252), AUC 0.935, and temperature τ 4.681. On the same 154 previously complete groups, top-1 stays at 138 and top-3 at 151. Group 1 of `kimi-k3.1-pro` is now correct, and group 1 of `deepseek-v4-flash-0731` now ranks `deepseek-v4-flash` first (the true model is second). Evaluation covers 154 of 156 groups and 462 of 468 answers.
-  </Accordion>
-  <Accordion title="2026-11-30 Expand the Claude 5 reference sets" id="2026-11-30-claude-5">
-    Opus 5 adds 33 answers and Sonnet 5 adds 36 answers to their existing references. The bank contains 78 identities and 2,953 answers, including 94 Opus 5 references and 72 Sonnet 5 references.
-
-    Both collections used streaming Messages with default reasoning through OpenRouter, pinned to Anthropic with provider fallback disabled. For Opus 5, 31 answers use a label-column preview prompt with the original requested counts and are combined with two previously collected answers. Prompt revisions clarify the label count, reorder the specification fields, and remove the original system prompts for some challenges. Original attempts and revisions are archived under [claude-opus-5-openrouter-anthropic-label-preview-20261130](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/claude-opus-5-openrouter-anthropic-label-preview-20261130.tar.zst).
-
-    Of these Opus 5 answers, 32 completed naturally. One had already produced all 332 requested integers when it was marked as a refusal during the following specification commentary. Its adoption record preserves the original text and `refusal` marker. Three challenges requesting 301, 330, and 324 labels still lack usable answers. All 36 Sonnet 5 references completed naturally. Their evidence is under [claude-sonnet-5-openrouter-anthropic-20261130](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/claude-sonnet-5-openrouter-anthropic-20261130.tar.zst).
-
-    With both reference sets added, all four attachments in [issue #48](https://github.com/Ikaleio/dubias/issues/48) rank their declared models first. Both models also pass their two independent Messages groups of three answers each. Both Sonnet 5 Chat Completions control groups pass, as do all four Opus 4.7 / 4.8 controls from issue #39.
-
-    Every first-ranked model is identical across the same 156 previously complete holdout groups. Top-1 remains 140/156 and top-3 remains 153/156. With the new fixed answers for both models, evaluation covers 156 of 158 groups and 468 of 474 answers, with top-1 improving from 137/156 to 140/156.
-  </Accordion>
-  <Accordion title="2026-11-29 Add Qwen4-Max" id="2026-11-29-qwen4-max">
-    Qwen4-Max joins the Qwen family as `qwen4-max` with 36 naturally completed fixed-challenge reference answers. The reference bank contains 78 fingerprint identities and 2,884 answers.
-
-    Reference collection and the two independent fixed evaluation groups used streaming Chat Completions with `qwen/qwen4-max` and `minimal` reasoning effort. OpenRouter routed both to `alibaba` with provider fallback disabled. Responses reported Alibaba and `qwen/qwen4-max`. The reference requests, raw responses, and enrollment receipt are stored in [qwen4-max-openrouter-alibaba-minimal-20261129](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/qwen4-max-openrouter-alibaba-minimal-20261129.tar.zst).
-
-    After retraining, Qwen4-Max ranked first in both independent fixed evaluation groups of three answers each. Replaying the same 154 previous complete groups yielded 138 top-1 hits and 151 top-3 hits in each run. Evaluation covers 156 of 158 groups and 468 of 474 answers.
-  </Accordion>
-  <Accordion title="2026-11-25 Add SWE-2.1" id="2026-11-25-swe-2-1">
-    SWE-2.1 joins the bank under `swe-2.1` with 36 fixed-challenge reference answers. The bank now contains 77 fingerprint identities and 2,848 answers. Reference sampling and independent evaluation both used the Devin CLI subscription channel `devin-cli-subscription` with `Max` reasoning effort. The sessions recorded `swe-2-1-max` as the generation model.
-
-    Six additional sessions produced two fixed evaluation groups of three independent answers each, used only for evaluation. After retraining, both the first and the second group ranked SWE-2.1 first among 77 candidates.
-
-    Replaying the same 102 groups from the October 1 archive yielded 79 top-1 hits before retraining and 78 after, with 93 top-3 hits in both runs. The first `gemini-3.7-flash` group fell from first to second. Excluding the 10 groups with later retests or replacements left 92 groups, with top-1 hits decreasing from 78 to 77 and top-3 hits holding at 89. The individual answers for the full set of 152 complete groups reported on November 23 were unavailable, so this replay covers the historical subset.
-  </Accordion>
-  <Accordion title="2026-11-23 Add GLM-5.4" id="2026-11-23-glm-5-4">
-    The GLM family adds 36 naturally completed fixed-challenge reference answers for `glm-5.4`. The reference bank contains 76 fingerprint identities and 2,812 answers.
-
-    Reference collection and the two independent fixed evaluation groups both used the direct Z.ai Coding Plan route with streaming Responses and the server's default reasoning settings. Responses reported `glm-5.4`, and the channel is recorded as `z-ai-coding-plan-subscription`. The reference requests, raw responses, and enrollment receipt are stored in [glm-5.4-z-ai-coding-plan-20261123](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/glm-5.4-z-ai-coding-plan-20261123.tar.zst).
-
-    After retraining, both GLM-5.4 evaluation groups ranked GLM-5.4 first. Both GLM-5.3 groups also ranked their own model first. Replaying the same 150 previous complete groups yielded 136 top-1 hits and 147 top-3 hits in each run. Evaluation covers 152 of 154 groups and 456 of 462 answers.
-  </Accordion>
-  <Accordion title="2026-11-19 Add Hy4 and Hy4 Flash" id="2026-11-19-hy4">
-    The reference bank adds 36 fixed-challenge answers each for `hy4` and `hy4-flash` in the Hunyuan family. It contains 75 fingerprint identities and 2,776 answers.
-
-    Reference collection and two independent fixed evaluation groups per model used streaming Chat Completions with reasoning disabled. OpenRouter requests were pinned to `tencent/fp4` for Hy4 and `tencent/fp8` for Hy4 Flash, with provider fallback disabled. Responses reported Tencent and the expected model IDs.
-
-    Hy4 produced 34 naturally completed reference answers and 2 that reached the fixed 500-integer limit. Hy4 Flash produced 16 naturally completed reference answers and 20 that reached the limit. The collection batches retain their truncation markers and raw responses.
-
-    Both independent fixed evaluation groups for each model ranked its reference label first. Across the same 146 previous complete groups, top-1 hits went from 132 to 132, and top-3 hits went from 143 to 143. Evaluation covers 150 of 152 groups and 450 of 456 answers.
-  </Accordion>
-  <Accordion title="2026-11-19 Add Gemini 4 Neon" id="2026-11-19-gemini-4-neon-vertex">
-    The reference bank adds 36 fixed-challenge answers for `gemini-4-neon` from OpenRouter's Google Vertex Global route. It contains 73 fingerprint identities and 2,704 answers.
-
-    Reference collection and two independent fixed evaluation groups of three answers used streaming Chat Completions with `low` reasoning effort, pinned to `google-vertex/global` with provider fallback disabled. All 36 reference answers completed naturally. The raw responses and enrollment receipt are stored in [gemini-4-neon-openrouter-google-vertex-global-low-20261119](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gemini-4-neon-openrouter-google-vertex-global-low-20261119.tar.zst).
-
-    Both independent fixed evaluation groups ranked Neon first. Across the same 144 previous complete groups, top-1 hits went from 131 to 130, and top-3 hits went from 141 to 141. Evaluation covers 146 of 148 groups and 438 of 444 answers.
-  </Accordion>
-  <Accordion title="2026-11-18 Switch Opus 4.7 and 4.8 to Anthropic" id="2026-11-18-opus-anthropic">
-    `claude-opus-4.7` and `claude-opus-4.8` each have 36 new reference answers. OpenRouter routed the original 36 challenges and system prompts to Anthropic with provider fallback disabled. All 72 responses reported Anthropic and the requested model and ended naturally. Both model labels stay the same.
-
-    The research archive holds the 72 August oaipro references and the 12 independent September evaluation answers. Each model also answered the same six fixed evaluation prompts in separate streaming Messages requests with default reasoning settings. The bank contains 72 fingerprint identities and 2,668 reference answers.
-
-    All four new Opus evaluation groups ranked the requested model first. The four sets of answers attached to issue #39 also ranked their reported models first. On the refreshed evaluation set, top-1 hits rose from 128 to 131 across the same 144 complete groups.
-  </Accordion>
-  <Accordion title="2026-11-18 Add GPT-6.2 Sol and Astra" id="2026-11-18-gpt-6-2-openrouter">
-    The reference bank adds 36 fixed-challenge answers each for `gpt-6.2-sol` and `gpt-6.2-astra`, bringing it to 72 fingerprint identities and 2,668 samples. OpenRouter's routing metadata identifies OpenAI as the provider and reports the versions as `openai/gpt-6.2-sol-20261117` and `openai/gpt-6.2-astra-20261117`.
-
-    Reference collection and independent evaluation used streaming Responses with `low` reasoning effort, pinned to OpenAI with provider fallback disabled. Each model has two independent evaluation groups of three answers. Reference requests, raw responses, and enrollment receipts are in the [Astra archive](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gpt-6.2-astra-openrouter-openai-low-20261118.tar.zst) and the [Sol archive](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gpt-6.2-sol-openrouter-openai-low-20261118.tar.zst).
-
-    After retraining, both independent evaluation groups for each model ranked its corresponding model first. Replaying the same 140 complete groups from the previous release produced 128 top-1 hits before and 126 after. The current evaluation covers 144 of 146 groups and 432 of 438 answers.
-  </Accordion>
-  <Accordion title="2026-11-13 Add Gemini 4 Hydrogen" id="2026-11-13-gemini-4-hydrogen-vertex">
-    The reference bank adds 36 fixed-challenge answers for `gemini-4-hydrogen` from OpenRouter's Google Vertex Global route. It contains 70 fingerprint identities and 2,596 answers.
-
-    Reference collection and two independent fixed evaluation groups of three answers used streaming Chat Completions with `low` reasoning effort, pinned to `google-vertex/global` with provider fallback disabled. Of the 36 reference answers, 35 completed naturally and one reached the 500-integer collection limit.
-
-    After retraining, both independent fixed evaluation groups ranked Hydrogen first. Across the same 138 previous complete groups, top-1 hits went from 125 to 126, and top-3 hits went from 135 to 135. Evaluation covers 140 of 142 groups and 420 of 426 answers.
-  </Accordion>
-  <Accordion title="2026-11-11 Switch Gemini 4 Argon to Vertex US" id="2026-11-11-gemini-4-argon-vertex">
-    The 36 official `gemini-4-argon` reference answers now use `openrouter/google-vertex/us`, the same Vertex US route as Carbon. Reference collection and two independent fixed evaluation groups of three answers ran on `ika-jp-1`, preserving the fixed challenges, streaming Chat Completions, and `low` reasoning effort, with fallbacks disabled. All 42 answers passed on their first attempt. Of the reference answers, 33 completed naturally and three stopped at the fixed 500-integer limit with truncation markers preserved.
-
-    After replacement and retraining, Vertex Argon scored 2/2 fixed evaluation groups and Vertex Carbon scored 2/2. On the same 136 other complete groups, Top-1 hits were 122 → 123 and Top-3 hits were 133 → 133. Evaluation covers 138/140 groups and 414/420 answers, with 125/138 complete groups correct.
-
-    The AI Studio Argon batch has left the official bank; its original collection and previous evaluation records are archived locally. The other 2,524 reference answers are unchanged. The bank retains 69 fingerprint identities and 2,560 samples. Future Google model collection defaults to pinned Google Vertex, with reference collection and independent evaluation using the same route. New evidence and the enrollment receipt are saved in [gemini-4-argon-openrouter-google-vertex-us-low-20261111](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gemini-4-argon-openrouter-google-vertex-us-low-20261111.tar.zst).
-  </Accordion>
-  <Accordion title="2026-11-11 Switch Gemini 4 Carbon to Vertex US" id="2026-11-11-gemini-4-carbon-vertex">
-    The 36 official reference answers for `gemini-4-carbon` now come from `openrouter/google-vertex/us`. Streaming Chat Completions requests used the same fixed challenges and `low` reasoning effort, with route fallback disabled. All 36 answers completed naturally on the first attempt. The AI Studio batch was withdrawn and archived. The reference bank contains 69 fingerprint identities and 2,560 samples.
-
-    The fixed evaluation collected two groups of three independent answers on the same route. On these exact answers, Carbon moved from second to first in both groups after retraining. First choices for all 136 prior complete groups outside Carbon stayed the same, with 120 top-1 hits and 133 top-3 hits. Both Argon groups still ranked Carbon first. Evaluation covered 138 of 140 groups and 414 of 420 answers, with 122 of 138 complete groups correct.
-
-    Vertex US sampling evidence and the enrollment receipt are saved in [gemini-4-carbon-openrouter-google-vertex-us-low-20261111](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gemini-4-carbon-openrouter-google-vertex-us-low-20261111.tar.zst).
-  </Accordion>
-  <Accordion title="2026-11-10 Add claude-fable-5.2" id="2026-11-10-claude-fable-5-2">
-    Added 36 fixed-challenge answers for `claude-fable-5.2`, bringing the reference bank to 68 fingerprint identities and 2,524 samples. Collection requests `anthropic/claude-fable-5.2` through streaming OpenRouter Chat Completions, with `reasoning_effort=low` and the fixed `openrouter/anthropic` official provider route. Fallbacks are disabled. All 36 answers completed naturally on the first attempt, without truncation. Returned model IDs and Anthropic provider metadata passed checks against the raw responses. The previous 2,488 reference answers are unchanged.
-
-    Independent evaluation uses the existing fixed challenges: two groups of three new answers, with the same route and `low` reasoning effort. All six passed on the first attempt. Evaluation answers do not enter bank construction, training, or calibration. After retraining, both new groups ranked the new label first. Predictions on all 134 previous complete groups stayed the same, with 121 correct before and after enrollment. Evaluation covers 136 of 138 groups and 408 of 414 answers, with 123 of 136 complete groups correct. The two existing collection gaps belong to `kimi-k2.8-preview`.
-
-    Sampling evidence and the enrollment receipt are saved in [claude-fable-5.2-openrouter-anthropic-low-20261110](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/claude-fable-5.2-openrouter-anthropic-low-20261110.tar.zst).
-  </Accordion>
-  <Accordion title="2026-11-10 Add muse-ember" id="2026-11-10-muse-ember">
-    Added 36 fixed-challenge answers for `muse-ember`, bringing the reference bank to 67 fingerprint identities and 2,488 samples. Collection requests `meta/muse-ember` through streaming OpenRouter Chat Completions, with `reasoning_effort=low` and the fixed `openrouter/meta` route. Fallbacks are disabled. All 36 answers completed naturally on the first attempt, without truncation. Returned model IDs and Meta provider metadata passed checks against the raw responses. The previous 2,452 reference answers are unchanged.
-
-    Independent evaluation uses the existing fixed challenges: two groups of three new answers, with the same route and `low` reasoning effort. All six passed on the first attempt. Evaluation answers do not enter bank construction, training, or calibration. After retraining, both new groups ranked the new label first. Correct predictions on the same 132 previous complete groups changed from 118 to 119, and top-3 coverage stayed at 129. The only prediction change is the first `deepseek-v4-flash-0731` group, which is now correct. Evaluation covers 134 of 136 groups and 402 of 408 answers, with 121 of 134 complete groups correct. The two existing collection gaps belong to `kimi-k2.8-preview`.
-
-    Sampling evidence and the enrollment receipt are saved in [muse-ember-openrouter-meta-low-20261110](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/muse-ember-openrouter-meta-low-20261110.tar.zst).
-  </Accordion>
-  <Accordion title="2026-11-03 Add openPangu-2.0-Pro and Flash" id="2026-11-03-openpangu">
-    Added `openpangu-2.0-pro` and `openpangu-2.0-flash`. Both independent fixed evaluation groups for each model ranked the correct model first. The bank now contains 66 fingerprint identities and 2,452 reference answers.
-
-    Each model contributes 36 fixed-challenge answers collected directly through the Huawei Cloud MaaS streaming OpenAI-compatible endpoint, with channel `huaweicloud`. `--effort none` sends the official `chat_template_kwargs: {thinking: false}` parameter, with an output limit of 8,192 tokens. All 2,380 previous reference answers are unchanged.
-
-    Seven Pro reference answers completed naturally and 29 stopped at the 500-integer collection limit. Three Flash answers completed naturally and 33 stopped at the same limit. Each challenge selects its first valid answer. All five failed attempts and the earlier default-thinking collection history remain with the raw evidence.
-
-    Independent evaluation uses the existing fixed challenges: two groups of three new answers per model, with the same official route and disabled thinking. Reading stops at the requested integer count under the existing evaluation policy. Evaluation answers are stored separately and do not enter bank construction, training, or calibration. After retraining, correct predictions on the same 128 previous complete groups changed from 115 to 114. Evaluation covers 132 of 134 groups and 396 of 402 answers, with 118 of 132 complete groups correct. The two existing collection gaps belong to `kimi-k2.8-preview`.
-
-    All four new evaluation groups ranked the correct model first. Sampling evidence and enrollment receipts are saved in [openpangu-2.0-pro-huaweicloud-none-20261103](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/openpangu-2.0-pro-huaweicloud-none-20261103.tar.zst) and [openpangu-2.0-flash-huaweicloud-none-20261103](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/openpangu-2.0-flash-huaweicloud-none-20261103.tar.zst).
-  </Accordion>
-  <Accordion title="2026-10-27 Add gpt-6.1-terra" id="2026-10-27-gpt-6-1-terra">
-    Added 36 fixed-challenge answers for `gpt-6.1-terra`, bringing the reference bank to 64 fingerprint identities and 2,380 samples. Collection requests `openai/gpt-6.1-terra` through streaming OpenRouter Chat Completions, with `reasoning_effort=low` and the fixed `openrouter/openai` official provider route. Fallbacks are disabled.
-
-    All 36 reference answers completed naturally on their first attempt. Returned model IDs and OpenAI provider metadata passed checks against the raw responses. Prompts and system prompts follow the fixed suite, and the previous 2,344 reference answers are unchanged. Sampling evidence and the enrollment receipt are saved in [gpt-6.1-terra-openrouter-openai-low-20261027](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gpt-6.1-terra-openrouter-openai-low-20261027.tar.zst).
-
-    Fixed evaluation uses the existing two independent groups of three challenges, with the same pinned provider and `low` reasoning effort. All six answers passed on their first attempt. Evaluation answers are stored separately and excluded from bank construction, training, and calibration.
-
-    After retraining, both new groups rank `gpt-6.1-terra` first. Predictions for all 126 existing complete groups remain unchanged, with 113 correct before and after enrollment. Evaluation covers 128/130 groups and 384/390 valid answers, with 115/128 complete groups correct. The other two groups are the existing `kimi-k2.8-preview` quota gap. No evaluation answers or prompts overlap the training data.
-  </Accordion>
-  <Accordion title="2026-10-25 Add minimax-m3.1-flash" id="2026-10-25-minimax-m3-1-flash">
-    Added 36 fixed-challenge answers for `minimax-m3.1-flash`, bringing the bank to 63 fingerprint identities and 2,344 samples. Requests use `minimax/minimax-m3.1-flash` through streaming OpenRouter Chat Completions, `reasoning_effort=low`, and the pinned official provider route `openrouter/minimax`, with fallbacks disabled. Raw responses validate the returned model and Minimax provider metadata.
-
-    Of the reference answers, 22 completed naturally and 14 were capped at the collection limit of 500 integers. Prompts and system instructions match the fixed challenge suite. The first two attempts for `query-10` produced too few valid integers and are kept alongside the successful answer in [minimax-m3.1-flash-openrouter-minimax-low-20261025](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/minimax-m3.1-flash-openrouter-minimax-low-20261025.tar.zst). Enrollment selects the first valid answer for each challenge. All 2,308 existing reference answers remain unchanged.
-
-    The fixed evaluation uses the existing two groups of three independent challenges, with the same pinned provider and `low` reasoning effort. Evaluation answers are stored separately and excluded from bank construction, training, and calibration.
-
-    After retraining, both new groups rank `minimax-m3.1-flash` first. Predictions for all 124 existing complete groups remain unchanged, with 111 correct before and after enrollment. Evaluation covers 126/128 groups and 378/384 valid answers, with 113/126 complete groups correct. The other two groups are the existing `kimi-k2.8-preview` quota gap.
-  </Accordion>
-  <Accordion title="2026-10-24 Add gemini-3.5-flash-lite" id="2026-10-24-gemini-3-5-flash-lite">
-    Added 36 fixed-challenge answers for `gemini-3.5-flash-lite`, bringing the reference bank to 62 fingerprint identities and 2,308 samples. Collection requests `google/gemini-3.5-flash-lite` through streaming OpenRouter Chat Completions, with `reasoning_effort=minimal` and the fixed `openrouter/google-ai-studio` official provider route. Fallbacks are disabled. This model requires reasoning, so collection selects its lowest supported effort.
-
-    All 36 reference answers passed validation on their first attempt. Returned model IDs and Google AI Studio provider metadata passed checks against the raw responses. Of these answers, 33 completed naturally and three stopped at the collection limit of 500 integers. Prompts and system prompts follow the fixed suite. The previous 2,272 reference answers are unchanged. Sampling evidence and the enrollment receipt are saved in [gemini-3.5-flash-lite-openrouter-google-ai-studio-minimal-20261024](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gemini-3.5-flash-lite-openrouter-google-ai-studio-minimal-20261024.tar.zst).
-
-    Fixed evaluation uses the existing two independent groups of three challenges with the same provider route and `minimal` effort. Evaluation answers are stored separately and do not enter bank construction, training, or calibration.
-
-    All six new evaluation answers also passed validation on their first attempt. After retraining, both groups ranked `gemini-3.5-flash-lite` first. Predictions on all 122 previous complete groups stayed the same, with 109 correct before and after enrollment. Evaluation covers 124 of 126 groups and 372 of 378 answers, with 111 of 124 complete groups correct. The other two groups are the existing quota-related gaps for `kimi-k2.8-preview`.
-  </Accordion>
-  <Accordion title="2026-10-24 Add kimi-k3.1-pro" id="2026-10-24-kimi-k3-1-pro">
-    Added 36 fixed-challenge answers for `kimi-k3.1-pro`, bringing the reference bank to 61 fingerprint identities and 2,272 samples. Collection requests `moonshotai/kimi-k3.1-pro` through streaming OpenRouter Chat Completions, with `reasoning_effort=none` and the fixed `openrouter/moonshotai/mxfp4` route. Fallbacks are disabled. Returned model IDs and Moonshot AI provider metadata passed checks against the raw responses.
-
-    Of the reference answers, 32 completed naturally and four stopped at the collection limit of 500 integers. Prompts and system prompts follow the fixed suite. All 17 failed attempts stay alongside successful answers in [kimi-k3.1-pro-openrouter-moonshotai-none-20261024](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/kimi-k3.1-pro-openrouter-moonshotai-none-20261024.tar.zst). Enrollment selects the first valid answer to each challenge. The previous 2,236 reference answers are unchanged.
-
-    Fixed evaluation uses the existing two independent groups of three challenges, pins the same provider route, and requests disabled reasoning. Evaluation answers are stored separately and do not enter bank construction, training, or calibration.
-
-    After retraining, both new groups ranked `kimi-k3.1-pro` first. Predictions on all 120 previous complete groups stayed the same, with 107 correct before and after enrollment. Evaluation covers 122 of 124 groups and 366 of 372 answers, with 109 of 122 complete groups correct. The other two groups are the existing quota-related gaps for `kimi-k2.8-preview`.
-  </Accordion>
-  <Accordion title="2026-10-17 Add deepseek-v4.1-flash-1017" id="2026-10-17-deepseek-flash-1017">
-    `deepseek-v4.1-flash-1017` requests `deepseek/deepseek-v4.1-flash` through the fixed `openrouter/deepseek` official provider route. Fallbacks are disabled. Collection uses streaming Chat Completions with `reasoning_effort=low`.
-
-    The `1017` label follows the [DeepSeek official October 17 release notes](https://api-docs.deepseek.com/updates/), which state that the stable API alias was upgraded. The OpenRouter catalog still names `20260910`. Raw responses return the undated model ID and do not independently attest the dated version. Evidence is saved in [deepseek-v4.1-flash-1017-openrouter-deepseek-low-20261017](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/deepseek-v4.1-flash-1017-openrouter-deepseek-low-20261017.tar.zst).
-
-    This enrollment adds two independent fixed evaluation groups of three answers with the same provider and `low` effort. Evaluation answers do not enter bank construction, training, or calibration.
-
-    All 36 reference answers and six independent evaluation answers completed naturally on their first attempt. The bank contains 60 identities and 2,236 samples. Both new groups ranked the new label first after retraining. Correct predictions on the previous 118 complete groups fell from 107 to 105. The first old `deepseek-v4.1-flash` group and the second `gpt-5.4` group changed to `1017`. Evaluation covers 120 of 122 groups and 360 of 366 answers, with 107 of 120 complete groups correct.
-  </Accordion>
-  <Accordion title="2026-10-13 Add muse-wonder" id="2026-10-13-muse-wonder">
-    Added 36 fixed-challenge answers for `muse-wonder`. The reference bank now contains 58 fingerprint identities and 2,164 samples. Collection requests `meta/muse-wonder` through streaming OpenRouter Chat Completions, with `reasoning_effort=low` and the fixed `openrouter/meta` route. Fallbacks are disabled. All 36 answers completed naturally on the first attempt, without truncation. Returned model IDs and Meta provider metadata passed checks against the raw responses.
-
-    Sampling evidence and the enrollment receipt are saved in [muse-wonder-openrouter-meta-low-20261013](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/muse-wonder-openrouter-meta-low-20261013.tar.zst). This enrollment also adds two independent fixed evaluation groups of three answers, with the same provider and `low` reasoning effort. Evaluation answers do not enter bank construction, training, or calibration.
-  </Accordion>
-  <Accordion title="2026-10-11 Store the detector as binary shared_detector.bin" id="2026-10-11-detector-bin">
-    The detector parameters are now stored in `shared_detector.bin`: a JSON header plus float32 values. The website downloads 3.37 MB for the detector instead of 9.75 MB. Holdout predictions and rankings did not change (116/116 groups identical; maximum confidence change 1.8e-7). `import_manifest.json` was removed.
-  </Accordion>
-  <Accordion title="2026-10-08 Remove muse-spark-1.3-contributor" id="2026-10-08-muse-contributor">
-    The maintainer confirmed that `muse-spark-1.3-contributor` and `muse-spark-1.3` are the same model. The two reference batches of the former (36 answers, channel `openrouter/unknown`) were removed. The bank now contains 57 fingerprint identities and 2,128 samples. The two reference rows before the removal can be retrieved from the git history.
-
-    Before the removal, leave-one-environment-out checks on the reference bank separated only 33–37 of 72 answers between the two labels. This result did not differ from labels shuffled within each environment. The fixed evaluation set keeps the collection records of this model. The evaluator lists it as a retired model and does not count it in the planned groups.
-  </Accordion>
-  <Accordion title="2026-10-08 Add a position/order discriminant to the ranker" id="2026-10-08-ranker-v2">
-    `shared_detector.json` now uses `shared-detector-v2`. The ranking score gives equal weights to the frequency ranking and the position/order discriminant. See [Ranking and calibration](../principles/ranking.mdx) for the method. Leave-one-environment-out cross-validation on the 58-identity reference bank selected the weights and the shrinkage from a grid declared in advance. The previous ranker scored 631 of 696 groups, and the new ranker scored 642 of 696. A joint generation process model added only 1 group as a third component, and the nested selection did not choose it consistently. It is not part of the product.
-
-    Retraining after the removal of `muse-spark-1.3-contributor` gave nested top-1 of 641/684, binary NLL of 0.138 (constant baseline 0.235), AUC of 0.931, and temperature τ of 4.781. Fixed evaluation scored 103 of 114 complete groups. On the same 114 groups, the previous ranker retrained on the same bank scored 100 of 114. The fixed evaluation set was used only for evaluation, not for selection or calibration.
-
-    In fixed evaluation, 13 answers had a smallest valid number of at least 200 (from claude-haiku-4.5, gpt-6-sol, gpt-5.4, and gpt-5.6-terra). At the maintainer's request, these slots were retested with new prompts of the same count, with the official provider pinned. All earlier attempts are kept. The smallest values of the retested answers are 1–103.
-  </Accordion>
-  <Accordion title="2026-10-08 Merge the GPT-6 Astra and GPT-6.1 Sol fingerprint identities" id="2026-10-08-astra-sol">
-    At the maintainer's request, `gpt-6-astra` and `gpt-6.1-sol` share one fingerprint class. Its internal ID is `gpt-6-astra`, and the interface shows it as `gpt-6-astra/6.1-sol` (batch field `model.display_name`). Both batches contribute their 36 answers to the bank and ranker training. The bank now contains 58 fingerprint identities and 2,164 samples. Requested models, returned models, sample IDs, collection channels, and raw evidence retain their original values. The two reference rows before the rename can be retrieved from the git history.
-
-    Detection reports the combined class and no longer ranks the two names separately. When this class ranks first, the website notes that the number fingerprint cannot reliably tell the two models apart. Fixed evaluation retains all four groups and 12 answers from the two requested models. It displays their original collection labels and maps both truths to the combined class. Predictions that confused these names count as correct under the combined labels. A change in hit count therefore includes the effect of merging labels and does not directly show better model separation.
-  </Accordion>
-  <Accordion title="2026-10-08 Add claude-haiku-5.5" id="2026-10-08-haiku-5.5">
-    Added 36 fixed-challenge answers for `claude-haiku-5.5`. The reference bank now contains 59 models and 2,164 samples. The requested model is `anthropic/claude-haiku-5.5`. Collection uses streaming OpenRouter Chat Completions, `reasoning_effort=low`, and the fixed `openrouter/anthropic` channel with fallbacks disabled. Prompts and system prompts come from the fixed challenge suite.
-
-    The first three local requests returned HTTP 403 because of a regional restriction. Collection then resumed the same batch on Ikaleio-TYO. All 36 answers completed naturally, without truncation. The returned model and Anthropic provider metadata passed checks against the raw responses. Sampling evidence, the three failed attempts, and the enrollment receipt are saved in [claude-haiku-5.5-openrouter-anthropic-low-20261008](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/claude-haiku-5.5-openrouter-anthropic-low-20261008.tar.zst). The existing fixed evaluation set does not yet cover this new model.
-  </Accordion>
-  <Accordion title="2026-10-03 Expand the Seed and Qwen reference models" id="2026-10-03-seed-qwen">
-    Added `seed-2.1-turbo`, `seed-2.0-lite`, `seed-2.0-mini`, `qwen3.8-flash`, and `qwen3.8-omni-flash`, each with 36 fixed-challenge answers. The reference bank now contains 58 models and 2,128 samples. All five batches use the same fixed prompts and streaming OpenRouter Chat Completions. Seed is pinned to `openrouter/seed/fp8` and Qwen to `openrouter/alibaba`, with fallbacks disabled.
-
-    Collection initially used default reasoning effort. Turbo's seventh attempt at `query-15` used `low`. At the user's request, remaining pending challenges then used `none` to disable reasoning: 13 Turbo answers, 29 Flash answers, and 6 Omni-Flash answers. Previously accepted answers retain their settings; prompts and prefixes did not change. Actual parameters, selected attempts, original responses, failures, and enrollment receipts are saved in [seed-qwen-20261003](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/seed-qwen-20261003.tar.zst). The earlier rate-limited Flash batch is retained but was not enrolled.
-
-    All batches stop automatically at 500 integers and retain the `truncated` status: 7 Turbo answers, 7 Lite answers, 4 Mini answers, 4 Flash answers, and 4 Omni-Flash answers. All other answers completed naturally. Enrollment checks returned models and provider metadata in the raw responses. Detection rankings do not select the answers. The existing fixed evaluation set does not yet cover these five new models.
-  </Accordion>
-  <Accordion title="2026-10-01 Map gpt-5.x and the gpt-6 series to o200k_base" id="2026-10-01-gpt-tokenizer">
-    The OpenAI o200k_base mapping in `tokenizer_bank.json` now covers every model whose name starts with `gpt-5` or `gpt-6` (confirmed by the maintainer). `gpt-5` already covered gpt-5.x. Before this change, the only `gpt-6` model with a mapping was gpt-6-astra, through an alias of the o200k class; that alias is removed. These models are checked as a vendor-published tokenizer, so only an exact match is consistent. The ranking does not change. This is a manual edit of a generated file: before you run `token-fp export-api-bank` again, add these mappings to the generator.
-  </Accordion>
-  <Accordion title="2026-09-30 Six OpenAI reference models move to direct access with low reasoning effort" id="2026-09-30-openai-direct">
-    All 16 `codex-subscription` batches (216 answers, reasoning effort not recorded) of gpt-5.4, gpt-5.5, gpt-5.6-sol, gpt-5.6-terra, gpt-5.6-luna, and gpt-6-astra left the official bank. The original rows can be retrieved from the git history. A paired study (`research/studies/astra-sol-separation/`) found that the collection channels and reasoning settings of the earlier reference batches were inconsistent, which interfered with the fingerprint comparison of gpt-6-astra and gpt-6.1-sol. The new batches call the Responses API of `api.openai.com` directly from a local machine with an OpenAI key, streaming with `reasoning_effort=low`, the same as `gpt-6-sol`. Each completed the 36 fixed challenges with the same prompts and system prompts as the earlier batches, and the evidence is saved in the [archive index](https://github.com/Ikaleio/dubias-collections#batches) under batch names ending in `-openai-direct-20260930`. The returned models are `gpt-5.4-2026-03-05` and `gpt-5.5-2026-04-23`; the others match the requested names. Truncated at the sampling limit: 7 answers of gpt-5.6-luna, 1 of gpt-5.6-terra, and 1 of gpt-5.4; all others completed naturally. All failed attempts are kept: 4 dropped connections for gpt-6-astra and 3 for gpt-5.4, and too few valid numbers once for gpt-5.6-terra and twice for gpt-5.6-luna. Each of them succeeded on the next attempt.
-  </Accordion>
-  <Accordion title="2026-09-30 Add gpt-6.1-sol and normalize the Claude labels" id="2026-09-30">
-    Added 36 fixed-challenge answers for `gpt-6.1-sol`, with the evidence in [gpt-6.1-sol-openrouter-openai-20260930](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gpt-6.1-sol-openrouter-openai-20260930.tar.zst). The requests used the OpenRouter model `openai/gpt-6.1-sol` with streaming Chat Completions, `reasoning_effort=low`, and the fixed `openrouter/openai` channel (no fallback). All 36 answers were checked against the returned model and OpenAI provider metadata; all completed naturally, with no failures or truncation.
-
-    On the same day, the Claude reference labels switched to dotted version numbers (for example `claude-opus-5.5`), and the label of `claude-haiku-4-5-20251001` became `claude-haiku-4.5`. Requested model names and raw sampling evidence keep the upstream values; the 25 rows before the rename can be retrieved from the git history. The `gpt-6-sol-20260922` batch left the reference bank; its raw row can also be retrieved from the git history.
-  </Accordion>
-  <Accordion title="2026-09-29 Add claude-sonnet-5.5" id="2026-09-29">
-    Added 36 fixed-challenge answers for `claude-sonnet-5.5`. The evidence is saved in [claude-sonnet-5.5-openrouter-anthropic-20260929](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/claude-sonnet-5.5-openrouter-anthropic-20260929.tar.zst). The requests used the official OpenRouter model `anthropic/claude-sonnet-5.5` with Chat Completions, the default reasoning effort, and the fixed `openrouter/anthropic` channel (fallback disabled). All 36 answers were checked against the returned model and the Anthropic provider metadata. All of them completed naturally, with no failures or truncation.
-  </Accordion>
-  <Accordion title="2026-09-28 gpt-6-sol moves to direct OpenAI access" id="2026-09-28">
-    The original `gpt-6-sol` reference batch (36 answers collected through `openrouter/openai` on 2026-09-22) was relabeled `gpt-6-sol-20260922`. It keeps the original requested model name, channel, and sampling evidence. The new `gpt-6-sol` batch was collected on Ikaleio-TYO by calling the Responses API of `api.openai.com` directly with an OpenAI key. It completed the same 36 fixed challenges with `reasoning_effort=low`. Of these answers, 34 completed naturally and 2 were truncated at the sampling limit. The raw evidence is saved in [gpt-6-sol-openai-direct-20260928](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gpt-6-sol-openai-direct-20260928.tar.zst). The first Chat Completions requests returned HTTP 400 because the API does not support `max_tokens`. The 3 failed records are saved in [gpt-6-sol-openai-direct-cc-20260928](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gpt-6-sol-openai-direct-cc-20260928.tar.zst) and were not enrolled. From then on the two labels were scored separately, until `gpt-6-sol-20260922` left the reference bank on 2026-09-30. Because the channels and APIs differ, a difference between model versions cannot be inferred from the reference bank ranking alone.
-  </Accordion>
-  <Accordion title="2026-09-26 DeepSeek moves to pinned providers" id="2026-09-26">
-    All 15 batches without a pinned provider (216 answers) for six DeepSeek models were retired from the official bank. The original rows can be retrieved from the git history, and the original sampling attempts stay in the research directory. The new reference batches are saved per model in the [archive index](https://github.com/Ikaleio/dubias-collections#batches) under DeepSeek batch names ending in `-20260926`. V4.1 Flash and V4 Pro 0813 each have 36 answers pinned to `openrouter/deepseek`. Flash 0731, Pro Preview, Flash Preview, and V3.2 each have 36 answers pinned to `openrouter/novita`. For Flash 0731, the 11th attempt of `query-11` and the 12th attempt of `query-23` override only `reasoning_effort=low`, and all original failures are kept. The discontinued [SiliconFlow backup batch](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/deepseek-v4-flash-0731-siliconflow-20260926.tar.zst) was archived without enrollment. The official bank includes only complete batches that pass the provenance check. It does not let OpenRouter fall back automatically or mix answers from different providers.
-  </Accordion>
-  <Accordion title="2026-09-14 K3 moves to a pinned source" id="2026-09-14">
-    The K3 update replaces the earlier 36 answers without a pinned provider with 36 answers pinned to the MoonshotAI source, with thinking disabled. The new batch is in [kimi-k3-moonshotai-20260914](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/kimi-k3-moonshotai-20260914.tar.zst). The old batch can be retrieved from the git history. See the manifest of the new batch for the prefix versions and the effective attempts.
-  </Accordion>
-  <Accordion title="Schema cutover" id="schema-cutover">
-    The 1,804 reference rows from before the schema cutover can be retrieved from the git history. The new format keeps all sample IDs, answers, prompts, and their order. An unknown completion status is not turned into success. The runtime no longer reads the old format. Historical requests and failed attempts are still kept.
-  </Accordion>
-</Accordions>
+| `schema_version` | Format version, currently `1`. |
+| `id` | Unique batch ID. |
+| `purpose` | Always `reference`. Data for other purposes cannot be enrolled. |
+| `created_at` | When the collection started. |
+| `model.id` | The model's name in the library, which is the name shown in results. |
+| `model.display_name` | A display name, present only if it differs from `model.id`. |
+| `model.family`, `model.family_name` | ID and name of the model family. |
+| `source.channel` | Where the samples came from, such as `openrouter/anthropic`. Channels that use a subscription end in `-subscription`. |
+| `source.endpoint` | The URL the requests were sent to. |
+| `request.model` | The model name in the request. |
+| `request.format` | API protocol: `chat_completions`, `responses`, `messages` or `gemini`. |
+| `request.stream` | Whether the reply was streamed. |
+| `request.reasoning_effort` | The requested reasoning effort. An empty string or `default` means that the parameter was not sent. |
+| `request.response_models` | A reply is accepted only if the API returns a model name from this list. |
+| `request.temperature`, `request.max_tokens` | Temperature and output limit. Only some imported batches have them. |
+| `plan.suite_sha256` | SHA-256 of the prompt set used for the collection. |
+| `plan.challenge_ids` | The prompts that were planned. |
+| `imported_from` | Only in imported batches: the source `file` and its `sha256`. Imports from a public repository also have `repository` and `commit`. |
+| `samples` | The replies of the batch, described below. |
+
+### Reply
+
+| Field | Content |
+| --- | --- |
+| `id` | Reply ID. In newer batches it is the batch ID plus the prompt ID. |
+| `challenge_id` | Prompt ID, `query-01` to `query-36` for the reference prompts. Some imported records use other IDs. |
+| `condition` | The prompt condition, such as `environment-07`. The 12 conditions differ in whether there is a system prompt and how much text comes before the task. If the prompt or reasoning effort was changed, a suffix follows. |
+| `expected_count` | How many numbers were requested. |
+| `system_prompt` | The system prompt, or an empty string. |
+| `prompt` | The prompt that was sent. |
+| `base_prompt`, `user_prefix` | The task itself and the text placed before it. Only some imported records have them. |
+| `reasoning_effort` | Present only if this prompt used a different reasoning effort from the rest of the batch. |
+| `attempt` | Which attempt was used. |
+| `started_at`, `finished_at` | When the request started and ended. |
+| `actual_channel` | The channel that actually served the request. |
+| `provider_reported` | The provider named by the API, for example the one OpenRouter routed to. |
+| `response_model` | The model name the API returned. |
+| `response_id` | The response ID the API returned. |
+| `text` | The full reply. |
+| `completion` | `complete` if the reply finished, `truncated` if it was cut off, `unknown` if this was not recorded. |
+| `finish_reason` | The finish reason the API returned. |
+| `usage` | The usage the API returned. |
+| `note` | Remarks, such as why a prompt was changed or why a truncated reply was used. |
+| `evidence_path` | Where the original request and response are in the archive, relative to the batch directory. Early, imported records give the original file location. |
+
+"Export all samples" in the website's library gives you the same data, with the domains of private APIs replaced by `private.invalid`. Its SHA-256 therefore differs from the file in the repository.
+
+## Download and verify a batch [#batches]
+
+The original requests and responses are archived in [dubias-collections](https://github.com/Ikaleio/dubias-collections/releases). Search for a model below, download the archive, and calculate its SHA-256:
+
+```sh tab="macOS"
+shasum -a 256 minimax-m4-openrouter-minimax-low-20261204.tar.zst
+```
+
+```sh tab="Linux"
+sha256sum minimax-m4-openrouter-minimax-low-20261204.tar.zst
+```
+
+```powershell tab="Windows PowerShell"
+Get-FileHash minimax-m4-openrouter-minimax-low-20261204.tar.zst
+```
+
+If the value matches the one in the list, the file is complete and unchanged. If it does not, download it again. Archives whose names start with `holdout-` are the original records of the fixed evaluation. The others are reference batches.
+
+Unpack an archive with `tar --zstd -xf FILE`. Reference batches appear under `data/collections/`. If the command reports that `zstd` is missing, install it first, for example with `brew install zstd` on macOS.
+
+<Batches />
+
+Some early samples were imported from elsewhere and have no archive of their own. Their source is in `imported_from` on their line.

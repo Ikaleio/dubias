@@ -1,27 +1,11 @@
 ---
-title: SDK
-description: 在 TypeScript、Rust、Go 和 Python 程序里给回答评分、生成挑战，或检测一个 API 渠道。
-icon: Package
+title: 在程序里检测
+description: 装上 SDK，用十来行代码测一个接口，或者给已经拿到的回答排名。
 ---
 
-import { CloudDownload, SquareFunction } from 'lucide-react'
-
-SDK 把检测器放进你自己的程序：给已经收集的回答评分，生成随机挑战，或者向一个 API 渠道发一轮挑战再评分。四种语言提供同样的功能：
-
-- **离线评分**：给一到三条回答评分，结果和 `fpd --input FILE --json` 相同。
-- **生成挑战**：和网页、命令行用同一个生成器，每道挑战随机选语言和措辞，要求 292–332 个整数。
-- **在线检测**：发一轮挑战并评分，取样规则和命令行的[检测](../cli/detect.mdx)相同，支持 Responses、Chat Completions 和 Messages。
-
-SDK 不做[分词器探测](../principles/tokenizer.mdx)和图片模式，也不提供多轮检测；需要多轮时，在自己的程序里循环调用。
-
-<Cards>
-  <Card icon={<CloudDownload />} title="参考数据" href="./data.mdx">SDK 从哪里下载数据、怎么缓存，以及离线使用。</Card>
-  <Card icon={<SquareFunction />} title="API" href="./api.mdx">各语言的函数、检测参数、结果字段和错误处理。</Card>
-</Cards>
+想定时检查自己买的 API，或者在自己的服务里加上检测，就用 SDK。TypeScript、Rust、Go 和 Python 四种语言功能相同，返回的字段也相同。
 
 ## 安装
-
-TypeScript 版发布在 npm，Rust 版在 crates.io，Python 版在 PyPI，Go 版是仓库里的模块：
 
 ```sh tab="TypeScript"
 npm install lmfpd-sdk
@@ -32,154 +16,191 @@ cargo add lmfpd
 ```
 
 ```sh tab="Go"
-go get github.com/Ikaleio/dubias/sdk/go@latest
+go get github.com/Ikaleio/dubias/sdk/go
 ```
 
 ```sh tab="Python"
 pip install lmfpd
 ```
 
-TypeScript 版在 Node.js 22+ 和 Bun 1.5.0+ 上运行，打包后没有依赖。Rust 版的调用都是阻塞的。Go 版要求 Go 1.23+。从 0.2.1 或更早版本升级时，请把旧模块路径 `github.com/Ikaleio/lm-detector/sdk/go` 改为 `github.com/Ikaleio/dubias/sdk/go`。Python 版要求 Python 3.10+，依赖 `httpx` 和 NumPy。下载数据时优先用标准库的 `compression.zstd`。Python 3.14 以前会自动安装 `zstandard`，如果所用的 Python 3.14+ 发行版缺少该可选模块，需另装 `zstandard`。
+npm 上的包名是 `lmfpd-sdk`，不带 `-sdk` 的 `lmfpd` 是命令行工具。TypeScript 版需要 Node 22 或 Bun 1.5 以上，不能打包进网页。Rust 需要 1.89 以上，Go 需要 1.23 以上，Python 需要 3.10 以上。
 
-安装包里不带参考数据。第一次加载时，SDK 下载约 7.5 MB 的压缩数据并缓存，后续参考数据自动更新，评分算法的更新需要对应版本的 SDK，见[参考数据](./data.mdx)。
+## 测一个接口
 
-## 给回答评分
-
-`analyze` 接受一到三条回答，每条带上回答文本和挑战要求的整数个数 `expected_count`：
+把 Key 放进环境变量 `API_KEY`，再把地址、模型名和协议换成你自己的：
 
 ```ts tab="TypeScript"
 import { loadDetector } from 'lmfpd-sdk'
 
 const detector = await loadDetector()
-const analysis = detector.analyze([
-  { text: reply1, expected_count: 300 },
-  { text: reply2, expected_count: 311 },
-  { text: reply3, expected_count: 296 },
-])
-console.log(analysis.decision, analysis.prediction, analysis.probability)
-```
-
-```rust tab="Rust"
-use lmfpd::{Detector, LoadOptions, Output};
-
-let detector = Detector::load(&LoadOptions::default())?;
-let outputs = [
-    Output { text: reply1, expected_count: 300 },
-    Output { text: reply2, expected_count: 311 },
-    Output { text: reply3, expected_count: 296 },
-];
-let analysis = detector.analyze(&outputs, false)?;
-println!("{:?} {} {:?}", analysis.decision, analysis.prediction, analysis.probability);
-```
-
-```go tab="Go"
-detector, err := lmfpd.Load(ctx, lmfpd.LoadOptions{})
-if err != nil {
-	return err
-}
-analysis, err := detector.Analyze([]lmfpd.Output{
-	{Text: reply1, ExpectedCount: 300},
-	{Text: reply2, ExpectedCount: 311},
-	{Text: reply3, ExpectedCount: 296},
-}, false)
-if err != nil {
-	return err
-}
-fmt.Println(analysis.Decision, analysis.Prediction)
-```
-
-```python tab="Python"
-import lmfpd
-
-detector = lmfpd.load()
-analysis = detector.analyze([
-    {"text": reply1, "expected_count": 300},
-    {"text": reply2, "expected_count": 311},
-    {"text": reply3, "expected_count": 296},
-])
-print(analysis["decision"], analysis["prediction"], analysis["probability"])
-```
-
-加载一次就可以反复评分。加载需要解析约 12 MB 的检测参数。复用同一实例还能复用参考特征，见[性能](#performance)。
-
-## 检测一个 API 渠道
-
-`detect` 生成挑战、并发请求、检查回答再评分。请求失败不会抛出错误，而是记在每条样本和结果的 `error` 里：
-
-```ts tab="TypeScript"
-const result = await detector.detect({
-  baseUrl: 'https://api.example.com/v1', apiKey: process.env.API_KEY!, model: 'gpt-5.6-sol', api: 'chat_completions',
+const { analysis, error } = await detector.detect({
+  baseUrl: 'https://api.example.com/v1',
+  apiKey: process.env.API_KEY!,
+  model: 'claude-opus-5-5',
+  api: 'messages',
 })
-console.log(result.error ?? result.analysis!.prediction)
+
+if (error) console.log('没有排名：', error)
+else console.log(analysis!.prediction, analysis!.probability)
 ```
 
 ```rust tab="Rust"
-use lmfpd::{Api, DetectConfig};
+use lmfpd::{Api, DetectConfig, Detector, LoadOptions};
 
-let mut config = DetectConfig::new("https://api.example.com/v1", std::env::var("API_KEY")?, "gpt-5.6-sol");
-config.api = Api::ChatCompletions;
-let result = detector.detect(&config)?;
-if let Some(error) = &result.error {
-    println!("{error}");
-} else if let Some(analysis) = &result.analysis {
-    println!("{}", analysis.prediction);
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let detector = Detector::load(&LoadOptions::default())?;
+    let mut config = DetectConfig::new("https://api.example.com/v1", std::env::var("API_KEY")?, "claude-opus-5-5");
+    config.api = Api::Messages;
+
+    let result = detector.detect(&config)?;
+    match (result.analysis, result.error) {
+        (Some(analysis), None) => println!("{} {:?}", analysis.prediction, analysis.probability),
+        (_, error) => println!("没有排名：{}", error.unwrap_or_default()),
+    }
+    Ok(())
 }
 ```
 
 ```go tab="Go"
-result, err := detector.Detect(ctx, lmfpd.DetectConfig{
-	BaseURL: "https://api.example.com/v1", APIKey: os.Getenv("API_KEY"), Model: "gpt-5.6-sol",
-	API: lmfpd.APIChatCompletions,
-})
-if err != nil {
-	return err
-}
-if result.Error != nil {
-	fmt.Println(*result.Error)
-} else {
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	lmfpd "github.com/Ikaleio/dubias/sdk/go"
+)
+
+func main() {
+	ctx := context.Background()
+	detector, err := lmfpd.Load(ctx, lmfpd.LoadOptions{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	result, err := detector.Detect(ctx, lmfpd.DetectConfig{
+		BaseURL: "https://api.example.com/v1",
+		APIKey:  os.Getenv("API_KEY"),
+		Model:   "claude-opus-5-5",
+		API:     lmfpd.APIMessages,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if result.Error != nil {
+		fmt.Println("没有排名：", *result.Error)
+		return
+	}
 	fmt.Println(result.Analysis.Prediction)
+	if p := result.Analysis.Probability; p != nil {
+		fmt.Println(*p)
+	}
 }
 ```
 
 ```python tab="Python"
 import os
+import lmfpd
 
-result = detector.detect("https://api.example.com/v1", os.environ["API_KEY"], "gpt-5.6-sol", api="chat_completions")
-print(result["error"] or result["analysis"]["prediction"])
+detector = lmfpd.load()
+result = detector.detect(
+    "https://api.example.com/v1", os.environ["API_KEY"], "claude-opus-5-5", api="messages",
+)
+
+if result["error"]:
+    print("没有排名：", result["error"])
+else:
+    print(result["analysis"]["prediction"], result["analysis"]["probability"])
 ```
 
-只有配置无效时 `detect` 才报错，这时还没有发出任何请求。`error` 为空时，`analysis` 一定有排名。全部参数见 [API](./api.mdx#detect-config)。
+测出来是 Opus 5.5 时，会打印 `claude-opus-5.5` 和一个 0 到 1 之间的置信度。
 
-## 读结果 [#reading-results]
+第一次运行会先下载约 8 MB 的参考数据，之后从本机缓存读取。机器不能上网，或者下载太慢，看[参考数据](./data.mdx)。
 
-`decision` 说明这次给出了什么：
+运行前确认两件事：
 
-| `decision` | 条件 | 结果 |
+- **协议要选对。** 不写 `api` 时用 Responses。很多中转只支持 Chat Completions，这时填 `chat_completions`；Claude 的原生接口填 `messages`，Gemini 的填 `gemini`。
+- 地址写到 `/v1` 为止，SDK 会接上后面的路径。
+
+每调用一次 `detect` 会发 3 个请求，每个请求让模型写三百个左右的数，都按你的 API 计费。同一个进程里 `detector` 加载一次就够，可以反复用。
+
+## 看返回的结果 [#results]
+
+先看 `error`。它为空时一定有排名，`analysis.prediction` 是排第一的模型，`analysis.results` 是完整名单。它不为空时，里面写着这一轮为什么没有排名。
+
+`analysis.decision` 说明结果属于哪一种：
+
+| `decision` | 意思 | 接下来怎么做 |
 | --- | --- | --- |
-| `scored` | 三条回答都有效 | 完整排名；校准和检测器匹配时，`probability` 是第一名的置信度 |
-| `partial` | 宽松模式下只有一两条有效 | 只有排名，`probability` 为 `null` |
-| `unscorable` | 没有有效回答，或严格模式下不足三条 | 没有排名 |
-| `not_model` | 数字的变化方式不像语言模型写的 | 没有排名，见[语言模型回答检查](../principles/ranking.mdx#sequence-check) |
+| `scored` | 三条回答都有效，有排名和置信度 | 读 `prediction` 和 `probability` |
+| `partial` | 只有一两条有效，有排名，`probability` 为空 | 想要置信度就再测一次 |
+| `not_model` | 数字的排列不像语言模型写的，没有排名 | 查一下对方是不是用程序生成或排序过数字 |
+| `unscorable` | 有效回答不够，没有排名 | 补齐三条回答；只有调用 `analyze` 时会遇到 |
 
-一条回答至少要有 `max(80, ceil(expected_count × 0.55))` 个 1–355 之间的整数才算有效。两种模式的排名都只使用前 `expected_count` 个整数；严格模式另外要求三条完整的回答。
+一条有效回答都没拿到时，`analysis` 本身是空的。去看 `samples` 里每一条的 `error`，常见的有 Key 不对、协议选错和超时。
 
-<Callout type="warn" title="排名不是身份证明">
-  结果是参考库内的封闭集合排序。不在库里的模型也会得到一个“最像”的候选，`probability` 只在库内模型之间比较。判断渠道是否可信时，请固定请求参数、重复多轮，并结合其他证据。
-</Callout>
+拿 `prediction` 和你买的型号比较时，要用参考库里的名字。参考库写 `claude-opus-5.5`，请求用的型号却常写成 `claude-opus-5-5`，直接比字符串会误判成不一致。准确的写法在[样本库](https://lm.ikale.io/#/library)里查。
 
-## 性能 [#performance]
+置信度多高才够用，见[怎么看结果](../results.mdx#confidence)。
 
-下表是扩充参考库和引入重排之前的历史数据，只覆盖初排。测量设备为 Apple Silicon Mac，评分耗时取预热后 20 次的中位数。新版对三条完整回答还会比较前四候选，首次计算的参考特征可供后续评分复用。
+## 给已有的回答打分
 
-| 语言 | 加载仓库的 `data/` | 三条回答评分 | 一条回答评分 |
-| --- | --- | --- | --- |
-| Rust | 24 ms | 1.7 ms | 0.5 ms |
-| Go | 31 ms | 2.3 ms | 0.7 ms |
-| TypeScript（Node 或 Bun） | 30 ms | 6.5 ms | 2.2 ms |
-| Python 3.13 | 37 ms | 1.9 ms | 0.65 ms |
+如果请求要走你自己的客户端，就让 SDK 出题，你负责发送，再把回答交回来。下面的 `ask` 换成你自己的函数，它接收提示词，返回模型的回答：
 
-Go 和 Python SDK 分别用 Go 和 NumPy 做重排。TypeScript SDK 内嵌由 Rust 实现编译出的 WebAssembly。多轮评分时建议复用同一个检测器。Go 和 Python 会按需计算各候选的参考特征，并保留最近一次前四候选的拟合结果。候选或顺序变化时可能需要重新拟合，待测回答的特征每次都重新计算。各语言浮点求和顺序不同，分数可能有微小差异。
+```ts tab="TypeScript"
+import { generateChallenges } from 'lmfpd-sdk'
 
-## 结果一致性
+const outputs = []
+for (const challenge of generateChallenges()) {
+  outputs.push({ text: await ask(challenge.prompt), expected_count: challenge.expected_count })
+}
+const analysis = detector.analyze(outputs)
+console.log(analysis.decision, analysis.prediction, analysis.probability)
+```
 
-四种语言的实现都对照同一组测试数据检查：数字解析、请求构造、13 种流式和 JSON 响应的处理，以及 14 组评分结果。评分结果的相对误差不超过 10⁻⁹，文字和状态必须完全相同。在仓库里运行 `bun run sdk:check` 会依次检查四种语言。
+```rust tab="Rust"
+use lmfpd::{Output, generate_challenges};
+
+let outputs: Vec<Output> = generate_challenges(3)?
+    .into_iter()
+    .map(|challenge| Output { text: ask(&challenge.prompt), expected_count: challenge.expected_count })
+    .collect();
+let analysis = detector.analyze(&outputs, false)?;
+println!("{:?} {} {:?}", analysis.decision, analysis.prediction, analysis.probability);
+```
+
+```go tab="Go"
+challenges, err := lmfpd.GenerateChallenges(3)
+if err != nil {
+	log.Fatal(err)
+}
+outputs := make([]lmfpd.Output, len(challenges))
+for i, challenge := range challenges {
+	outputs[i] = lmfpd.Output{Text: ask(challenge.Prompt), ExpectedCount: challenge.ExpectedCount}
+}
+analysis, err := detector.Analyze(outputs, false)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(analysis.Decision, analysis.Prediction)
+```
+
+```python tab="Python"
+outputs = [
+    {"text": ask(challenge["prompt"]), "expected_count": challenge["expected_count"]}
+    for challenge in lmfpd.generate_challenges()
+]
+analysis = detector.analyze(outputs)
+print(analysis["decision"], analysis["prediction"], analysis["probability"])
+```
+
+每道题单独开一个对话，不加系统提示词，也不要让模型用工具，否则写出来的数会和参考库里的不同。`expected_count` 照抄题目里的，它决定一条回答要读出多少个数才算有效。
+
+## 有一条回答失败了
+
+SDK 不会自动重试。最省事的办法是重新调用 `detect`，再花三个请求。
+
+也可以只补失败的那条：拿 `challenges` 里对应的那道题调用 `requestSample`，再把三条样本的 `text` 和 `expected_count` 一起交给 `analyze`。函数的写法见[函数与字段](./api.mdx)。
+
+SDK 不做分词器探测，也没有图片模式。需要这两项时用[命令行](../cli/index.mdx)。

@@ -1,68 +1,260 @@
 ---
-title: Command line
-description: How to run fpd, its subcommands, environment variables, and update notifications.
-icon: Terminal
+title: Test in the terminal
+description: Find out which model is behind an API with one command, then repeat tests, check several models, save reports, and use the result in scripts.
 ---
 
-`fpd` provides a live terminal interface built with Ink. It handles detection (with an optional tokenizer probe), reference sampling, and enrollment. The published package `lmfpd` runs with Node.js 22+ or Bun 1.5.0+. It includes the detection algorithms, reference bank, and detector parameters, and requires no repository checkout. The installed executable is named `fpd`. Compatible terminals display `lm.ikale.io` in the detection header as a clickable link.
+If you have Node.js 22 or later, you can start right away without installing anything else. Put your key in an environment variable, then replace the base URL and model name with your own:
 
-## Subcommands
+```sh tab="macOS / Linux"
+export API_KEY="your key"
+npx lmfpd@latest -b https://api.example.com/v1 -m claude-opus-5.6 -a message
+```
+
+```powershell tab="Windows PowerShell"
+$env:API_KEY = "your key"
+npx lmfpd@latest -b https://api.example.com/v1 -m claude-opus-5.6 -a message
+```
+
+`-a` is the API protocol. It has to match what your seller's instructions say. A wrong value usually gives a 404 error:
+
+| The seller says | Use | Request path |
+| --- | --- | --- |
+| Chat Completions, or "OpenAI compatible" | `-a cc` | `/chat/completions` |
+| Responses, the API that Codex uses | nothing, it is the default | `/responses` |
+| Messages, "Anthropic compatible", or "Claude Code" | `-a message` | `/messages` |
+| Gemini | `-a gemini` | `/models/MODEL:streamGenerateContent` |
+
+The command sends three requests at once, and each one asks the model to write about three hundred numbers. Requests go straight from your computer to the API, so nobody else sees your key. When the answers are in, the screen looks like this:
 
 ```text
-fpd [detect] [options]        Detect a model (default command)
-fpd models [options]          List models from the API's GET /models endpoint
-fpd tokenizer [options]       Probe a tokenizer and inspect request counts
-fpd sample [options]          Collect a portable reference batch
-fpd enroll DIR [options]      Validate a batch and write it to the reference bank
-fpd retrain --data-dir DIR    Refit the ranker and confidence calibration offline
+ ● Finished · round 1/1                                                7.9s
+ First byte 120s · no deadline after SSE starts
+
+ #1   ✓ Complete  ━━━━━━━━━━━━   296/298       TTFT 1.0s · 158 tok/s · 6.7s
+ #2   ✓ Capped    ━━━━━━━━━━━━   308/308       TTFT 1.2s · 151 tok/s · 7.1s
+ #3   ✓ Capped    ━━━━━━━━━━━━   312/312       TTFT 1.3s · 140 tok/s · 7.7s
+
+ LEADING CANDIDATES
+ #   Model                                                Score  Confidence
+ 1   claude-opus-5.6                                      5.398      100.0%
+ 2   claude-fable-5.2                                     1.998        0.0%
+ 3   glm-5.4                                              1.158        0.0%
 ```
 
-<Cards>
-  <Card title="Detection" href="./detect.mdx">Random challenges, multi-round detection, saving, and offline recomputation.</Card>
-  <Card title="Tokenizer probe" href="./tokenizer.mdx">Run `fpd tokenizer` independently or add `--tokenizer` to detection, with JSON output and offline replay.</Card>
-  <Card title="Sampling and resuming" href="./sampling.mdx">For maintaining the reference bank: collect reference batches with the 36 fixed challenges.</Card>
-  <Card title="Enrollment and retraining" href="./enroll.mdx">For maintaining the reference bank: validate batches, write them to the reference bank, then retrain the ranker and confidence calibration offline.</Card>
-  <Card title="Contribute samples" href="./attested-sampling.mdx">Is a model that you can use missing from the reference bank? Run the sampling in your own GitHub repository and send us the link.</Card>
-</Cards>
+The upper part shows the three answers. `296/298` means the prompt asked for 298 numbers and 296 were read. Both `Complete` and `Capped` are valid. `Capped` means the model wrote more than it was asked for and the extra numbers were left out.
 
-`fpd models -b URL -k KEY` calls `GET /models` and lists the models available under the current key. It does not need `-m`. The Messages protocol (`-a message`) sends `x-api-key` and `anthropic-version`. Reasoning-effort values from the API are shown as they are; otherwise a built-in table maps the model name, and the text output marks those values as `inferred`. `--json` writes the full list to stdout. See `fpd models --help` for the options.
+The lower part lists the closest models. Read `Model` and `Confidence` in the first row. If the name is not what you bought, or the confidence is below 75%, see [How to read a result](../results.mdx) for what to do.
 
-## Running
+## When an answer fails
 
-```sh tab="npm"
-npx lmfpd@latest [command] [options]
-```
+If an answer is too short, gets refused, or the request fails, the command waits one second and asks the same question again. One round therefore sends at most 6 requests. If the second try fails too, the answer shows `Failed` with the reason below it. The remaining answers are still ranked, but `Confidence` shows `—`. Run the command again before you rely on the result.
 
-```sh tab="Bun"
-bunx --bun lmfpd@latest [command] [options]
-```
+Common reasons:
 
-```sh tab="From source"
-bun install --frozen-lockfile
-bun run fpd [command] [options]
-```
+| Message | What to do |
+| --- | --- |
+| `HTTP 401` | Check that you copied the whole key. |
+| `HTTP 404` | Check `-a` and the model name. The `models` command below lists the models the API has. |
+| `Timed out after 120s waiting for the first SSE byte.` | The model thinks for too long. Add `--timeout 300`, or lower the reasoning effort with `-e low`. |
+| `Too few valid numbers` | The model stopped early or ignored the task. Run it again, and change the reasoning effort if it keeps happening. |
+| `The endpoint in --baseurl does not match --api.` | The path at the end of the URL belongs to another protocol. Change the URL or `-a`. |
 
-The runner downloads the package when needed. The examples below use `npx`. With Bun, replace `npx lmfpd@latest` with `bunx --bun lmfpd@latest`. Every subcommand accepts `--help`. The help page groups options and examples by category and adapts to narrow terminals and plain-text output.
-
-`fpd --help` lists the complete options, defaults, and examples for both number fingerprint detection and standalone tokenizer probing. `fpd tokenizer --help` shows the same main help. Each command's concurrency range and timeout rules are labeled separately; connection and output options are shared.
-
-## Environment variables
-
-Connection settings can come from environment variables. Command line flags take precedence over them.
+If you are not sure how the model name is spelled, list the models first. This command does not make any model generate text:
 
 ```sh
-export API_KEY=sk-xxx
-export MODEL=gpt-5.6-sol
-export BASE_URL=https://openrouter.ai/api/v1
-npx lmfpd@latest -p 3 -n 5
+npx lmfpd@latest models -b https://api.example.com/v1
 ```
 
-Credentials do not appear in the interface or in saved results. `--base-url` and `--api-key` are aliases for `-b` and `-k`.
+Add `-a` here too if the API uses `message` or `gemini`.
 
-## Update notifications
+## Repeat the test
 
-Published releases check for updates in the background during interactive detection. The CLI queries npm, [npmmirror](https://github.com/cnpm/cnpm), and the Tencent Cloud mirror concurrently with a shared three-second deadline, and selects the highest valid version returned before detection ends. Requests contain no model credentials, prompts, or results. The check never delays detection or exit. If an update is already known when detection finishes, the interface shows one notice below the results. Otherwise, it cancels the check silently.
+`-n 5` runs five rounds with new questions in each. Use it when you suspect that the seller swaps the model for only some of the requests:
 
-The command in the notice follows the detected installer: Bun, npm, pnpm, or Yarn. Global and project installations receive the corresponding update command. Temporary runners receive a `bunx`, `npx`, `pnpm dlx`, or `yarn dlx` command pinned to the new version, avoiding a cached `latest` alias. The CLI only suggests a command; it never installs updates automatically.
+```sh
+npx lmfpd@latest -b https://api.example.com/v1 -m gpt-6-astra -n 5 --output report.json
+```
 
-Results are cached in the operating system's cache directory under `lmfpd/update.json`. If any source succeeds, the result lasts six hours. If all sources fail, the check retries after one hour. Source runs, prerelease builds, help, offline analysis, JSON output, redirected output, and CI skip update checks. Use `--no-update-check`, `FPD_NO_UPDATE_CHECK=1`, or `NO_UPDATE_NOTIFIER=1` to disable the feature.
+This sends 15 requests, plus any retries. At the end you see the top model of each round, and the `Most frequent` line names the one that came up most often. The screen keeps only the last few rounds, so add `--output` as above if you want all of them.
+
+Press `q` or Ctrl+C to stop early. Finished rounds are kept.
+
+## Test several models
+
+Separate the model names with commas, and they are tested one after another:
+
+```sh
+npx lmfpd@latest -b https://api.example.com/v1 -m gpt-6.2-sol,gpt-6-astra
+```
+
+Each model takes three requests. They all use the same `-a` and `-e`, so test models with different protocols separately.
+
+## Save a report and recalculate it later [#report]
+
+`--output report.json` saves the questions, the original answers, and the ranking. The report does not contain your key, but it does contain the base URL in `request.baseUrl`. Delete that field before you share the file if you do not want others to know which service you use.
+
+When a newer reference bank comes out, you can score the old answers again without calling the API:
+
+```sh
+npx lmfpd@latest --input report.json
+```
+
+If you tested several models at once, the report holds a `results` array. Take one entry out first:
+
+```sh
+jq '.results[0]' report.json > first.json
+npx lmfpd@latest --input first.json
+```
+
+You can also score answers that you got somewhere else by writing the JSON yourself. `text` is the original answer and `expected_count` is how many numbers the prompt asked for. Include one to three answers:
+
+```json
+[
+  { "text": "137, 42, 288, 91, 203", "expected_count": 300 }
+]
+```
+
+## Use it in a script
+
+With `--json`, standard output contains only the report, in the same format that `--output` saves:
+
+```sh
+export API_KEY="your key"
+npx lmfpd@latest -b https://api.example.com/v1 -m gpt-6-astra --json > report.json
+echo "exit code: $?"
+jq -r '.analysis | "\(.prediction) \(.probability)"' report.json
+```
+
+These are the fields scripts usually need:
+
+| Field | Content |
+| --- | --- |
+| `analysis.prediction` | Name of the top model in the reference bank. Empty when there is no ranking, or the whole `analysis` is missing. |
+| `analysis.probability` | Confidence of the top model, from 0 to 1. `null` with fewer than three valid answers. |
+| `analysis.results` | The full ranking. Each entry has `model`, `score`, and `probability`. |
+| `rounds` | Questions, answers, and ranking of every round. With `-n`, read `rounds[].analysis`, because there is no top-level `analysis`. |
+| `rounds[].samples[].responseModel` | The model name that the API itself reports. |
+| `results` | Only present when you test several models. Holds one report like the above for each model. |
+
+The exit code is 0 whenever the round produced a ranking, even from a single valid answer, so your script should also check whether `probability` is `null`. Add `--strict` if you want that case to count as a failure.
+
+## Exit codes [#exit-codes]
+
+| Code | Detection | `fpd tokenizer` |
+| --- | --- | --- |
+| `0` | Every round has a ranking. | There is a verdict and every request succeeded. |
+| `1` | At least one round has no ranking, or an option or file is invalid. | A request failed, there is no verdict, or an option or file is invalid. |
+| `130` | Cancelled with `q` or Ctrl+C. | Same. Counts received so far are saved in the report. |
+| `143` | Received SIGTERM. | Same. |
+
+The exit code is also 0 when the top model differs from the name you entered. To compare them in a script, use `analysis.prediction`. For the exit codes of `sample` and `enroll`, see [Build your own reference bank](./sampling.mdx#options).
+
+## Test with your local Codex CLI [#codex-cli]
+
+Use this to find out which model your ChatGPT subscription really gives you in Codex, or to compare your own subscription with a reseller. Install Codex CLI, sign in, and run:
+
+```sh
+npx lmfpd@latest --codex-cli -m gpt-6.2-sol -e low
+```
+
+Each question starts one `codex exec` process and uses your subscription quota. You do not need a key or a base URL. The process runs read-only in an empty temporary directory, so it does not change your files.
+
+Here `--timeout` limits the whole `codex exec` run, 120 seconds by default. For reasoning effort `high` and above, `--timeout 600` is a better choice.
+
+On Windows, give the path to `codex.exe`. The `codex.cmd` that npm installs does not work:
+
+```powershell
+npx lmfpd@latest --codex-cli-path C:\path\to\codex.exe -m gpt-6.2-sol
+```
+
+You can combine this mode only with the options for the model, reasoning effort, rounds, and output. It does not accept `-a`, `-t`, `-ns`, `--image`, `--tokenizer`, or `--input`.
+
+## Send the questions as images
+
+A reseller can recognize a test by keywords in the prompt and send just those requests to the real model. If you suspect this, use `--image`. It draws each question as a PNG and leaves only a generic instruction in the request text:
+
+```sh
+npx lmfpd@latest -b https://api.example.com/v1 -m claude-opus-5.6 -a message --image
+```
+
+The model must accept images. The reference bank was collected with text questions, so test with text first and with images second. It is worth investigating if the top model changes.
+
+## Check the tokenizer too [#tokenizer]
+
+`--tokenizer` finds out which tokenizer the API uses while the test runs, and checks it against the model name you entered:
+
+```sh
+npx lmfpd@latest -b https://api.example.com/v1 -m gpt-6-astra --tokenizer
+```
+
+This usually adds about 12 short requests, and at most 22. An API that bills per request bills each of them.
+
+The result is under `TOKENIZER PROBE`. If it says `match`, go by the ranking above it. If it says `no match`, it is worth investigating, and [the tokenizer page](../principles/tokenizer.mdx) explains how. There is no result if the API does not return input token counts.
+
+To check the tokenizer without the number test, use the separate command:
+
+```sh
+npx lmfpd@latest tokenizer -b https://api.example.com/v1 -m gpt-6-astra --output tokenizer.json
+```
+
+You can recalculate the saved counts offline later, and use `-m` to check them against another model name:
+
+```sh
+npx lmfpd@latest tokenizer --input tokenizer.json -m gpt-5
+```
+
+## All options [#options]
+
+Options on the command line override environment variables. If you use the tool often, install it with `npm install -g lmfpd` and type `fpd` instead of `npx lmfpd@latest`. With Bun, use `bunx --bun lmfpd@latest`, which needs Bun 1.5.0 or later.
+
+### Connection
+
+These work for detection and for `fpd tokenizer`, except the two Codex options.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `-b`, `--baseurl` | `BASE_URL` environment variable | API address, either `https://api.example.com/v1` or a complete endpoint. A bare domain gets `/v1`, or `/v1beta` for Gemini. `--base-url` also works. |
+| `-k`, `--apikey` | `API_KEY` environment variable | API key. A key typed into a command stays in your shell history, so prefer the variable. `--api-key` also works. |
+| `-m`, `--model` | `MODEL` environment variable | Model to test. Separate several with commas or repeat `-m`. `fpd tokenizer` takes only one. |
+| `-a`, `--api` | `responses` | Protocol: `responses`, `chatcompletion`, `message`, or `gemini`. The first few letters are enough, and `cc` means `chatcompletion`. |
+| `-e`, `--effort` | not sent | Reasoning effort, such as `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, or any value your API accepts. |
+| `-t`, `--service-tier` | `default` | Service tier: `flex`, `default`, `fast`, or `ultrafast`. The first few letters work, and so do the aliases `slow`, `standard`, `priority`, `f`, and `uf`. Faster tiers usually cost more. Gemini has no `ultrafast`. |
+| `-ns`, `--no-stream` | off | Return each answer in one piece instead of streaming it. |
+| `--codex-cli` | off | Get the answers through your local Codex CLI. |
+| `--codex-cli-path` | `CODEX_CLI` environment variable, otherwise `codex` | Path to the Codex executable. Setting it also turns on `--codex-cli`. |
+
+### Detection
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `--count` | `3` | Questions per round, 1 to 3. With fewer than 3 there is no confidence. |
+| `-p`, `--parallel` | `3` | Requests sent at the same time in a round, 1 to 3. Use 1 if the API limits concurrency. |
+| `-n`, `--repeat` | `1` | Number of rounds. Each starts after the previous one ends. |
+| `-r`, `--retries` | `1` | How many more times to ask a question whose answer is invalid. `0` turns retries off. |
+| `-s`, `--strict` | off | Rank only when all three answers are complete and valid, and do not cut long answers. Needs `--count 3`. |
+| `--timeout` | `120` | Seconds to wait per request. Covers only the first byte when streaming, and the whole answer with `-ns`. |
+| `--image` | off | Send the questions as images. |
+| `--tokenizer` | off | Also probe the tokenizer. |
+| `--challenges` | new random questions | Use the questions in this JSON file for every round. The file is an array with as many items as `--count`, each with `id`, `prompt`, and `expected_count`. |
+| `--bank` | built-in bank | Use [your own reference bank](./sampling.mdx). Give the path to `unified_bank.json`, with `shared_detector.bin` in the same directory. |
+| `--no-update-check` | checks | Do not look for new versions. You can also set the environment variable `FPD_NO_UPDATE_CHECK=1`. |
+
+### Tokenizer
+
+`--max-probes` and `--tokenizer-bank` also work with `--tokenizer` in a detection.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `--max-probes` | `20` | Maximum number of probe texts, 4 to 60. Two baseline requests are always added. |
+| `--tokenizer-bank` | built-in data | Use your own tokenizer data file. |
+| `-p`, `--parallel` | `4` | `fpd tokenizer` only: requests sent at the same time, 1 to 4. |
+| `--timeout` | `90` | `fpd tokenizer` only: seconds to wait for each request. |
+
+### Input and output
+
+| Option | What it does |
+| --- | --- |
+| `--input` | Recalculate saved answers or tokenizer counts without calling the API. Cannot be combined with `--repeat`, `--challenges`, `--count`, `--retries`, `--image`, `--tokenizer`, or `--max-probes`. |
+| `--output` | Save the report as a JSON file. An existing file with that name is overwritten. |
+| `--json` | Write the report to standard output instead of showing the interface. |
+| `-h`, `--help` | Show help. `models`, `sample`, `enroll`, and `retrain` each have their own. |

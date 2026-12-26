@@ -1,7 +1,7 @@
 ---
 name: dubias-design
 description: 用于 Dubias 的网页工具界面（多卡片工作台、数据长列表、主从浏览）、文档站长文页、浏览器导出的结果图片和链接预览图。读者是逐条核对数字、标识符和百分比的技术用户；目标是中性灰阶表面、单一蓝色强调、像素指纹装饰和无回弹弹簧动效，中英文混排，浅色与深色主题。
-version: 2026-12-21
+version: 2026-12-26
 ---
 
 ## 1. 范围与优先级
@@ -107,9 +107,15 @@ version: 2026-12-21
 ### 长文文档
 
 - [SHOULD] 顶栏下为 1440px 框架：1024px 起左侧为页面树侧栏（顶部是搜索框），中间为正文，1280px 起右侧为本页目录。1024px 以下页面树改为抽屉，顶栏下方 44px 的 `DocsBar` 放目录和搜索按钮，本页目录收为可展开的条。
-- [SHOULD] 页面标题用 `text-h1`；描述、侧栏、目录用 `text-body`；h2 用 `text-section-title`，h3 用 `text-card-title`；正文段落 14px、行高 1.75，颜色为 90% 前景色；行内代码和代码块 13px 等宽。（决策：长文行高高于工具页的 1.5，只用于文档正文。来源：2026-10-01 文档站按本文件实现时确定。）
-- [SHOULD] `Card` 为 12px 圆角、1px 边框、16px 内边距、无阴影，卡片间隔 16px；图标用 muted-foreground 放在标题左侧，不放图标底板。
-- [SHOULD] `Callout` 沿用 `Alert` 的外观：8px 圆角；info 与 idea 用 primary 图标；warn 用 warning 底色和边框；error 用 destructive；success 用 success 图标。
+- [SHOULD] 页面标题用 `text-doc-title`（28px、600 字重），下面一行 16px muted 描述；标题右侧放两个 `text-meta` 大小的 ghost 页面操作（复制 Markdown、打开），窄屏换到标题下一行。标题与正文之间不加分隔线。
+- [SHOULD] 正文 15px、行高 1.8，栏宽最多 832px（含左右内边距）；h2 为 20px，h3 为 16px，均为 600 字重，h2 上方留 44px；表格 14px；行内代码和代码块 13px 等宽。（决策：中文长文在 14px 下过密，读者反馈难读。来源：2026-12-26 用户要求重做文档。）
+- [SHOULD] 正文链接为 primary 色加 1px 半透明下划线，悬停时下划线变实。
+- [SHOULD] 步骤的 32px 圆形序号与右侧标题的首行居中对齐。
+- [SHOULD] 页面树平铺，不放图标：分组名为 `text-meta` muted，条目为 80% 前景色，当前页用 `accent` 表面加 500 字重。只有一组内的页面离开彼此就没有意义时（SDK、代理 API）才收成可折叠的文件夹。
+- [SHOULD] 首页不显示本页目录和页面操作，依次为标题、一段说明、`DetectButton`、`NumberHabits` 数据图和 `Choices` 列表。`Choices` 每行左侧写读者的处境，右侧写去处，整行可点；640px 以下左右改为上下。
+- [SHOULD] `NumberHabits` 每个模型一行，共用 1–355 横轴：柱为 60% muted-foreground，标记的数用 3px primary 竖条，平均线为 1px 虚线。模型名是按钮，打开 320px 宽的浮层：顶部搜索框，下面是虚拟滚动列表，每行 36px，左侧为勾选标记和模型名，右侧为 muted 厂商名；打开时滚到当前模型。悬停时右上角文字改为所指数字的倍数。
+- [SHOULD] `Batches` 为一张 12px 圆角卡片：顶部筛选框，下面是 32rem 高、可键盘聚焦的滚动列表，每项两行，第二行为日期、大小和可复制的 SHA-256。
+- [SHOULD] `Callout` 是和表格同样的卡片：`card` 底色、普通边框、12px 圆角、16px 左右内边距；只有 18px 图标用状态色（info 与 idea 为 primary，另有 warning、destructive、success）；标题 14px、600 字重，正文 14px、80% 前景色。不用状态色铺底或描边。（决策：有色底在深色主题下发浑，读者反馈难看。来源：2026-12-26 用户要求。）
 - [SHOULD] 代码块为 8px 圆角、细边框；Tabs 的标签栏和面板是同一张 12px 圆角卡片，面板内不再嵌套卡片。
 - [SHOULD] 表格撑满正文宽度，表头为 600 字重、muted 底色；列宽之和超过正文时，表格在外层容器内横向滚动，字号不变；同一列的 th 与 td 对齐方式相同。（决策：表格保持表格布局，宽表交给外层容器滚动。来源：2026-10-02 用户指出文档表格没有撑满外框。）
 - [SHOULD] 表头不换行；某列所有正文单元格都不超过 8 个汉字或 16 个拉丁字符时，整列 `whitespace-nowrap`。（决策：自动表格布局把剩余宽度分给最长的列，中文可在任意两字之间断行，短表头会被挤成一字一行。来源：2026-10-02 用户指出“位置”表头竖排。）
@@ -144,8 +150,8 @@ version: 2026-12-21
 | `text-display` | 结论中的主名称、不可评分时的结论 |
 | `text-display-number` | 结论中的主百分比 |
 | `text-h1` | 页面标题，每页一个 |
-| `text-section-title` | 区块标题、证据块的主值、文档 h2 |
-| `text-card-title` | 卡片标题、折叠项标题、文档 h3 |
+| `text-section-title` | 区块标题、证据块的主值 |
+| `text-card-title` | 卡片标题、折叠项标题 |
 | `text-body` | 正文、控件、表格、列表行 |
 | `text-meta` | 计数、日期、标签、次要说明 |
 
@@ -261,7 +267,7 @@ version: 2026-12-21
 | 推荐标记 | `RecommendMark`（`fp-recommend`） | `web/src/components/recommend-mark.tsx`、`web/src/index.css` | 推荐选项、推荐设置、推荐取值 | 已实现 |
 | 下载进度 | `DetectorProgress` `ProgressCells`（`value` `active` `label`） `downloadFraction` `downloadBytes`；`fp-progress-cells` `fp-detector-progress` | `web/src/components/detector-progress.tsx`、`web/src/index.css` | 顶栏检测器下载、计算等待下载 | 已实现 |
 | 像素装饰 | `PixelShader`（`effect` `cell` `image`） `PixelSpinner` `fp-pixel` | `web/src/components/pixel-shader.tsx`、`web/src/lib/pixel-effects.ts`、`web/src/lib/pixel-renderer.ts`、`web/src/shell.css` | 链接预览图、加载、等待、空状态 | 已实现 |
-| 文档组件 | `SiteHeader` `DocsBar` `Card` `Callout` `Mermaid` `TokenizerClasses` | `docs/app/components/` | 文档站 | 已实现 |
+| 文档组件 | `SiteHeader` `DocsBar` `DetectButton` `Choices` `Choice` `NumberHabits` `Batches` `Callout` `Mermaid` `TokenizerClasses`；`text-doc-title` | `docs/app/components/` | 文档站 | 已实现 |
 | 预览图 | `DetectorCard` `OgImage` `ogResponse` `ogRenderer` `ogFontFamilies` | `docs/app/lib/og-image.tsx`、`docs/app/lib/og-response.ts`、`docs/app/lib/og.server.ts` | 链接预览图 | 已实现 |
 | 图标 | lucide-react | `web/package.json`、`docs/package.json` | 所有图标 | 已实现 |
 
@@ -315,7 +321,7 @@ version: 2026-12-21
 
 ## 8. 实现与接入
 
-- [MUST] 颜色 token、字号角色和品牌字体只在 `web/src/tokens.css` 定义；顶栏外壳类和像素装饰宿主 `.fp-pixel` 只在 `web/src/shell.css` 定义。检测站由 `web/src/index.css` 在 `@import "tailwindcss"` 之后导入两者；文档站由 `docs/app/app.css` 直接导入两者，再由 Fumadocs 的 `shadcn.css` 把颜色映射为 `fd-*`。修改 token 或外壳类时同时检查两处和预览图。
+- [MUST] 颜色 token、字号角色和品牌字体只在 `web/src/tokens.css` 定义，文档站专用的 `text-doc-title` 除外，它在 `docs/app/app.css`；顶栏外壳类和像素装饰宿主 `.fp-pixel` 只在 `web/src/shell.css` 定义。检测站由 `web/src/index.css` 在 `@import "tailwindcss"` 之后导入两者；文档站由 `docs/app/app.css` 直接导入两者，再由 Fumadocs 的 `shadcn.css` 把颜色映射为 `fd-*`。修改 token 或外壳类时同时检查两处和预览图。
 - [SHOULD] 预览图由 `docs/app/lib/og-response.ts` 把 `web/src/tokens.css` 和 Fumadocs 的 `shadcn.css` 原文交给 Takumi；`docs/app/lib/og.server.ts` 用 tokens.css 中的族名注册 Geist Variable、Noto Sans SC Variable 和 Noto Serif SC Variable 的 Latin 子集，没有指定字体的文字按 Geist、Noto Sans SC 回退（Takumi 不读系统字体）。
 - [SHOULD] 字体加载：Geist 来自 `@fontsource-variable/geist`；品牌字体在 `web/src/tokens.css` 用 `@font-face` 引用 `@fontsource-variable/noto-serif-sc` 与 `@fontsource-variable/noto-sans-sc` 的 Latin WOFF2，随站点构建加载。
 - [SHOULD] 国旗字体优先从 jsDelivr 加载 `country-flag-emoji-polyfill@0.1.10` 的 `TwemojiCountryFlags.woff2`，加载失败时回退到 `web/src/assets/fonts/twemoji-country-flags.woff2`。通过 `unicode-range` 限定地区指示符和地区旗帜序列，按需加载。各语言的 `--font-sans` 都优先放入 Twemoji Country Flags。

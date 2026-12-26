@@ -1,45 +1,36 @@
 ---
-title: Overview
-description: How the detector turns an answer into a comparable fingerprint, from challenge prompts and integer parsing to numeric features.
-icon: FlaskConical
+title: Why numbers give a model away
+description: See the number habits of a few real models and how Dubias uses them to tell models apart.
 ---
 
-```mermaid
-flowchart LR
-    A["Challenge prompt<br/>about 300 integers from 1 to 355"] --> B["Target model"]
-    B --> C["Parse the integer sequence"]
-    C --> D["Features<br/>value distribution + position blocks + final digits"]
-    D --> E["Ranker<br/>frequency ranking · position/order discriminant"]
-    E --> F["Top four · compare three answers"]
-    F --> G["Temperature calibration<br/>confidence within the bank"]
-    F --> H["Detection result"]
-    G --> H
-```
+Ask someone to call out random numbers and they will think they are being random. Listen long enough and you will notice the same few numbers coming back. Language models do this too. Dubias has recorded the habits of dozens of known models. When you test an API, it asks for a few hundred numbers and checks whose habits they match best.
 
-[Ranking and calibration](./ranking.mdx) explains how the features score the candidates. The [tokenizer probe](./tokenizer.mdx) looks only at the token counts in usage; its result is reference information shown on its own and does not enter the ranking or the confidence of the number fingerprint.
+## Every model has favorite numbers
 
-## Challenges
+The prompts ask the model to pick numbers from 1 to 355 by instinct. A model with no preference would write every number about equally often. Here is what three models actually wrote:
 
-Each round generates 3 challenges. The requested count of each challenge comes from 292–332 without repetition. Each challenge independently uses Chinese, English, Japanese, Korean, French, Russian, German, Spanish, Portuguese, Italian, or Vietnamese, and random equivalent templates in that language supply the wording. The prompt tells the model to choose the integer at each position separately, from 1 to 355, by first instinct. The prompt forbids tools and code. It also forbids counting from 1, monotonically increasing or decreasing runs, arithmetic progressions, cycles, and other rule-made patterns. As a result, the sequence mainly shows the value preferences of the model itself.
+<NumberHabits models={["claude-sonnet-5", "qwen3.8-27b", "claude-opus-5.6"]} />
 
-The reference bank uses a different fixed set of 36 challenges: 3 challenges in each of 12 prompt environments, with requested counts from 218 to 333. The environments differ in whether a system prompt or a user prefix is added.
+`claude-sonnet-5` writes 199 at 3.3 times the average rate. `qwen3.8-27b` prefers lower numbers. Its five most frequent ones are all between 8 and 18, and it writes 12 at 3.0 times the average.
 
-## Parsing
+The habits usually stay when the prompts change. We asked these models six other prompts. `claude-sonnet-5` wrote 199 at 4.4 times the average, and `qwen3.8-27b` still wrote 12 at 3.0 times.
 
-The parser takes the longest run of integers from 1 to 355 in the answer. A letter ends a run. Let $N$ be the requested count. An answer with fewer than $\max(80, \lceil 0.55N \rceil)$ valid integers is not scored. This rule removes refusals and badly truncated answers.
+## Why it takes so many numbers
 
-Some models keep writing after the $N$-th integer. Scoring uses only the first $N$ valid integers, and enrollment keeps only the first $N$ of every reference answer. Positional and order features describe where a number sits within the whole answer, so both sides must cover the same stretch of the sequence to be comparable.
+With only a few numbers, chance hides the habit. If `claude-sonnet-5` wrote just 30 numbers, 199 would probably not appear at all. Three replies add up to more than 900 numbers. Each number then appears two or three times on average, and 199 appears eight or nine times, which is enough to notice.
 
-## Features
+So try to get all three replies when you run a test. With one missing, there is no confidence value.
 
-Each answer becomes two feature blocks.
+## Models that write evenly: look at the order
 
-**Value distribution**: the counts of the 355 values are smoothed and square-rooted (Hellinger embedding). Thus, the Euclidean distance between features is proportional to the Hellinger distance:
+The most frequent number of `claude-opus-5.6` appears at only 1.2 times the average, so its favorite numbers say little. We tried this on one set of its replies. Comparing only how often each number appeared, the set was identified as `kimi-k3.1-pro`. With the order of the numbers included, it was identified correctly.
 
-$$
-\phi_i = \sqrt{\frac{c_i + \alpha}{\sum_{j=1}^{355} c_j + 355\alpha}}, \qquad \alpha = 0.5
-$$
+Its order is distinctive. The reference library holds more than ten thousand pairs of neighboring numbers from this model, and no pair is 20 or less apart. With truly random numbers, about one pair in nine would be.
 
-**Positions and final digits**: the sequence is split into 4 equal blocks, each with 16 value bins. The distribution of final digits 0–9 is added, for $4 \times 16 + 10 = 74$ dimensions. These values are also smoothed and square-rooted.
+Order also reveals numbers made by a program. If the model calls a code tool to draw random numbers, some neighbors land very close together. Dubias then gives no ranking and shows "Not like a language model reply". If you see that message, follow the steps in [no ranking](../results.mdx#not-a-model).
 
-Each block is standardized and normalized to unit length. The two blocks are then concatenated with weights of 0.75 : 0.25.
+## Neighboring versions are the easiest to confuse
+
+Two similar models from the same vendor also have similar habits, such as `gemini-3.7-flash` and `gemini-3.8-flash`, or `glm-5.3-flash` and `glm-5.3-flashx`. If the top name differs from the model you bought only by version, open your model in the [library](https://lm.ikale.io/#/library) and look for that name under "Closest fingerprints". If it is there, the two were probably confused. Test twice more with new prompts.
+
+For the formulas and parameters, see [how the ranking and confidence are calculated](./ranking.mdx).

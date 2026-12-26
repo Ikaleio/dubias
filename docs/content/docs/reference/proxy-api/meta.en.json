@@ -1,5 +1,8 @@
 {
   "title": "Proxy API",
-  "icon": "Route",
-  "pages": ["index", "checkProxy", "relayRequest"]
+  "pages": [
+    "index",
+    "checkProxy",
+    "relayRequest"
+  ]
 }

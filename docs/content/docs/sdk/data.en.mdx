@@ -1,119 +1,117 @@
 ---
 title: Reference data
-description: The SDKs download the detector at runtime. Sources, local folders, the cache file, and background updates.
-icon: CloudDownload
+description: What the SDK downloads on its first run, where it is stored, how it updates, and how to use it offline or on a private network.
 ---
 
-No SDK package contains reference data. The SDK downloads `shared_detector.bin` at runtime. The December 19, 2026 build is about 7.5 MB compressed and 12.5 MB uncompressed. The cache refreshes automatically after a bank update. The scoring algorithm ships with the SDK. Starting with 0.4.0, all four SDKs use the new [shortlist ranking](../principles/ranking.mdx). It weights each candidate equally and compares lagged pairs, consecutive triples and changes in step size. Update both the SDK and the reference data. With this data build, 0.3.0 still runs the original reranker and 0.2.x uses only the first pass. Each version uses its own calibration temperature.
+The SDK needs reference data to rank replies. The first load downloads about 8 MB and unpacks it into a cache file of about 13 MB. Later runs read the cache and don't wait for the network.
 
-A load takes three settings: where the data comes from (`source`), where downloaded data is cached (`cache`), and how often the cache is checked for updates (`ttl`).
+If the machine has normal internet access, there is nothing to set up. The rest of this page covers slow downloads, offline machines and controlling when the data updates.
+
+## The download is slow or fails
+
+The SDK tries two addresses in order and moves on only when the first one fails:
+
+1. `https://lm.ikale.io/data/`
+2. `https://cdn.jsdmirror.com/npm/lmfpd-data@latest/`, a mirror in mainland China
+
+If you know the first address is unreachable, name the mirror directly so that you don't wait for a timeout:
 
 ```ts tab="TypeScript"
-await loadDetector()                                          // default sources and cache
-await loadDetector({ source: 'https://mirror.example.com/lmfpd/', cache: './lmfpd.bin', ttl: 3600 })
-await loadDetector({ source: './data' })                      // local folder, no network
+const detector = await loadDetector({ source: 'https://cdn.jsdmirror.com/npm/lmfpd-data@latest/' })
 ```
 
 ```rust tab="Rust"
-Detector::load(&LoadOptions::default())?;
-Detector::load(&LoadOptions {
-    sources: vec!["https://mirror.example.com/lmfpd/".into()], cache: "./lmfpd.bin".into(), ttl: 3600.0,
+let detector = Detector::load(&LoadOptions {
+    sources: vec!["https://cdn.jsdmirror.com/npm/lmfpd-data@latest/".into()],
+    ..LoadOptions::default()
 })?;
-Detector::load(&LoadOptions { sources: vec!["./data".into()], ..Default::default() })?;
 ```
 
 ```go tab="Go"
-lmfpd.Load(ctx, lmfpd.LoadOptions{})
-lmfpd.Load(ctx, lmfpd.LoadOptions{Sources: []string{"https://mirror.example.com/lmfpd/"}, Cache: "./lmfpd.bin", TTL: time.Hour})
-lmfpd.Load(ctx, lmfpd.LoadOptions{Sources: []string{"./data"}})
+detector, err := lmfpd.Load(ctx, lmfpd.LoadOptions{
+	Sources: []string{"https://cdn.jsdmirror.com/npm/lmfpd-data@latest/"},
+})
 ```
 
 ```python tab="Python"
-lmfpd.load()
-lmfpd.load("https://mirror.example.com/lmfpd/", cache="./lmfpd.bin", ttl=3600)
-lmfpd.load("./data")
+detector = lmfpd.load("https://cdn.jsdmirror.com/npm/lmfpd-data@latest/")
 ```
 
-## Sources
+The address must end with `/`.
 
-The SDKs try two sources in order (`DEFAULT_DATA_URLS`):
+## Where the cache is
 
-| Order | URL | Notes |
-| --- | --- | --- |
-| 1 | `https://lm.ikale.io/data/` | The detection website's public data, updated when the website deploys |
-| 2 | `https://cdn.jsdmirror.com/npm/lmfpd-data@latest/` | A mirror in mainland China that serves the npm package `lmfpd-data`; updated when the maintainers publish a new version |
-
-When a source fails (no connection, an HTTP error, or data that cannot be read), the SDK tries the next one. You can pass your own URL or list of URLs, such as an internal mirror. Each URL must end with `/` and serve the layout below.
-
-When you pass a single source that does not start with `http://` or `https://`, the SDK treats it as a local folder and reads its `unified_bank.json` and `shared_detector.bin`, with no network access and no cache. Usable folders are `data/` in the repository and a custom reference bank written by `fpd retrain --data-dir DIR`; see [Enrollment and retraining](../cli/enroll.mdx).
-
-## What is downloaded
-
-Each source serves a `bundle.json` and the detector's compressed chunks:
-
-```files
-data/
-├── bundle.json
-└── chunks/
-    └── shared_detector.bin.<hash>.0.zst
-```
-
-```json
-{
-  "schema": "lmfpd-data-v1",
-  "detector_schema": "shared-detector-v2",
-  "built_at": "2026-10-24T03:33:06.701294+00:00",
-  "models": [
-    { "id": "claude-haiku-4.5", "display_name": "claude-haiku-4.5", "family": "claude", "family_name": "Claude", "response_count": 36 }
-  ],
-  "files": {
-    "shared_detector.bin": { "parts": ["shared_detector.bin.9206b2293c1992fe.0.zst"], "bytes": 3586278, "sha256": "…" }
-  }
-}
-```
-
-`bundle.json` is a few KB. It carries the model names that results show, so the SDKs do not download the full reference bank `unified_bank.json`. `files` lists the detector's chunks, which the SDK downloads in order, joins, and decompresses with zstd. `sha256` serves as the data version: it changes whenever the detector changes.
-
-When `schema` or `detector_schema` is a version this SDK does not support, that source counts as failed, and the error message asks you to upgrade the SDK.
-
-## Cache and updates
-
-Downloaded data is stored in one cache file. Its default location is below; `cache` sets another:
-
-| System | Default cache file |
+| System | Default location |
 | --- | --- |
-| `XDG_CACHE_HOME` is set | `$XDG_CACHE_HOME/lmfpd/data.bin` |
+| Linux | `~/.cache/lmfpd/data.bin` |
 | macOS | `~/Library/Caches/lmfpd/data.bin` |
 | Windows | `%LOCALAPPDATA%\lmfpd\data.bin` |
-| Linux and others | `~/.cache/lmfpd/data.bin` |
 
-The file's modification time is the last update check. A load follows these rules:
+If the `XDG_CACHE_HOME` environment variable is set, all three use `$XDG_CACHE_HOME/lmfpd/data.bin` instead. The four languages share this file, so switching languages doesn't download it again.
 
-1. **With a cache**, the SDK returns the cached data at once, without waiting for the network. If the last check was longer ago than `ttl` (24 hours by default), it also requests `bundle.json` in the background. An unchanged version only updates the check time; a new version is downloaded into the cache and used from the **next** load.
-2. **Without a cache** (or with a damaged cache file), the SDK downloads the data, writes the cache, and returns. It fails only when every source fails.
+In containers and serverless functions the default location is often read-only or wiped on restart, and every start downloads the data again. Point `cache` at a place that persists, such as a mounted volume.
 
-So a normal load sends no request, and at most one background request goes out per `ttl`. After a data update, the first load still returns the old data. When the sources cannot be reached, the cache keeps working. `ttl` is in seconds in TypeScript, Rust, and Python, and 0 checks on every load. Go uses a `time.Duration`: zero means the default 24 hours and a negative value checks on every load. To use new data at once, delete the cache file.
+## When it updates
 
-A failed background update raises no error. If the cache cannot be written, for example because the folder is read-only, the load still succeeds; the next load downloads again. In Node and Bun the process waits for a running background update before it exits. Rust, Go, and Python processes drop the update when they exit, without damaging the cache file.
+When the cache was last checked more than 24 hours ago, the next load still returns the old data and downloads the new data in the background. The load after that uses it. If the update fails, there is no error and the old data stays in use.
 
-## Proxies
+A `detector` that is already loaded never changes. In a long-running service, load it again from time to time, or it won't recognize newly added models.
 
-Both data downloads and model requests read the standard proxy variables:
+To switch to the latest data right away, delete `data.bin` and load again. To change how often the SDK checks, set `ttl`:
 
-| Language | Variables |
+| Language | Unit | Check on every load |
+| --- | --- | --- |
+| TypeScript, Rust, Python | Seconds, `86400` by default | `0` |
+| Go | `time.Duration`, where `0` means the default of 24 hours | A negative value |
+
+If an error says "Upgrade lmfpd", the data format has changed and you need a newer SDK.
+
+## Use it on an offline machine
+
+On a machine with internet access, load the data once with the SDK in any language. Then copy the resulting `data.bin` to the cache location on the offline machine. You can also keep it elsewhere and point `cache` at it:
+
+```ts tab="TypeScript"
+const detector = await loadDetector({ cache: '/opt/lmfpd/data.bin' })
+```
+
+```rust tab="Rust"
+let detector = Detector::load(&LoadOptions {
+    cache: "/opt/lmfpd/data.bin".into(),
+    ..LoadOptions::default()
+})?;
+```
+
+```go tab="Go"
+detector, err := lmfpd.Load(ctx, lmfpd.LoadOptions{Cache: "/opt/lmfpd/data.bin"})
+```
+
+```python tab="Python"
+detector = lmfpd.load(cache="/opt/lmfpd/data.bin")
+```
+
+If you have the repository, or built your own reference library with the [command line](../cli/sampling.mdx), set `source` to the data directory. It must contain `unified_bank.json` and `shared_detector.bin` from the same build. Otherwise you get "The reference bank does not match its detector". Reading a directory uses neither the cache nor the network.
+
+## Host it on a private network
+
+For many machines on a private network, unpack the npm package `lmfpd-data` and serve it from any static file server:
+
+```sh
+npm pack lmfpd-data@latest
+tar -xzf lmfpd-data-*.tgz
+```
+
+The resulting `package/` directory contains `bundle.json` and `chunks/`. Keep that layout and set `source` to its URL, for example `https://mirror.example.com/lmfpd/`. When you update it later, add the new files in `chunks/` first and replace `bundle.json` last, so that a machine downloading at that moment finds every file.
+
+[Your own Dubias site](../deployment/index.mdx) also serves this data, under `/data/`.
+
+## Go through a proxy
+
+| Language | Environment variables |
 | --- | --- |
-| TypeScript | Bun reads `HTTPS_PROXY`, `HTTP_PROXY`, and `NO_PROXY`; Node reads them only with `NODE_USE_ENV_PROXY=1` |
-| Rust | `ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` |
-| Go | `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` |
-| Python | `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` (including `socks5h://`), `NO_PROXY` |
+| TypeScript (Bun) | `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` |
+| TypeScript (Node) | The same, plus `NODE_USE_ENV_PROXY=1`, with Node 22.21 or later |
+| Go | `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` |
+| Rust | `ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`. SOCKS is not supported |
+| Python | `ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`. SOCKS is supported |
 
-Data downloads follow redirects. Model requests do not; a 3xx response counts as an HTTP error.
-
-## Error messages
-
-| Message | Cause |
-| --- | --- |
-| `lmfpd: cannot download reference data from <source> (<cause>), …` | There is no cache and every source failed; the parentheses give each source's cause |
-| `data schema … is not supported by this SDK version. Upgrade lmfpd.` | Appears as a cause in the message above: the data format is newer than the SDK |
-| `Cannot read <path>.` | A file is missing or damaged in the local folder |
-| `The reference bank does not match its detector.` | The reference bank and the detector come from different builds |
+They apply both to the data download and to detection requests. If the API you test is on a private network, add its domain to `NO_PROXY`.

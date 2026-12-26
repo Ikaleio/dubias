@@ -1,5 +1,0 @@
-{
-  "title": "Website",
-  "icon": "Globe",
-  "pages": ["index", "tokenizer", "connection"]
-}

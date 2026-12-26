@@ -107,8 +107,8 @@ bun run sdk:check    # 共通のテストデータで 4 言語の SDK を検証
 | [SDK](https://lm.ikale.io/docs/en/sdk) | TypeScript、Rust、Go、Python でのインストール、回答の採点と API 経由の検出、参照データのキャッシュ、API |
 | [検出の仕組み](https://lm.ikale.io/docs/en/principles) | プロンプトと特徴量、順位付け、信頼度の較正、トークナイザー探査 |
 | [デプロイ](https://lm.ikale.io/docs/en/deployment) | Cloudflare Pages、GitHub Pages、Vercel、独自の Worker プロキシ |
-| [リファレンス](https://lm.ikale.io/docs/en/reference/data) | データファイル、変更履歴、プロキシ API |
-| [開発](https://lm.ikale.io/docs/en/development) | プロジェクト構成、デザイン仕様、パッケージ化とリリース |
+| [リファレンス](https://lm.ikale.io/docs/en/reference/data) | データファイル、サンプルのアーカイブ、プロキシ API |
+| [開発](https://lm.ikale.io/docs/en/development) | プロジェクト構成、変更前のチェック、リリース |
 
 ## 謝辞
 

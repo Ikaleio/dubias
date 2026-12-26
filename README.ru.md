@@ -107,8 +107,8 @@ bun run sdk:check    # Проверить все четыре SDK на одни�
 | [SDK](https://lm.ikale.io/docs/en/sdk) | Установка SDK для TypeScript, Rust, Go и Python, оценка ответов и проверка через API, кэширование справочных данных, API |
 | [Как это работает](https://lm.ikale.io/docs/en/principles) | Задания и признаки, ранжирование, калибровка уверенности, проверка токенизатора |
 | [Развёртывание](https://lm.ikale.io/docs/en/deployment) | Cloudflare Pages, GitHub Pages, Vercel, собственный прокси на Worker |
-| [Справочник](https://lm.ikale.io/docs/en/reference/data) | Файлы данных и журнал изменений, API прокси |
-| [Разработка](https://lm.ikale.io/docs/en/development) | Структура проекта, спецификация дизайна, сборка и выпуск |
+| [Справочник](https://lm.ikale.io/docs/en/reference/data) | Файлы данных и архивы образцов, API прокси |
+| [Разработка](https://lm.ikale.io/docs/en/development) | Структура проекта, проверки перед коммитом, выпуск |
 
 ## Благодарности
 

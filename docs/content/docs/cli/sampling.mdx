@@ -1,137 +1,229 @@
 ---
-title: 采样与续采
-description: 用 36 道固定挑战为新模型或新渠道采集参考批次，中断后续采，并逐题微调或采用截断回答。
-icon: Pipette
+title: 建自己的参考库
+description: 把官方库里没有的模型采样、入库、重训，再用自己的参考库检测。
 ---
 
-参考数据的维护分三步：`fpd sample` 采样，[`fpd enroll`](./enroll.mdx) 入库，[`fpd retrain`](./enroll.mdx#retrain) 离线重训。三者都可以在仓库外运行；在仓库内也可以用 `bun run sample`、`bun run enroll` 和 `bun run retrain`。网页只检测和只读查看参考库。
+要认的模型在[样本库](https://lm.ikale.io/#/library)里搜不到时，可以自己把它加进一份本地参考库。你需要一个能确定来源的接口，比如官方 API 或者自己部署的服务，采样要发 36 个请求。
 
-想把样本贡献给 Dubias，请走[贡献样本](./attested-sampling.mdx)的流程。本页的命令适合维护者，或者建你自己的参考库；这样采到的样本我们不收。
+自己采的样本只能留在本地用，官方库不收。想让官方库加上某个模型，请看[帮忙补样本](./attested-sampling.mdx)。
 
-## 开始采样
+## 准备一份参考库
 
-本仓库采集 Google 模型时默认固定 Google Vertex，优先使用 `--channel openrouter/google-vertex/us`，并关闭渠道回退。参考采样与独立固定评估沿用同一 Vertex 路由；明确指定其他渠道时，以指定渠道为准。
-
-交互终端运行 `fpd sample` 会打开设置向导：询问缺少的参数，发送请求前展示确认页，并实时显示进度。API Key 隐藏输入，不写入文件。已有参数或环境变量不会重复询问。
-
-也可以显式指定全部参数，这时不需要终端；`--json` 只向 stdout 输出最终报告：
+检测是在多个模型之间比较，所以要从官方库的数据开始加，不要从空目录开始。npm 包里没有原始样本，要从仓库里取：
 
 ```sh
-export API_KEY='你的密钥'
-fpd sample \
-  --baseurl https://openrouter.ai/api/v1 \
-  --api chatcompletion \
-  --model provider/api-model \
-  --label my-model \
-  --family my-family \
-  --family-name 'My Family' \
-  --channel openrouter/provider-route \
-  --response-model provider/returned-model \
-  --effort default \
-  --output-dir ./my-run
+git clone --depth 1 https://github.com/Ikaleio/dubias
+mkdir -p ~/my-bank
+cp dubias/data/unified_reference.jsonl dubias/data/unified_bank.json dubias/data/shared_detector.bin ~/my-bank/
 ```
 
-模型 ID、允许的返回模型 ID 和渠道需要替换为实际值。`--response-model` 可以重复指定多个别名。连接信息也可以来自 `API_KEY`、`MODEL`、`BASE_URL`。
+后面的操作都只改 `~/my-bank`。入库没有撤销命令，每次入库前复制一份备份。
 
-对于华为云 MaaS 的 `openpangu-*` 型号，`--api cc --effort none` 会发送官方的 `chat_template_kwargs: {thinking: false}`，关闭深度思考。`--effort default` 沿用上游默认模式。实际参数保存在批次请求和原始证据中。
+## 采样
 
-| 常用参数 | 说明 |
+下面的命令从接口采一批样本，存到 `./my-model-batch`：
+
+```sh
+export API_KEY="你的 Key"
+npx lmfpd@latest sample \
+  -b https://api.example.com/v1 -a cc -m my-model-v2 -e low \
+  --label my-model-2 --family my-model --family-name "My Model" \
+  --channel example/direct --response-model my-model-v2 \
+  --output-dir ./my-model-batch
+```
+
+前四个参数和检测时一样。后面几个决定它在库里怎么显示：
+
+| 参数 | 怎么填 |
 | --- | --- |
-| `--count N` | 固定挑战数量，1–36，默认 36 |
-| `-p, --parallel N` | 并发请求数，1–36，默认 3 |
-| `--max-attempts N` | 每道挑战的累计尝试上限，1–20，默认 3 |
-| `--response-model ID` | 允许的响应模型名；重复传入可接受别名 |
-| `--subscription` | 订阅渠道，名称必须以 `-subscription` 结尾 |
-| `--enroll --data-dir DIR` | 采样结束后立即入库 |
-| `--json` | 非交互模式，向 stdout 输出最终 JSON |
+| `--label` | 检测结果里显示的名字。给库里已有的模型补样本时，要和库里的名字完全一样。 |
+| `--family`、`--family-name` | 模型家族的代号和显示名，例如 `gpt` 和 `GPT`。已有的家族沿用库里的写法。 |
+| `--channel` | 样本从哪来，用小写字母、数字、`.`、`_`、`-` 和 `/`，例如 `openai/direct`。 |
+| `--response-model` | 接口回答里自报的模型名。有几种写法就重复写几次。 |
 
-采样使用 36 道固定挑战；检测命令每轮使用一到三道随机挑战。`--count` 选择较小的固定计划。正式入库要求计划全部成功，不按检测分数挑选回答。采样不使用检测命令的宽松截断规则；回答一旦达到 500 个整数就停止读取并截断，防止模型无限循环输出，这类回答按截断记录并正常采用。上限写在批次清单中，旧批次续采和校验时不截断。如果回答写了很长却始终没写完数列（超过每个要求的数字 100 个字符），也会判定为循环并断开，这次尝试记为失败后重试。
+记不住也没关系，在终端里直接运行 `npx lmfpd@latest sample`，它会一项一项问你，开始前还会列出全部设置让你确认。
 
-仓库内默认保存到 `runs/<批次>/`；其他目录默认保存到 `./fpd-runs/<批次>/`。`--output-dir` 始终优先，新批次不会覆盖已有目录。
-
-使用原生 Gemini API 采样时，传入 `--api gemini` 和 Gemini API 地址。`--response-model` 填上游返回的 `modelVersion`。
-
-## 渠道
-
-渠道表示具体采集路径，不是模型家族或计费信息：
-
-- `codex-subscription`：读取本机 Codex 登录，固定 Responses 流式端点；不需要提供 API Key 或地址。
-- `kimi-code-subscription`：Kimi Code 渠道，显式提供其接口配置和密钥。
-- `openrouter/anthropic`、`openrouter/xiaomi/fp8`：OpenRouter 固定供应商；实际请求使用 `provider.only` 并关闭回退。
-- `openrouter`：允许自动路由，实际供应商记录在每条样本中。
-- 其他网关使用明确的自定义渠道 ID，并保留实际 endpoint。
-
-订阅渠道必须以 `-subscription` 结尾。已知订阅产品会强制校验，其他订阅路径可以用 `--subscription` 要求该后缀；这个标记不产生 billing 字段。
-
-返回模型必须在声明的别名列表中。固定 OpenRouter 渠道会核对返回的供应商名称（忽略大小写和标点），不匹配时保留失败记录并停止本轮。固定到 `openrouter/google-vertex/us` 等 Vertex 路由时，OpenRouter 回报的 `Google` 也会通过校验。供应商原始返回值与请求渠道分开记录；未返回供应商信息时实际渠道为 `null`，不把请求值当成返回事实。这些记录不构成上游身份的独立认证。
-
-## 续采与取消
+`--response-model` 最容易填错。接口报的名字不在这里面，采样会立刻停下来，而且这批的设置不能再改，只能重新开一批。不确定的话，先花一个请求看看它报什么：
 
 ```sh
-fpd sample --resume ./my-run --max-attempts 5
+npx lmfpd@latest -b https://api.example.com/v1 -a cc -m my-model-v2 --count 1 -r 0 --json \
+  | jq -r '.rounds[0].samples[0].responseModel'
 ```
 
-成功或已手工选中的题直接跳过。旧失败、中断和请求都保留，累计上限包含旧尝试。遇到传输失败或有效数字不足等可重试错误时会自动重试：先等 1 秒，之后每次翻倍；上游限流或过载时从 5 秒开始，上游给了 `Retry-After` 就按它等，最长 60 秒。明确的 HTTP 配置或认证错误以及返回模型不匹配会停止本轮。
+推理强度建议用接口支持的最低思考档，这样最省钱。36 条回答加起来，输入大约是 2.5 万到 4.2 万 token，输出和模型的思考量有关：官方库里 `gpt-6.3-astra` 用 `low` 是 2.9 万，`deepseek-v4.1-flash` 用默认档是 18.8 万。失败重试另算。
 
-`q`、Ctrl+C 或 SIGTERM 会取消活动请求并保存进度。异常退出留下的完整响应会优先离线恢复。续采以题目为单位，不接续上游 token 流。已完成的批次可以不加载密钥直接核对。
+### 采 OpenRouter 上的模型
 
-模型、渠道和批次默认调用设置不可在原批次中修改；需要改动整批时创建新批次。只有尚未选中回答的单题，可以带说明覆写其提示词或推理强度，此前的全部尝试都保留。
+`--channel` 写成 `openrouter/供应商`，例如 `openrouter/anthropic`，请求就只会发给这一家，不会自动换到别家。地址必须是 `https://openrouter.ai/api/v1`。
 
-## 逐题微调与截断采用
+### 用订阅账号采
 
-对尚无选中回答的题，可以调整提示词再尝试：
+用本机登录的 Codex 时，写 `--channel codex-subscription`，不用填接口地址、协议和 Key。其他订阅的渠道名也要以 `-subscription` 结尾，例如 `kimi-code-subscription`。
+
+## 断了怎么接着采 [#resume]
+
+按 `q` 或 Ctrl+C 可以随时停，断网、关机也不会丢掉已经采到的回答。接着采时只需要告诉它目录：
 
 ```sh
-fpd sample --resume ./my-run --max-attempts 5 \
-  --challenge query-07 --prompt-file ./prompt.txt \
-  --note '原提示触发误拒绝，改写前缀'
+npx lmfpd@latest sample --resume ./my-model-batch --max-attempts 6
 ```
 
-`--system-file` 可以同时替换系统提示词。新尝试保存实际提示词和独立的条件标识，旧尝试不覆盖。没有提示词版本链或额外的处理对象，说明写入 `note`。
+`--max-attempts` 是每道题累计最多试几次，之前失败的也算。第一次默认是 3，三次都失败的题，要把这个数调大才会再发请求。
 
-若固定提示词不变、只需降低单题推理强度，可以指定 `--effort`：
+遇到 HTTP 400、401、402、403 或 404，整批会马上停下，免得白白花钱。换好 Key 或者充值以后，再用上面的命令继续。
+
+## 个别题一直失败 [#stubborn]
+
+先看是哪几题、为什么失败：
 
 ```sh
-fpd sample --resume ./my-run --challenge query-07 --effort low \
-  --max-attempts 15 --note '此前尝试均在输出上限前未给出有效回答'
+jq -r 'select(.status=="failed") | [.challenge_id, .attempt, .parsed_count, .error] | @tsv' \
+  my-model-batch/attempts.jsonl
 ```
 
-`--effort` 只作用于指定题目的新尝试，其他题与批次默认设置不变。实际请求体和覆写强度保存在该题的 `attempts/`、`trace/`；入库样本记录 `reasoning_effort`、生效尝试编号、独立条件标识、说明及证据路径。同一固定环境下的单题覆写仍归属原环境，离线校准留出该环境时一并排除。
+下面以 `query-06` 为例，三种办法任选一种。每种都要用 `--note` 写明原因，它会跟着样本一起保存。已经采到回答的题不能再改题目或推理强度。
 
-循环、截断等回答可以在审查原始证据后明确采用：
+### 换个问法
+
+先取出原题，改写后存成文件。要求的数字个数不能变：
 
 ```sh
-fpd sample --resume ./my-run --adopt query-07:3 --take 300 \
-  --note '循环后保留前 300 个有效整数'
+jq -r '.tasks[] | select(.id=="query-06") | .prompt' my-model-batch/manifest.json > prompt.txt
+npx lmfpd@latest sample --resume ./my-model-batch --max-attempts 6 \
+  --challenge query-06 --prompt-file prompt.txt --note "原题三次被拒答，改写了说明"
 ```
 
-此命令不请求 API。`--take` 取已记录回答中的前 N 个有效整数；省略时采用该次回答原文。仍须满足有效数字阈值和返回模型限制。原始尝试和 trace 不修改，样本记录最终采用的文本和说明。截断响应仍标记为 `truncated`；自然完成后裁剪的文本不会伪装成网络截断。已经采用回答的题要重采时，需要新建批次。
+### 换推理强度
 
-## 批次与样本格式 [#batch-format]
+模型总是想太久、写不完时用它，只影响这一题：
 
-一个批次目录的结构：
-
-```files
-my-run
-├── manifest.json
-├── attempts
-├── trace
-├── selections
-├── attempts.jsonl
-└── result.json
+```sh
+npx lmfpd@latest sample --resume ./my-model-batch --max-attempts 6 \
+  --challenge query-06 --effort minimal --note "low 档三次超出输出上限"
 ```
 
-`manifest.json` 冻结公共设置和采样计划；`attempts/` 保存逐次结果；`trace/` 保存实际请求和原始响应；`selections/` 保存显式的手工选择。`attempts.jsonl` 与 `result.json` 是可以重新生成的汇总。
+### 采用一条没写完的回答
 
-`result.json` 是一个批次；正式的 `unified_reference.jsonl` 每行一个同结构的批次：
+只要里面的数字够多，就可以直接拿来用，不发新请求。冒号后面是第几次尝试，`--take 200` 表示只取前 200 个数，不写就用整条回答：
 
-- 批次：`schema_version`、`id`、`purpose`、`created_at`、`model`、`source`、`request`、`plan`。`model` 含 `id`、`family`、`family_name`；可选的 `display_name` 用于界面显示，缺省时显示 `id`。
-- 每条 `samples`：样本与题目 ID、`condition`、实际提示词、`expected_count`、`attempt`、时间、实际渠道与返回型号、`text`、`completion`、`usage`、`note`、`evidence_path`；逐题覆写时另有可选的 `reasoning_effort`。
-- 不保存重复的模型标签、`strict_valid`、派生数字统计或独立的 `nuisance_group`。当前算法使用 `condition` 作为干扰分组。
-- 历史未知信息保留为 `null`，完整性无法确认时标记 `unknown`。
+```sh
+npx lmfpd@latest sample --resume ./my-model-batch \
+  --adopt query-06:2 --take 200 --note "写到一半断开，取前 200 个"
+```
 
-新 CLI 不接受旧的 collection manifest 或旧参考行格式。格式迁移前的正式行可从 git 历史找回，历史采样证据不改写。
+采用的数字不能少于 80 个，也不能少于题目要求的 55%。
 
-`fpd --input ./my-run/result.json` 可以离线检测，按条件组成最多三条回答一轮；严格模式拒绝截断或完整性未知的样本。
+## 批次目录里有什么 [#batch-format]
 
-采样的退出码：`0` 完成，`1` 参数、文件或运行错误，`2` 采样未完整或被取消。`--json` 让 stdout 保持机器可读，进度写入 stderr。
+| 文件 | 内容 |
+| --- | --- |
+| `manifest.json` | 这批的设置和 36 道题。不要手动改，改了就不能续采和入库。 |
+| `attempts/` | 每道题的每次尝试，失败的也在里面。 |
+| `selections/` | 用 `--adopt` 采用的回答。 |
+| `trace/` | 每次请求和回答的原文。入库时会拿它核对，不能删。 |
+| `attempts.jsonl` | 全部尝试的汇总，一行一条，方便查。 |
+| `result.json` | 最后选中的 36 条回答。 |
+| `enrollment.json` | 入库以后才有，记录加了哪些样本。 |
+
+目录里没有 Key，但有接口地址和完整的回答，发给别人之前先看一眼。
+
+## 入库 [#enroll]
+
+36 道题都有回答才能入库。先用 `--dry-run` 检查，不会改动任何文件：
+
+```sh
+npx lmfpd@latest enroll ./my-model-batch --data-dir ~/my-bank --dry-run
+```
+
+看到 `36 new · 0 duplicates skipped`，就去掉 `--dry-run` 正式写入：
+
+```sh
+npx lmfpd@latest enroll ./my-model-batch --data-dir ~/my-bank
+```
+
+`--data-dir` 每次都要写。在 Dubias 仓库的目录里漏掉它，默认的目标会变成仓库自己的 `data/`。
+
+写完以后这份库暂时不能用来检测，会提示 `The reference bank does not match its detector.`。要先重训。
+
+## 重训 [#retrain]
+
+```sh
+npx lmfpd@latest retrain --data-dir ~/my-bank
+```
+
+重训只用本机的 CPU，不请求接口。屏幕上的 `FOLD … (12/78)` 是进度，78 次都跑完才会写入新文件。默认一份一份地跑，想快一点就先设置环境变量 `FPD_RETRAIN_WORKERS`，例如 `4` 表示同时跑四份，最多 12。
+
+没成功时，原来的 `shared_detector.bin` 不会变：
+
+| 提示 | 怎么办 |
+| --- | --- |
+| `Missing reference challenge: …` | 这个模型没有采全 36 道题，多半是采样时用了更小的 `--count`。恢复备份，重新采一批完整的。 |
+| `Ranking needs at least two distinct models.` | 库里只有一个模型。从官方库的数据开始加。 |
+| `Nested calibration rejected the detector; …` | 新样本让排名变得不可靠。恢复备份，检查这批的接口和标签有没有弄错。 |
+
+## 用自己的库检测
+
+```sh
+npx lmfpd@latest -b https://api.example.com/v1 -a cc -m my-model-v2 \
+  --bank ~/my-bank/unified_bank.json
+```
+
+用同一个接口测一次，第一名应该是刚加进去的 `my-model-2`。以后加新模型，从采样那一步重复就行。
+
+## 全部参数 [#options]
+
+### `fpd sample`
+
+| 参数 | 默认值 | 作用 |
+| --- | --- | --- |
+| `-m`, `--model` | 环境变量 `MODEL` | 请求的模型名。 |
+| `-b`, `--baseurl` | 环境变量 `BASE_URL` | 接口地址。 |
+| `-k`, `--apikey` | 环境变量 `API_KEY` | API Key，不会存进批次。续采时也要提供。 |
+| `-a`, `--api` | `responses` | 接口协议，写法和检测时一样。 |
+| `-e`, `--effort` | 环境变量 `REASONING_EFFORT`，否则为 `default` | 推理强度，`default` 表示不发送。续采时只能和 `--challenge`、`--note` 一起用。 |
+| `--label` | 必填 | 模型在库里的名字。 |
+| `--family` | 必填 | 模型家族的代号。 |
+| `--family-name` | 必填 | 模型家族的显示名。 |
+| `--channel` | 必填 | 样本来自哪个渠道。 |
+| `--subscription` | 关 | 要求渠道名以 `-subscription` 结尾，防止写错。 |
+| `--response-model` | 必填 | 允许接口自报的模型名，可以重复写。 |
+| `--count` | `36` | 采几道题，1 到 36。少于 36 的批次不能用来重训。 |
+| `-p`, `--parallel` | `3` | 同时发几个请求，1 到 36。 |
+| `--max-attempts` | `3` | 每道题累计最多试几次，1 到 20。 |
+| `--no-stream` | 关 | 不用流式输出，也可以写 `-ns`。 |
+| `--output-dir` | 当前目录的 `fpd-runs/` 下按时间命名 | 新批次放在哪里，目录不能已经存在。 |
+| `--resume` | | 继续采这个目录里的批次。 |
+| `--challenge` | | 只处理这一题，要和 `--prompt-file` 或 `--effort` 一起用。 |
+| `--prompt-file` | | 改写后的题目。 |
+| `--system-file` | | 改写后的系统提示词，要和 `--prompt-file` 一起用。 |
+| `--adopt` | | 采用一条已有的回答，写成 `题号:第几次`。 |
+| `--take` | 整条回答 | 和 `--adopt` 一起用，只取前几个数。 |
+| `--note` | | 改题或采用回答的原因，这两种操作都必须写。 |
+| `--enroll` | 关 | 采完直接入库。 |
+| `--data-dir` | | 和 `--enroll` 一起用，要写入的参考库目录。 |
+| `-y`, `--yes` | 关 | 入库前不再确认，必须写明 `--data-dir`。 |
+| `--json` | 关 | 不提问，把最后的报告以 JSON 写到标准输出。必填项要写全。 |
+
+### `fpd enroll`
+
+| 参数 | 作用 |
+| --- | --- |
+| 批次目录 | 写在 `enroll` 后面，也可以用 `--resume`。 |
+| `--data-dir` | 要写入的参考库目录，必须已经存在。在脚本里必填。 |
+| `--dry-run` | 只检查，不写入。 |
+| `-y`, `--yes` | 不再确认，必须写明 `--data-dir`。 |
+| `--json` | 不提问，把报告以 JSON 写到标准输出。 |
+
+### `fpd retrain`
+
+只有 `--data-dir`，必填。
+
+### 退出码
+
+| 退出码 | `sample` 和 `enroll` |
+| --- | --- |
+| `0` | 正常完成。 |
+| `1` | 参数、文件或校验出错。 |
+| `2` | 取消了，或者还有题没采到，可以续采。 |
+
+`retrain` 成功时是 0，失败或中断时是 1。

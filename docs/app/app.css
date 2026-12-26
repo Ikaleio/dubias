@@ -65,12 +65,40 @@ html > body[data-scroll-locked] {
 /* Below 1024px the page tree opens as a drawer, in the body role like the sidebar. */
 #nd-sidebar-mobile { font-size: 0.875rem; }
 
-/* Long-form text: the body role's 14px with a long-form 1.75 line height; Fumadocs' em-based spacing follows it and
-   inline code keeps its 13px. Headings take the section and card title roles, tables the body role. */
-.prose { font-size: 0.875rem; line-height: 1.75; }
-.prose :where(h2):not(:where(.not-prose, .not-prose *)) { @apply text-section-title; }
-.prose :where(h3):not(:where(.not-prose, .not-prose *)) { @apply text-card-title; }
-.prose :where(table):not(:where(.not-prose, .not-prose *)) { @apply text-body; }
+/* Page titles and long-form text. Chinese paragraphs need more size and leading than the tool pages' 14px. */
+@utility text-doc-title { font-size: 1.75rem; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+/* In the utilities layer, after Fumadocs' own prose rules, so that components can still reset their margins. */
+@layer utilities {
+  .prose { font-size: 0.9375rem; line-height: 1.8; }
+  .prose :where(h1):not(:where(.not-prose, .not-prose *)) { @apply text-doc-title; margin-block: 0 1rem; }
+  .prose :where(h2):not(:where(.not-prose, .not-prose *)) { font-size: 1.25rem; line-height: 1.4; font-weight: 600; margin-block: 2.75rem 0.75rem; }
+  .prose :where(h3):not(:where(.not-prose, .not-prose *)) { font-size: 1rem; line-height: 1.5; font-weight: 600; margin-block: 2rem 0.5rem; }
+  .prose :where(p, ul, ol):not(:where(.not-prose, .not-prose *)) { margin-block: 0.875rem; }
+  .prose :where(li):not(:where(.not-prose, .not-prose *)) { margin-block: 0.25rem; }
+  .prose :where(table):not(:where(.not-prose, .not-prose *)) { font-size: 0.875rem; line-height: 1.6; }
+  .prose :where(a:not([data-card])):not(:where(.not-prose, .not-prose *)) {
+    color: var(--primary);
+    font-weight: inherit;
+    text-decoration-color: color-mix(in oklab, var(--primary) 35%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  .prose :where(a:not([data-card])):not(:where(.not-prose, .not-prose *)):hover { opacity: 1; text-decoration-color: currentColor; }
+  .prose :where(h1, h2, h3, h4) :where(a) { color: inherit; }
+}
+
+/* The 32px step marker is 8px taller than the heading's line, so it starts 4px higher to share its centre. */
+.fd-step::before { margin-top: -0.25rem; }
+
+/* The page tree reads as a plain list: small group labels, text rows, and a grey surface for the current page. */
+#nd-sidebar { background: var(--background); }
+:is(#nd-sidebar, #nd-sidebar-mobile) {
+  p { margin-top: 1.25rem; font-size: 0.75rem; color: var(--muted-foreground); }
+  :is(a, button):not([data-search-full]):is([data-active], [data-panel-open], [aria-controls], [aria-expanded]) { padding-block: 0.375rem; color: color-mix(in oklab, var(--foreground) 80%, transparent); }
+  a[data-active="true"] { background: var(--accent); color: var(--foreground); font-weight: 500; }
+}
+#nd-toc { font-size: 0.8125rem; }
+#nd-toc a { font-size: 0.8125rem; }
 
 /* Code blocks are controls-sized surfaces: 8px radius, a thin border, no shadow. */
 #nd-page figure.shiki { border-radius: var(--radius); box-shadow: none; }

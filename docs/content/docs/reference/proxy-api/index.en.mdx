@@ -1,24 +1,124 @@
 ---
-title: Proxy API
-description: The HTTP API of the forwarding proxy, with a health check, request forwarding, and the cross-origin preflight. This site's proxy and your own Worker share the same API.
-icon: Route
+title: Relay proxy rules
+description: Look up which addresses and headers the relay proxy accepts, the limits on this site's proxy, and what to do about each error.
 ---
 
-Some LLM APIs do not allow web pages to call them directly (the browser's cross-origin restriction, CORS). With the connection mode set to Auto, This site's proxy, or Own Worker, the forwarding proxy forwards requests for the page to the upstream (the service behind the API address you enter). It has three methods, all on the path `/api/proxy`: `GET` runs a health check, `POST` forwards an API request (it can also set `"method": "GET"` to relay upstream `GET /models` and list available models), and `OPTIONS` answers the browser's cross-origin preflight.
+When you select "This site's proxy" or "Own Worker", the relay proxy sends your requests to the API. If you got an error from the proxy, go to [Status codes](#errors). To find out whether your API works through the proxy, read the address rules below.
 
-This site's proxy handles only `/api/proxy`, and requests to other paths never reach it. Your own Worker ignores the path and gives the same response on any path, including the root `/`, so you can call it at its bare domain.
+Both proxies run the same code. This site's proxy adds a few limits:
 
-The two accept different pages. This site's proxy accepts only pages on the site that hosts it, and a page from another site gets 403. Your own Worker also accepts the pages listed in `ALLOWED_ORIGINS`. An origin is the scheme, domain, and port part of a URL, such as `https://example.com`.
+| | This site's proxy | Own Worker |
+| --- | --- | --- |
+| Which web pages can use it | Only this site | The websites in `ALLOWED_ORIGINS` |
+| Request content | Only single detection prompts | Not checked |
+| Rate limit | Yes | No |
+| Request size | 128 KiB | 128 KiB |
+| Time limit | 250 seconds | 250 seconds |
 
-<Cards>
-  <Card title="Health check" href="./checkProxy.mdx">`GET /api/proxy`: confirm that the address is a Dubias proxy.</Card>
-  <Card title="Relay an API request" href="./relayRequest.mdx">`POST /api/proxy`: forward a request with your key and stream the response back unchanged.</Card>
-</Cards>
+You don't need the proxy in your own scripts. It exists for browsers, and a script can call the API directly.
 
-Before a `POST` to another origin, the browser automatically sends an `OPTIONS` request (the preflight) to ask whether it is allowed. An allowed origin gets 204 with `Access-Control-Allow-*` headers. Any other origin gets 403 without those headers.
+## Which addresses it accepts
 
-Every endpoint page has a Playground where you can send a request to try it. The request goes out from your browser, and the key and request body you enter are forwarded to the upstream through the server selected in the Playground (this site's proxy or your Worker), the same way web detection does when it goes through this site's proxy.
+The address must be a public domain name over HTTPS on the default port 443. IP addresses, `localhost`, `.local`, `.internal` and other ports are rejected. Use a [direct connection](../../web/connection.mdx#local) for those.
 
-<Callout type="warn">
-  The Playground sends real requests and uses your quota at the upstream. Do not enter your API key on a site you do not trust.
-</Callout>
+The end of the address must match the protocol:
+
+| `format` | Protocol | Address ends with |
+| --- | --- | --- |
+| `openai` | Chat Completions | `/chat/completions` |
+| `responses` | Responses | `/responses` |
+| `anthropic` | Messages | `/messages` |
+| `gemini` | Gemini | `/models/<model>:generateContent` or `:streamGenerateContent` |
+
+To list models, use an address that ends with `/models` and set `method` to `GET`.
+
+The address must not contain a user name, a password, a `#` fragment or query parameters. The one exception is `?alt=sse` on Gemini streaming addresses. The proxy doesn't follow redirects, so if the API has moved, enter the new address.
+
+## Try a request
+
+This command calls an API through your own Worker, which is a quick way to confirm that the Worker works. Your API bills you for one request:
+
+```sh
+curl https://dubias-api-proxy.example.workers.dev \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://api.example.com/v1/chat/completions",
+    "format": "openai",
+    "body": { "model": "gpt-6.2-sol", "messages": [{ "role": "user", "content": "Hi" }] }
+  }'
+```
+
+The key always goes in `Authorization: Bearer`, and the proxy converts it to what the API expects: `x-api-key` for Messages, `x-goog-api-key` for Gemini, and unchanged for the other two. The JSON or stream from the API comes back as is.
+
+A plain `GET` without a key returns the proxy's name and supported protocols, and calls no API. Every field is described in [Health check](./checkProxy.mdx) and [Relay an API request](./relayRequest.mdx).
+
+## Custom headers
+
+Enter them under "Custom headers" on the website, or put them in the `headers` field of the request. For example, if a relay expects a certain `User-Agent`, write `User-Agent: my-client/1.0`.
+
+- Up to 16 headers, and 8 KiB in total for names and values.
+- Names use letters, digits and hyphens and must not repeat. Values use printable ASCII and must not be empty.
+- The following can't be overridden and return `protected_header`:
+  - Authentication and cookies, such as `Authorization`, `x-api-key`, `x-goog-api-key` and `Cookie`
+  - Origin and client address, such as `Origin`, `Referer`, `X-Real-IP`, and names that start with `X-Forwarded-`
+  - Connection and transport, such as `Host`, `Connection`, `Accept-Encoding`, and names that start with `Content-` or `Proxy-`
+  - Names that start with `CF-`, `Sec-`, `X-Envoy-`, `Access-Control-` or `X-Dubias-`
+
+Custom headers are saved and exported with your profile in plain text. If they contain a password or token, don't send the exported profile to anyone.
+
+## Limits on this site's proxy [#limits]
+
+There are three rate limits, each per minute:
+
+| Counted by | Limit per minute |
+| --- | --- |
+| Your IP | 180 requests |
+| The main domain of the API, for all users together | 300 requests |
+| `openrouter.ai`, `openai.com`, `anthropic.com` and `generativelanguage.googleapis.com`, each for all users together | 1500 requests |
+
+One test uses three requests, and the tokenizer probe adds at most 22, so you are unlikely to reach a limit alone. If you are rate-limited, many people are probably testing the same API. Wait a minute, or use [your own Worker](../../deployment/worker.mdx).
+
+A request can only contain one user message:
+
+- Text of up to 2,048 characters.
+- Or one image followed by up to 256 characters. The image must be inline, in PNG, JPEG, WebP, GIF or AVIF, and at most 2,048 pixels on each side.
+- No system prompt, no earlier turns, no tools, and no fields other than those below.
+
+| Protocol | Allowed fields |
+| --- | --- |
+| Chat Completions | `model`, `stream`, `messages`, `stream_options`, `reasoning_effort`, `service_tier`, `chat_template_kwargs` |
+| Responses | `model`, `stream`, `input`, `store`, `reasoning`, `service_tier` |
+| Messages | `model`, `stream`, `messages`, `max_tokens`, `thinking`, `output_config`, `speed` |
+| Gemini | `contents`, `generationConfig`, `service_tier` |
+
+For Messages, `max_tokens` is required and at most 8192. For Responses, `store` can only be `false`.
+
+## Status codes [#errors]
+
+An error from the proxy itself looks like this. Some also have a `code`:
+
+```json
+{ "error": { "message": "Dubias proxy rate limit reached. Retry in a minute.", "code": "dubias_rate_limited" } }
+```
+
+| Status | Cause | What to do |
+| --- | --- | --- |
+| 400 | The address, protocol or content breaks a rule | Follow the `message`. Most often the end of the address doesn't match the protocol |
+| 400, `invalid_headers` | A custom header is malformed | Check the names, empty values and duplicates |
+| 400, `protected_header` | A custom header can't be overridden | Remove that line |
+| 400, `header_limit` | Too many custom headers, or too long | Stay within 16 headers and 8 KiB |
+| 401 | The key is missing | Enter your key |
+| 403 | This web page is not an allowed origin | On your own Worker, change [`ALLOWED_ORIGINS`](../../deployment/worker.mdx#allowed-origins) |
+| 405 | A method other than `GET`, `POST` or `OPTIONS` | Use `POST` |
+| 413 | The request exceeds 128 KiB, or a field is too long | Shorten it |
+| 415 | `Content-Type` is not `application/json` | Add that header |
+| 429, `dubias_rate_limited` | This site's proxy limited the request | Wait a minute and try again |
+| 499 | The request was cancelled | Nothing |
+| 502 | The API can't be reached, or it redirects | Check the address and use the final domain |
+| 502, `upstream_not_api` | The API returned a web page instead of an API reply | The address probably lacks `/v1` or has a wrong path |
+| 504 | The API didn't finish within 250 seconds | Lower the reasoning effort or try later |
+
+The three header errors put their name in `message`, not in `code`.
+
+Errors from the API itself, such as 401 or 429, come back unchanged, and you need to take them up with the API provider. To tell whose 429 it is, look at the response headers: only this site's proxy sends `X-Dubias-Rate-Limited: 1`.

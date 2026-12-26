@@ -5,19 +5,13 @@ import { ChevronDown, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
-
-// Match name fragments in any order, keeping version digits together (5-5 = 5.5).
-const normalize = (value: string) => value.toLowerCase().replace(/[\s._/-]+/g, '')
+import { modelMatcher } from '@/lib/model-search'
 
 export function PollModelPicker({ models, onSelect }: { models: string[]; onSelect: (id: string) => void }) {
   const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [list, setList] = useState<HTMLDivElement | null>(null)
-  const terms = query.replace(/(\d)[._-](?=\d)/g, '$1').split(/[\s._/-]+/).filter(Boolean).map(normalize)
-  const filtered = models.filter(id => {
-    const name = normalize(id)
-    return terms.every(term => name.includes(term))
-  })
+  const filtered = models.filter(modelMatcher(query))
   const rows = useVirtualizer({
     enabled: !!list, count: filtered.length, getScrollElement: () => list,
     estimateSize: () => 36, overscan: 5,

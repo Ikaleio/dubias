@@ -1,88 +1,152 @@
 ---
-title: Deployment
-description: Deploy the detection website, these docs, and the same-origin proxy to Cloudflare Pages, or publish them as a static site on GitHub Pages.
-icon: Cloud
+title: Deploy your own site
+description: Pick a platform and put the detector and the docs on your own domain.
 ---
 
-`bun run build` builds both the detection website and these docs. The website goes to `web/dist/`, and the docs are prerendered and then copied to `web/dist/docs/`. One static deployment serves the detection website at `/` and the docs at `/docs`. The detection website uses HashRouter, so it needs no page route rewrites.
+You can deploy a full copy of the Dubias site for yourself or your team. It needs no database and no server of your own. If you only want to keep your key away from this site, you don't need the whole site: [deploy a relay Worker](./worker.mdx) instead.
 
-With the connection mode set to this site's proxy (or Auto when a direct call is not allowed), requests go through the same-origin `/api/proxy`; with [Own Worker](./worker.mdx), your Worker forwards them. Vercel, Cloudflare Pages, and the proxy Worker share `api/proxy.ts`. The local Vite server also calls `proxyRequest` from the single-file Worker `worker/main.js`:
+## Which platform
 
-| File | Runtime |
-| --- | --- |
-| `worker/main.js` | The proxy implementation. It can also be deployed on its own as a Cloudflare Worker |
-| `api/proxy.ts` | Vercel Function, Cloudflare Pages Worker, and standalone proxy Worker |
-| `web/scripts/vite-proxy.ts` | Vite dev and preview servers |
+| Platform | Includes the relay proxy | Good for |
+| --- | --- | --- |
+| Cloudflare Pages | Yes | You have a Cloudflare account and are comfortable with a terminal |
+| Vercel | Yes | You want a GitHub repository that redeploys by itself |
+| GitHub Pages | No | You only test APIs that accept direct browser requests, or you already have a relay Worker |
+
+The proxy calls the API on behalf of the browser. Many APIs refuse requests that come straight from a web page, and you can't test those without a proxy. The site uses the proxy by default, so on GitHub Pages a run with the default settings fails with "The API proxy is unavailable. Check that the site includes the proxy function." Change Connection to "Direct", or to "Own Worker" with the address of your Worker.
+
+## Change the statistics first
+
+<Callout type="warn" title="Otherwise your visitors' data goes to this site">
+The built pages load the statistics script named in `web/telemetry.json`, which reports to the server that lm.ikale.io uses.
+</Callout>
+
+If you don't want statistics, open `web/vite.config.ts` and delete the entry with `name: 'telemetry'` from `plugins`. If you want your own, put the `scriptUrl` and `siteId` of your Rybbit site into `web/telemetry.json`. [Statistics events](../development/index.mdx#telemetry) lists what is sent.
+
+The sponsor link on the detection page is in `web/src/components/sponsor-link.tsx`. Replace it if you need to.
 
 ## Cloudflare Pages
 
-### Create the project [step]
+Install [Bun](https://bun.com) 1.5 first.
 
-The Pages project uses the repository root as its root directory and deploys through the Git integration:
+<Steps>
+<Step>
 
-| Setting | Value |
-| --- | --- |
-| Production branch | `main` |
-| Build command | `bun run build` |
-| Output directory | `web/dist` |
-| Environment variable | `BUN_VERSION=1.5.0` |
-
-The build compiles `api/proxy.ts` to `web/dist/_worker.js` for Cloudflare Pages advanced mode. The repository no longer needs a `functions/` directory. `wrangler.jsonc` pins the compatibility date and enables `enable_request_signal`, so a client cancellation reaches the upstream.
-
-### Check routing and caching [step]
-
-`web/public/_routes.json` sends only `/api/proxy` to the Pages Worker. The home page, hash routes, docs pages, JS/CSS, fonts, the data manifest, and the zstd chunks are all served directly by Pages static hosting. Responses from `/api/proxy` are marked `no-store`.
-
-<Callout type="warn" title="Do not turn on Cache Everything">
-  Do not add a Cache Everything rule for the whole custom domain. Otherwise it may cache API responses or hold back deployment updates. Pages comes with its own CDN and Tiered Cache. Hash-named JS/CSS and data chunks (`/assets/*`, `/data/chunks/*`, `/docs/assets/*`) are cached in the browser for one year and marked `immutable` by `web/public/_headers`. `index.html` and the data manifest keep the Pages revalidation policy. The long-lived cache depends on `web/public/404.html`: with this file, Pages answers a missing file with 404. Without it, Pages answers with `index.html` and status 200, and during a deployment switch-over that HTML is cached as a script for one year, which leaves the page blank. (On 2026-10-01 a missing `404.html` left the site blank until the Cloudflare cache was purged and the asset hashes changed.) Do not delete `404.html`.
-</Callout>
-
-### Bind the custom domain [step]
-
-First bind `lm.ikale.io` in the Pages project, then confirm that Cloudflare DNS points to the `*.pages.dev` host name of the project. Stop the automatic deployment of the old site only after the static assets on the Pages URL, the JSON/SSE relay of `/api/proxy`, and the custom domain all pass.
-
-The `/api/proxy` path of the custom domain `lm.ikale.io` is served by the [proxy Worker route](#proxy-worker-route) below. The Pages Worker serves only `*.pages.dev` and preview deployments.
-
-### Proxy Worker route [step]
-
-`wrangler.proxy.jsonc` deploys `api/proxy.ts` as the Worker `lm-fingerpoint-proxy` and binds the route `lm.ikale.io/api/proxy`. Worker routes run before Pages, so this path never reaches the Pages Worker.
-
-The custom domain does not use the Pages Worker because it treats Pages as an origin. Cloudflare replaces a 502 from the origin with its own error page, so the client never sees the upstream's error message. The custom domain also waits at most 100 seconds for the origin's response headers and then returns 524. A Worker route builds the response itself and skips this origin layer.
-
-After you change `worker/main.js`, push Pages and also run `bun run deploy:proxy` from the repository root. The API token needs account-level Workers Scripts edit permission and Workers Routes edit permission on the `ikale.io` zone.
-
-## Publish with Wrangler
+### Get the code
 
 ```sh
-bun run build:pages
-bun run preview:pages   # http://127.0.0.1:8788
+git clone https://github.com/Ikaleio/dubias.git
+cd dubias
+bun install
+```
+
+</Step>
+<Step>
+
+### Rename the project
+
+Open `wrangler.jsonc`, set `name` to your project name, and delete the whole `env` block. It points to this site's own proxy service. Your account doesn't have that service, so the proxy won't work if you leave it in. The result looks like this:
+
+```jsonc
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "my-dubias",
+  "pages_build_output_dir": "./web/dist",
+  "compatibility_date": "2026-09-22",
+  "compatibility_flags": ["enable_request_signal"]
+}
+```
+
+</Step>
+<Step>
+
+### Build and upload
+
+Set `SITE_ORIGIN` to your address. It is used for the preview image when someone shares a link:
+
+```sh
+bunx wrangler login
+SITE_ORIGIN=https://my-dubias.pages.dev bun run build
 bun run deploy:pages
 ```
 
-For a Direct Upload project, run `bun run build:pages:upload` and upload `web/dist/` to Pages. The regular `bun run build` also generates `_worker.js`, so both builds include the same-origin proxy. Set the compatibility date and `enable_request_signal` in the dashboard to match `wrangler.jsonc`.
+On the first upload, the command asks whether to create the project. Confirm and follow the prompts.
 
-## Static data
+</Step>
+</Steps>
 
-At build time, the reference bank, the derived bank, and the binary detector are each compressed with zstd level 19, then split into 4 MiB chunks in `web/dist/data/chunks/`. Each entry in `data/manifest.json` has `parts` and `bytes`; `bytes` is the compressed size and is used for download progress. The browser joins and decompresses the files according to the manifest. Detection loads only the data it needs. After the reference bank loads, the website downloads the detector in the background and shows the progress in the top bar. If scoring starts before the download finishes, the computing row and the detect button show that detection is waiting for the detector download. The build fails when the bank and the detector do not match. The largest static file is under the 25 MiB limit of Pages. The CLI package is still built from the redacted derived bank generated at build time and `shared_detector.bin`. It does not depend on the compressed site data.
-
-## GitHub Pages
-
-`.github/workflows/pages.yml` builds and stores the static artifact on push, and publishes it to GitHub Pages when triggered manually. Before a manual publish, enable GitHub Actions as the Pages source in the repository settings. A project site lives under `/<repository>/`, so the workflow sets `DOCS_BASE` to `/<repository>/docs`, and the docs links, the search index, and `llms.txt` all use this prefix. The workflow removes the Cloudflare-specific `_worker.js` before uploading static assets.
-
-GitHub Pages has no server functions, so this site's proxy `/api/proxy` does not exist there: with the connection mode Auto or This site's proxy, requests that need the proxy fail. For APIs that allow cross-origin browser calls, choose Direct under Connection in the API configuration to use API mode, including the tokenizer probe. For other APIs, choose [Own Worker](./worker.mdx). The `ALLOWED_ORIGINS` of the Worker must include the origin of the Pages site.
+To look at the site on your machine before uploading, run `bun run preview:pages` after the build and open `http://127.0.0.1:8788`. To update later, pull the new code, then build and upload again.
 
 ## Vercel
 
-`vercel.json` runs `bun run vercel-build` and outputs `web/dist`. This command removes the Cloudflare-specific `_worker.js`. Vercel loads `api/proxy.ts` directly as the same-origin proxy, which runs for at most 300 seconds and supports cancellation.
+<Steps>
+<Step>
 
-## Docs site
+### Import the repository
 
-The docs live in `docs/`. They are a React Router SPA, and every page is prerendered at build time:
+Fork [Ikaleio/dubias](https://github.com/Ikaleio/dubias) to your account, then create a project in Vercel and select the fork. The build command and output directory are already in `vercel.json`, so leave those fields alone.
 
-- The HTML and data files of each page.
-- The Markdown version of each page, `/docs/llms.mdx/<page>/content.md` (`/docs/en/llms.mdx/<page>/content.md` in English), for "Copy Markdown" and LLM tools.
-- The Open Graph image of each page, `/docs/og/<page>/image.png` (`/docs/en/og/<page>/image.png` in English).
-- The detector home page uses one English Open Graph and X card at `/docs/og/detector.png` across all interface languages. The search description remains in Chinese.
-- The static search index `api/search`, plus `llms.txt` and `llms-full.txt`.
+</Step>
+<Step>
 
-`DOCS_BASE` sets the path prefix of the docs. The default is `/docs`, and every path above starts with it. `SITE_ORIGIN` is the public origin of the docs and the detection website, `https://lm.ikale.io` by default, used for absolute URLs in the Open Graph tags of both and in the Markdown versions; set it to the deployment's own origin when you deploy elsewhere, such as Vercel, a Pages preview, or a fork. For local development, use `bun run dev:docs`. To build the docs alone, use `bun run --cwd docs build`.
+### Set the address
+
+Add an environment variable `SITE_ORIGIN` with your address, for example `https://my-dubias.vercel.app`, and deploy.
+
+</Step>
+</Steps>
+
+From then on, Vercel redeploys whenever you push to the main branch of your fork.
+
+## GitHub Pages
+
+<Steps>
+<Step>
+
+### Turn on Pages
+
+Fork the repository. In Settings → Pages, set Source to GitHub Actions. Workflows are off by default in a fork, so enable them on the Actions page.
+
+</Step>
+<Step>
+
+### Run the workflow
+
+In Actions, select "Build Dubias SPA" and click "Run workflow". When it finishes, the site is at `https://<user>.github.io/<repository>/`.
+
+</Step>
+</Steps>
+
+Pushing code only builds the site and doesn't publish it. Run the workflow by hand each time you want to update.
+
+The workflow assumes that the site lives under `/<repository>/`. If you use your own domain, or the repository is named `<user>.github.io`, change `DOCS_BASE` in `.github/workflows/pages.yml` to `/docs` and `SITE_ORIGIN` to your address. Otherwise the docs won't open.
+
+## Your own server
+
+```sh
+SITE_ORIGIN=https://dubias.example.com bun run build
+rm web/dist/_worker.js
+```
+
+Serve the files in `web/dist` with nginx or any other static server. This setup has no proxy either, so use it the same way as GitHub Pages.
+
+Don't rewrite missing files to `index.html`. After an update, browsers may ask for old files that no longer exist, and they must get a 404. Otherwise they cache the page as if it were a script, and the site stops loading.
+
+If the site lives under a sub-path, also set `DOCS_BASE` for the build, for example `DOCS_BASE=/tools/dubias/docs`. It must end in `/docs`.
+
+## Your proxy has no rate limit
+
+On Cloudflare Pages and Vercel, the proxy accepts web page requests only from your own site. But anyone who knows the address can call it from a script with their own key and use up your quota. If your site is public, add a rate limiting rule for `/api/proxy` in the platform's firewall. On Cloudflare, you need your own domain on the site before you can add one. [Relay proxy rules](../reference/proxy-api/index.mdx) lists what the proxy accepts.
+
+## Settings specific to this site
+
+These belong to lm.ikale.io. If you followed the steps above, you only need to handle the rows marked "Change it".
+
+| File | How this site uses it | What you do |
+| --- | --- | --- |
+| `wrangler.jsonc` | Pages project name. `env` passes proxy requests to a separate Worker | Change it, as above |
+| `web/telemetry.json` | Address and site ID of the statistics script | Change it, as above |
+| `wrangler.proxy.jsonc` | Deploys the proxy separately, with rate limits | Ignore it unless you want this setup |
+| `docs/site.config.ts` | `SITE_ORIGIN` defaults to `https://lm.ikale.io` | Override it with the environment variable |
+
+To get the same rate limits on Cloudflare, edit `wrangler.proxy.jsonc`: set `name` to your Worker's name, set `pattern` and `zone_name` under `routes` to your domain, and run `bun run deploy:proxy`. In that case keep `env` in `wrangler.jsonc` and change both `service` values to the same Worker name. Deploy the proxy first, then the site.

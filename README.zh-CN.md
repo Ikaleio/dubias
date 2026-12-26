@@ -107,8 +107,8 @@ bun run sdk:check    # 用共享测试数据依次检查四种语言的 SDK
 | [SDK](https://lm.ikale.io/docs/sdk) | TypeScript、Rust、Go、Python 的安装、评分与在线检测、参考数据缓存、API |
 | [原理](https://lm.ikale.io/docs/principles) | 挑战与特征、排名、置信度校准、分词器探测 |
 | [部署](https://lm.ikale.io/docs/deployment) | Cloudflare Pages、GitHub Pages、Vercel、自建 Worker 代理 |
-| [参考](https://lm.ikale.io/docs/reference/data) | 数据文件与变更记录、代理 API |
-| [开发](https://lm.ikale.io/docs/development) | 项目结构、设计规范、打包与发布 |
+| [参考](https://lm.ikale.io/docs/reference/data) | 数据文件与样本归档、代理 API |
+| [开发](https://lm.ikale.io/docs/development) | 项目结构、提交前检查、发布 |
 
 ## 致谢
 

@@ -1,27 +1,11 @@
 ---
-title: SDK
-description: Score replies, generate challenges, or check an API channel from TypeScript, Rust, Go, and Python programs.
-icon: Package
+title: Detect from your own code
+description: Install the SDK, check an API in about ten lines, or rank replies you already have.
 ---
 
-import { CloudDownload, SquareFunction } from 'lucide-react'
-
-The SDKs put the detector inside your own programs. You can score replies you have already collected, generate random challenges, or send one round of challenges to an API channel and score the replies. All four languages offer the same features:
-
-- **Offline scoring** of one to three replies, with the same result as `fpd --input FILE --json`.
-- **Challenge generation** with the generator the website and command line use. Each challenge picks its language and wording at random and asks for 292–332 integers.
-- **Live detection** of one round, with the same sampling rules as command-line [detection](../cli/detect.mdx), over Responses, Chat Completions, or Messages.
-
-The SDKs do not run the [tokenizer probe](../principles/tokenizer.mdx) or image mode, and do not run several rounds; for more rounds, call them in a loop.
-
-<Cards>
-  <Card icon={<CloudDownload />} title="Reference data" href="./data.mdx">Where the SDKs download data, how they cache it, and offline use.</Card>
-  <Card icon={<SquareFunction />} title="API" href="./api.mdx">Functions in each language, detection settings, result fields, and error handling.</Card>
-</Cards>
+Use the SDK to check an API you pay for on a schedule, or to add detection to your own service. The TypeScript, Rust, Go and Python versions do the same things and return the same fields.
 
 ## Install
-
-The TypeScript SDK is on npm, the Rust SDK on crates.io, and the Python SDK on PyPI. The Go SDK is a module in the repository:
 
 ```sh tab="TypeScript"
 npm install lmfpd-sdk
@@ -32,154 +16,191 @@ cargo add lmfpd
 ```
 
 ```sh tab="Go"
-go get github.com/Ikaleio/dubias/sdk/go@latest
+go get github.com/Ikaleio/dubias/sdk/go
 ```
 
 ```sh tab="Python"
 pip install lmfpd
 ```
 
-The TypeScript SDK runs on Node.js 22+ and Bun 1.5.0+ and has no dependencies once built. Every Rust call is blocking. The Go SDK needs Go 1.23+. When upgrading from Go SDK 0.2.1 or earlier, change the import path from `github.com/Ikaleio/lm-detector/sdk/go` to `github.com/Ikaleio/dubias/sdk/go`. The Python SDK requires Python 3.10+, `httpx` and NumPy. It uses the standard library’s `compression.zstd` when available. Python versions before 3.14 install `zstandard` automatically. On a Python 3.14+ build without that optional module, install `zstandard` to download data.
+On npm the package is `lmfpd-sdk`. The one called `lmfpd` is the command-line tool. The TypeScript version needs Node 22 or Bun 1.5 and later, and cannot be bundled into a web page. Rust needs 1.89 or later, Go 1.23 or later, and Python 3.10 or later.
 
-No package contains reference data. On the first load the SDK downloads about 7.5 MB of compressed data and caches it. The reference data updates automatically. New scoring features require a compatible SDK. See [Reference data](./data.mdx).
+## Check an API
 
-## Score replies
-
-`analyze` takes one to three replies. Each has the reply text and `expected_count`, the number of integers its challenge asked for:
+Put your key in the `API_KEY` environment variable, then replace the address, model name and protocol with your own:
 
 ```ts tab="TypeScript"
 import { loadDetector } from 'lmfpd-sdk'
 
 const detector = await loadDetector()
-const analysis = detector.analyze([
-  { text: reply1, expected_count: 300 },
-  { text: reply2, expected_count: 311 },
-  { text: reply3, expected_count: 296 },
-])
-console.log(analysis.decision, analysis.prediction, analysis.probability)
-```
-
-```rust tab="Rust"
-use lmfpd::{Detector, LoadOptions, Output};
-
-let detector = Detector::load(&LoadOptions::default())?;
-let outputs = [
-    Output { text: reply1, expected_count: 300 },
-    Output { text: reply2, expected_count: 311 },
-    Output { text: reply3, expected_count: 296 },
-];
-let analysis = detector.analyze(&outputs, false)?;
-println!("{:?} {} {:?}", analysis.decision, analysis.prediction, analysis.probability);
-```
-
-```go tab="Go"
-detector, err := lmfpd.Load(ctx, lmfpd.LoadOptions{})
-if err != nil {
-	return err
-}
-analysis, err := detector.Analyze([]lmfpd.Output{
-	{Text: reply1, ExpectedCount: 300},
-	{Text: reply2, ExpectedCount: 311},
-	{Text: reply3, ExpectedCount: 296},
-}, false)
-if err != nil {
-	return err
-}
-fmt.Println(analysis.Decision, analysis.Prediction)
-```
-
-```python tab="Python"
-import lmfpd
-
-detector = lmfpd.load()
-analysis = detector.analyze([
-    {"text": reply1, "expected_count": 300},
-    {"text": reply2, "expected_count": 311},
-    {"text": reply3, "expected_count": 296},
-])
-print(analysis["decision"], analysis["prediction"], analysis["probability"])
-```
-
-Load once and score as often as you need. Loading parses about 12 MB of detector data. Reusing the same instance also allows it to reuse reference features. See [Performance](#performance).
-
-## Check an API channel
-
-`detect` generates challenges, sends them in parallel, checks the replies, and scores them. A failed request does not raise an error; it is recorded in that sample's `error` and in the result's `error`:
-
-```ts tab="TypeScript"
-const result = await detector.detect({
-  baseUrl: 'https://api.example.com/v1', apiKey: process.env.API_KEY!, model: 'gpt-5.6-sol', api: 'chat_completions',
+const { analysis, error } = await detector.detect({
+  baseUrl: 'https://api.example.com/v1',
+  apiKey: process.env.API_KEY!,
+  model: 'claude-opus-5-5',
+  api: 'messages',
 })
-console.log(result.error ?? result.analysis!.prediction)
+
+if (error) console.log('No ranking:', error)
+else console.log(analysis!.prediction, analysis!.probability)
 ```
 
 ```rust tab="Rust"
-use lmfpd::{Api, DetectConfig};
+use lmfpd::{Api, DetectConfig, Detector, LoadOptions};
 
-let mut config = DetectConfig::new("https://api.example.com/v1", std::env::var("API_KEY")?, "gpt-5.6-sol");
-config.api = Api::ChatCompletions;
-let result = detector.detect(&config)?;
-if let Some(error) = &result.error {
-    println!("{error}");
-} else if let Some(analysis) = &result.analysis {
-    println!("{}", analysis.prediction);
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let detector = Detector::load(&LoadOptions::default())?;
+    let mut config = DetectConfig::new("https://api.example.com/v1", std::env::var("API_KEY")?, "claude-opus-5-5");
+    config.api = Api::Messages;
+
+    let result = detector.detect(&config)?;
+    match (result.analysis, result.error) {
+        (Some(analysis), None) => println!("{} {:?}", analysis.prediction, analysis.probability),
+        (_, error) => println!("No ranking: {}", error.unwrap_or_default()),
+    }
+    Ok(())
 }
 ```
 
 ```go tab="Go"
-result, err := detector.Detect(ctx, lmfpd.DetectConfig{
-	BaseURL: "https://api.example.com/v1", APIKey: os.Getenv("API_KEY"), Model: "gpt-5.6-sol",
-	API: lmfpd.APIChatCompletions,
-})
-if err != nil {
-	return err
-}
-if result.Error != nil {
-	fmt.Println(*result.Error)
-} else {
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	lmfpd "github.com/Ikaleio/dubias/sdk/go"
+)
+
+func main() {
+	ctx := context.Background()
+	detector, err := lmfpd.Load(ctx, lmfpd.LoadOptions{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	result, err := detector.Detect(ctx, lmfpd.DetectConfig{
+		BaseURL: "https://api.example.com/v1",
+		APIKey:  os.Getenv("API_KEY"),
+		Model:   "claude-opus-5-5",
+		API:     lmfpd.APIMessages,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if result.Error != nil {
+		fmt.Println("No ranking:", *result.Error)
+		return
+	}
 	fmt.Println(result.Analysis.Prediction)
+	if p := result.Analysis.Probability; p != nil {
+		fmt.Println(*p)
+	}
 }
 ```
 
 ```python tab="Python"
 import os
+import lmfpd
 
-result = detector.detect("https://api.example.com/v1", os.environ["API_KEY"], "gpt-5.6-sol", api="chat_completions")
-print(result["error"] or result["analysis"]["prediction"])
+detector = lmfpd.load()
+result = detector.detect(
+    "https://api.example.com/v1", os.environ["API_KEY"], "claude-opus-5-5", api="messages",
+)
+
+if result["error"]:
+    print("No ranking:", result["error"])
+else:
+    print(result["analysis"]["prediction"], result["analysis"]["probability"])
 ```
 
-`detect` raises an error only for an invalid configuration, before it sends any request. When `error` is empty, `analysis` always has a ranking. See [API](./api.mdx#detect-config) for every setting.
+If the API turns out to be Opus 5.5, this prints `claude-opus-5.5` and a confidence between 0 and 1.
 
-## Reading results [#reading-results]
+The first run downloads about 8 MB of reference data. Later runs read it from a cache on your machine. If the machine has no internet access or the download is slow, see [Reference data](./data.mdx).
 
-`decision` tells you what the result contains:
+Check two things before you run it:
 
-| `decision` | When | Result |
+- **Pick the right protocol.** Without `api`, the SDK uses Responses. Many relays support only Chat Completions, so set `chat_completions` for those. Use `messages` for Claude's native API and `gemini` for Gemini's.
+- End the address at `/v1`. The SDK adds the rest of the path.
+
+Each `detect` call sends 3 requests, and each one asks the model for about three hundred numbers. Your API bills you for all of them. Load `detector` once per process and reuse it.
+
+## Read the result [#results]
+
+Look at `error` first. When it is empty there is always a ranking: `analysis.prediction` is the top model and `analysis.results` is the full list. When it is set, it tells you why this round has no ranking.
+
+`analysis.decision` tells you which kind of result you have:
+
+| `decision` | Meaning | What to do |
 | --- | --- | --- |
-| `scored` | All three replies are valid | A full ranking. When the calibration matches the detector, `probability` is the confidence of the top candidate |
-| `partial` | Only one or two replies are valid, in relaxed mode | A ranking only; `probability` is `null` |
-| `unscorable` | No reply is valid, or fewer than three in strict mode | No ranking |
-| `not_model` | The numbers do not change the way a language model's do | No ranking; see the [language-model reply check](../principles/ranking.mdx#sequence-check) |
+| `scored` | All three replies are valid, with a ranking and a confidence | Read `prediction` and `probability` |
+| `partial` | Only one or two replies are valid. There is a ranking, but `probability` is empty | Run it again if you need a confidence |
+| `not_model` | The order of the numbers does not look like a language model's, so there is no ranking | Check whether the other side generates or sorts the numbers with a program |
+| `unscorable` | Too few valid replies, so there is no ranking | Supply all three replies. You only see this from `analyze` |
 
-A reply is valid when it contains at least `max(80, ceil(expected_count × 0.55))` integers from 1 to 355. Both modes rank only its first `expected_count` integers; strict mode also needs three complete replies.
+If no reply was valid, `analysis` itself is empty. Look at the `error` of each entry in `samples`. Common causes are a wrong key, the wrong protocol and a timeout.
 
-<Callout type="warn" title="A ranking is not proof of identity">
-  The result is a closed-set ranking within the reference bank. A model outside the bank still gets a closest candidate, and `probability` compares only the models in the bank. To judge whether a channel is trustworthy, fix the request settings, repeat several rounds, and combine the result with other evidence.
-</Callout>
+When you compare `prediction` with the model you paid for, use the name from the reference library. The library says `claude-opus-5.5`, while API model names are often written `claude-opus-5-5`, so a plain string comparison reports a mismatch that isn't there. Look up the exact name in the [library](https://lm.ikale.io/#/library).
 
-## Performance [#performance]
+For how high a confidence you need, see [Reading the result](../results.mdx#confidence).
 
-These historical measurements predate shortlist ranking and the expanded reference bank. They cover the first pass on an Apple Silicon Mac. Scoring times are the median of 20 warm runs. A complete three-reply ranking now also compares the leading candidates. The first such call computes their reference features, which later calls can reuse.
+## Rank replies you already have
 
-| Language | Load the repository's `data/` | Score three replies | Score one reply |
-| --- | --- | --- | --- |
-| Rust | 24 ms | 1.7 ms | 0.5 ms |
-| Go | 31 ms | 2.3 ms | 0.7 ms |
-| TypeScript (Node or Bun) | 30 ms | 6.5 ms | 2.2 ms |
-| Python 3.13 | 37 ms | 1.9 ms | 0.65 ms |
+If requests have to go through your own client, let the SDK write the prompts, send them yourself, and hand the replies back. Replace `ask` below with your own function that takes a prompt and returns the model's reply:
 
-The Go and Python SDKs rerank candidates in Go and NumPy respectively. The TypeScript SDK embeds a WebAssembly kernel compiled from the Rust implementation. Reuse the same detector when scoring several rounds. Go and Python compute each candidate’s reference features on demand and retain the most recent shortlist fit. A change in candidate order can require a new fit. Query features are computed for every call. Differences in floating-point summation can cause small score differences.
+```ts tab="TypeScript"
+import { generateChallenges } from 'lmfpd-sdk'
 
-## Consistent results
+const outputs = []
+for (const challenge of generateChallenges()) {
+  outputs.push({ text: await ask(challenge.prompt), expected_count: challenge.expected_count })
+}
+const analysis = detector.analyze(outputs)
+console.log(analysis.decision, analysis.prediction, analysis.probability)
+```
 
-All four implementations are checked against the same test data: number parsing, request construction, 13 kinds of streaming and JSON responses, and 14 scoring cases. Scores must agree within a relative error of 10⁻⁹, and text and states must match exactly. In the repository, `bun run sdk:check` checks the four languages in turn.
+```rust tab="Rust"
+use lmfpd::{Output, generate_challenges};
+
+let outputs: Vec<Output> = generate_challenges(3)?
+    .into_iter()
+    .map(|challenge| Output { text: ask(&challenge.prompt), expected_count: challenge.expected_count })
+    .collect();
+let analysis = detector.analyze(&outputs, false)?;
+println!("{:?} {} {:?}", analysis.decision, analysis.prediction, analysis.probability);
+```
+
+```go tab="Go"
+challenges, err := lmfpd.GenerateChallenges(3)
+if err != nil {
+	log.Fatal(err)
+}
+outputs := make([]lmfpd.Output, len(challenges))
+for i, challenge := range challenges {
+	outputs[i] = lmfpd.Output{Text: ask(challenge.Prompt), ExpectedCount: challenge.ExpectedCount}
+}
+analysis, err := detector.Analyze(outputs, false)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(analysis.Decision, analysis.Prediction)
+```
+
+```python tab="Python"
+outputs = [
+    {"text": ask(challenge["prompt"]), "expected_count": challenge["expected_count"]}
+    for challenge in lmfpd.generate_challenges()
+]
+analysis = detector.analyze(outputs)
+print(analysis["decision"], analysis["prediction"], analysis["probability"])
+```
+
+Give every prompt its own conversation, with no system prompt and no tools. Otherwise the numbers will differ from those in the reference library. Copy `expected_count` from the challenge, because it decides how many numbers a reply needs to be valid.
+
+## When one reply fails
+
+The SDK does not retry. The simplest fix is to call `detect` again, which costs another three requests.
+
+You can also replace just the failed reply. Pass the matching entry of `challenges` to `requestSample`, then give the `text` and `expected_count` of all three samples to `analyze`. See [Functions and fields](./api.mdx) for the signatures.
+
+The SDK has no tokenizer probe and no image mode. Use the [command line](../cli/index.mdx) for those.

@@ -107,8 +107,8 @@ Read the [full documentation](https://lm.ikale.io/docs/en) or browse the [source
 | [SDK](https://lm.ikale.io/docs/en/sdk) | Installing the TypeScript, Rust, Go, and Python SDKs, scoring and live detection, reference data caching, API |
 | [How it works](https://lm.ikale.io/docs/en/principles) | Challenges and features, ranking, confidence calibration, the tokenizer probe |
 | [Deployment](https://lm.ikale.io/docs/en/deployment) | Cloudflare Pages, GitHub Pages, Vercel, a self-deployed Worker proxy |
-| [Reference](https://lm.ikale.io/docs/en/reference/data) | Data files and change log, proxy API |
-| [Development](https://lm.ikale.io/docs/en/development) | Project structure, design spec, packaging and release |
+| [Reference](https://lm.ikale.io/docs/en/reference/data) | Data files and sample archives, proxy API |
+| [Development](https://lm.ikale.io/docs/en/development) | Project structure, checks, and releases |
 
 ## Acknowledgements
 

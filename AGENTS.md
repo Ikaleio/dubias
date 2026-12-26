@@ -5,7 +5,8 @@
 - 产品构建不得依赖本目录之外的文件。配置、锁文件和部署入口放在本目录。
 - 不新增测试文件，除非用户明确要求。变更后运行 `bun run typecheck` 和 `bun run build`。
 - 界面改动遵守 `web/design.md`；编写或修改 design.md、按它实现或审查页面时，使用 `.agents/skills/ikadesign3/` 的 `ikadesign3` skill。design.md 只写呈现方式，功能、字段和阈值留在代码与文档页。
-- 文档站在 `docs/`（Fumadocs），内容在 `docs/content/docs/`，每页有中文 `页面.mdx` 与英文 `页面.en.mdx`；由 `worker/openapi.json` 生成的代理 API 参考页只有一个版本。用户可见的功能或数据变更同步更新两种语言的页面；README 只保留概览和文档入口。
+- 文档站在 `docs/`（Fumadocs），内容在 `docs/content/docs/`，每页有中文 `页面.mdx` 与英文 `页面.en.mdx`；代理 API 参考页由 `worker/openapi.json` 生成，改了它要同步 `docs/content/openapi.zh.json` 里的中文，再运行 `bun run --cwd docs openapi`。用户可见的功能或数据变更同步更新两种语言的页面；README 只保留概览和文档入口。
+- 文档写给来查自己 API 的用户看。每句话都要能影响他下一步怎么做，内部架构、实现背景和界面上一眼可见的事不写；结果能信到什么程度只在 `results.mdx` 讲。不用翻译腔、推销腔，不刻意抖包袱。事实以代码为准。
 - 参考库模型标签的数字版本使用小数点（如 `claude-opus-5.5`），不要写成 `claude-opus-5-5`；`claude-haiku-4-5-20251001` 的展示/参考标签固定为 `claude-haiku-4.5`。API 请求型号和原始采样证据保持上游原值。
 - 只有用户要求采集或检测上游时才请求模型 API。入库请求包含该模型的固定评估和下述跨推理档位验收。
 - 修改评分代码后运行 `bun run holdout:evaluate`，查看 `holdout/report/latest.md` 的覆盖率、识别结果和与上次报告的变化。
@@ -27,7 +28,7 @@
    - Google 模型走 OpenRouter 的 Google Vertex，优先 `--channel openrouter/google-vertex/us`，并关闭回退；该路由不可用时换用其他 Vertex 路由，记录实际路由。用户指定渠道时以指定为准。
    - 36 道固定挑战必须全部成功。失败的题用 `--resume` 续采；逐题改提示词、改推理强度或采用截断回答，见 `docs/content/docs/cli/sampling.mdx`。
 2. **入库**。先运行 `bun run enroll data/collections/<batch> --dry-run` 核对数量，再去掉 `--dry-run` 正式写入。入库会更新 `data/unified_reference.jsonl`，并用同一套 TypeScript 建库代码重建 `data/unified_bank.json`，不需要另外建库。
-3. **重训**：`bun run retrain --data-dir ./data`。进度输出里的 `METRICS` 行记录嵌套留出的 Top-1、τ、NLL、ECE 和 AUC，写变更记录时要用到。
+3. **重训**：`bun run retrain --data-dir ./data`。进度输出里的 `METRICS` 行记录嵌套留出的 Top-1、τ、NLL、ECE 和 AUC，写发布说明时要用到。
 4. **评估旧评估组**：`bun run holdout:evaluate`。此时评估回答还没变，报告会按相同回答对比入库前后，列出哪些旧组的第一候选变了。这就是旧评估组的前后变化，记下来。
 5. **采集新模型的固定评估组**。沿用固定挑战，两组各三条，渠道和推理参数与参考批次一致：
    - OpenRouter 模型：`HOLDOUT_MODEL=<label> OPENROUTER_API_KEY=… bun run holdout:collect`。目标型号、固定路由和推理档位都从参考批次自动推出。
@@ -45,11 +46,12 @@
    维护者用 `gh release create <batch> <batch>.tar.zst holdout-<label>.tar.zst -R Ikaleio/dubias-collections` 发布。从公开链接下载核对 SHA-256 后，删除本地的 `data/collections/<batch>/` 和 `holdout/raw-traces/`。
 
    **第三方样本只收可信采样工作流签名的批次，不分模型。** 本地采集、中转站采集或自行打包的样本一律不入库。按 `docs/content/docs/cli/attested-review.mdx` 验签、入库和发布，签名原包就是证据，不另打上面两个包。贡献流程默认只对 GPT 采对照档，其他模型缺对照档时，跨推理档位验收标为未采集。
-8. **更新文档**。在 `docs/content/docs/reference/data.mdx` 和 `data.en.mdx` 的变更记录顶部加一条，写清以下内容：
+8. **更新批次列表**。归档包发布后运行 `bun run --cwd docs batches`，它按 GitHub 的发布记录重写 `docs/content/batches.json`，文档「参考数据」页的批次表随之更新。以下内容写进该批次的 GitHub 发布说明和入库 PR：
    - 模型、请求型号、协议、渠道和推理参数；
    - 回答数，失败、截断和采用的情况；
-   - 两个归档包的下载地址和 SHA-256；
    - 旧评估组的前后变化、新模型的识别结果、跨档对照的档位、覆盖组数与结论（含缺组或无法验收的原因），以及重训指标。
+
+   重训后同步更新中英文页面里引用的数字：`results.mdx` 的「75% 以上有多准」，`principles/ranking.mdx` 的检测器日期、τ 和固定评估成绩。
 9. **检查并提交**。运行 `bun run sdk:generate`（数据变了，SDK 一致性测试数据要跟着更新），再运行 `bun run typecheck`、`bun run build`、`bun run sdk:check`。
    - 提交的文件：`data/` 下的参考、建库和检测器文件，`holdout/manifest.json`、`holdout/samples.jsonl`、`holdout/report/`，`sdk/conformance/`，以及文档。
    - 提交信息写成 `feat(data): enroll <Model> from <渠道>`。PR 里写明旧评估组的变化和新模型的识别结果。

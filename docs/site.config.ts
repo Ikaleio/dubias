@@ -21,6 +21,18 @@ export const detectorCard = {
   description: ['Dubious? Even “random” numbers', 'betray a model’s bias.'],
 } as const
 
+/** Pages that no longer exist, with the page that covers their subject now. The build leaves a redirect in their place. */
+export const retiredPages = {
+  'quick-start': 'web',
+  'web/tokenizer': 'principles/tokenizer',
+  'cli/detect': 'cli',
+  'cli/tokenizer': 'cli#tokenizer',
+  'cli/enroll': 'cli/sampling#enroll',
+  'deployment/proxy': 'reference/proxy-api',
+  'development/design': 'development',
+  'development/release': 'development#release',
+} as const
+
 function normalizeBase(value: string) {
   const base = value.replace(/\/+$/, '')
   if (!/^(\/[\w.-]+)*\/docs$/.test(base)) throw new Error(`DOCS_BASE must be an absolute path ending in "/docs", got "${value}".`)

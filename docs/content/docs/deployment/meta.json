@@ -1,5 +1,0 @@
-{
-  "title": "部署",
-  "icon": "Cloud",
-  "pages": ["index", "worker", "proxy"]
-}

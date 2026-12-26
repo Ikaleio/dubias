@@ -1,91 +1,122 @@
 ---
-title: Website
-description: The manual and API sampling modes, the switches in the API configuration, and how to read detection results.
-icon: Globe
+title: Run a test on the website
+description: Enter a base URL and an API key to see which model the API resembles most, or test from a chat window without a key.
 ---
 
-The detection website [lm.ikale.io](https://lm.ikale.io) is a pure frontend app. Challenge generation, feature extraction, and ranking all run in the browser, and the reference bank is served as static files. The website only runs detection and browses the reference bank read-only. It never writes any reply to the reference bank. Your API key is sent only when a request goes out, to the API you enter or to a forwarding proxy, as the connection mode you choose decides; see [Connection](./connection.mdx).
+Open [lm.ikale.io](https://lm.ikale.io/) with the base URL and API key your provider gave you, and you are ready to test. If all you have is a chat window, go to [testing without an API key](#manual).
 
-The browser downloads the model index and detector in parallel and prepares ranking features in the background. You can start detection at any time. If a candidate is still pending, the browser computes its features during that round. When local storage is available, the browser caches features derived from public reference numbers, currently about 73 MB for the entire bank. On later visits it checks the numbers, grouping and algorithm version for each model and recomputes only missing or outdated entries. This cache does not store your replies. Clearing site data makes the next visit rebuild it.
+## With an API key [#api]
 
-"New models", next to the detection page title, lists up to five models added to the library in the last 7 days, by the browser's clock. Each model shows how many days ago it was added; hover to see the date. Models from OpenAI, Anthropic, DeepSeek, Gemini, and GLM come first, and both groups list the most recently added first. The list is hidden when no model was added in that period. It keeps to one line and shows only the leading models that fit. On narrow screens it moves below the title. Click a model name to open its library page. A model's added time is the time recorded on its earliest reference batch.
+<Steps>
+<Step>
 
-## Sampling modes
+### Enter the API details
 
-<Tabs items={['Manual', 'API']}>
-  <Tab value="Manual">
-    The page generates three challenges. Send each challenge to the target model separately (for example, in a new conversation in a chat interface), then paste each answer into its sample box. This mode suits the case where you have a chat interface but no API key. Prompts and replies are not translated, and switching the interface language does not change them.
+Switch from "Manual" to "API" at the top right of the page, then fill in four fields:
 
-    After a successful copy, the button shows a check mark and “Copied” for two seconds. After copying the third prompt, you may be asked about the app and expected model. Both questions are optional. If you choose Codex Direct and a specific model, you can also select the reasoning effort. You can leave it unanswered and paste your reply without losing the first two choices. The requested number count stays visible. Choose “Not an official subscription” to skip the model question. After selecting an app, choose a shortcut or search the local library under “All models”. You can enter terms in any order, such as `astra 6.3`, and use either dots or hyphens in version numbers, as in `opus 5.5` and `opus-5-5`. You can paste your reply immediately, close the questions to see the prompt again, or choose “Don’t show again” for this browser. The questions appear at most once per tab session. Changing prompts discards any answers to the survey. If you choose an app and model and run detection, the site records your choices, up to four candidates, their ranking scores and available confidence values, the outcome, number of accepted replies, and version information for statistics. The event excludes prompt and reply text. Your choices do not affect the ranking or appear on the result card.
-  </Tab>
-  <Tab value="API">
-    After you fill in the API configuration, the page sends requests upstream one at a time or in parallel with the selected protocol, and shows each reply as it is generated. Verification can start automatically after sampling finishes. Each sample is drawn on its own: while one sample is sampling, you can still start, stop, edit, or clear the others. Stop on a sample card ends only that sample; Stop in the action bar ends all of them.
+- **Base URL**: copy it from your provider, for example `https://api.example.com/v1`.
+- **API key**: if you can, create a new key with a very small quota and delete it after the test.
+- **Model**: the model name you normally send. "Fetch model list" lets you pick from the names the API returns.
+- **Protocol**: the one your provider supports. If you are not sure, start with "Chat Completions" and try another if you get an error.
 
-    If sampling fails, the card shows a troubleshooting hint and the HTTP error status when available. Select “View error details” to see the redacted error message, the protocol and any reasoning effort or service tier you chose for that attempt. Some gateways return 503 when no available account supports the requested settings. Check the model and parameters before retrying.
-  </Tab>
-</Tabs>
+By default, your key passes through this site's proxy. If you don't want that, read [how to change the connection](./connection.mdx) first.
 
-Before any reply is filled in, "New prompts" in the action bar replaces all three challenges at once. Once a reply is there, "Start over" replaces the challenges and clears the replies.
+</Step>
+<Step>
 
-## API configuration
+### Click "Start sampling"
 
-| Field | Description |
+The page sends three separate requests. Each one asks the model for 292 to 332 integers and is billed at your API's normal price. If the model thinks before it answers, you pay for those tokens too.
+
+Once a reply has enough numbers, the page stops receiving and marks the sample "Capped". This is normal, and the reply counts in full.
+
+</Step>
+<Step>
+
+### Read the result
+
+The result appears once all three replies are in. Check whether the top name is the model you paid for and whether its confidence is at least 75%. Then use [how to read a result](../results.mdx) to decide what to do next.
+
+To keep a copy, click "Save image". The image has the top five names, their confidence, and the date. It does not contain your base URL or key, so you can share it.
+
+</Step>
+</Steps>
+
+### If a sample fails [#errors]
+
+Click "Resample" under the sample that failed. The other two are kept. "View error details" shows what the API actually returned. These are the common cases:
+
+| Message | What to do |
 | --- | --- |
-| Base URL | Base URL or complete endpoint. An address that ends in a protocol endpoint (such as `/chat/completions`) is used as it is, an address that ends in `/v1` gets the endpoint added, and any other address gets `/v1` and the endpoint added; for an API whose base path is not `/v1`, enter the complete endpoint |
-| Model | The model name in the request. You can type it, or choose Fetch model list to call `GET /models` with the current Base URL and API key, using the selected [Connection](./connection.mdx) setting (OpenAI-compatible APIs; the Messages protocol sends `x-api-key` and `anthropic-version`). Addresses with or without `/v1`, and complete endpoints, are accepted. Results appear in a filterable list; you can still type a name. Failures (for example 401, an empty list, or a browser CORS block on a direct call) are shown under the field |
-| API key | Hidden by default. You can toggle it visible |
-| Reasoning effort | Can be left blank, or set to any `reasoning_effort` value that the upstream supports. If the API returns fields such as `supported_parameters`, `reasoning`, or `supported_reasoning_efforts`, those values are offered as clickable options; otherwise a built-in table maps the model name to common values (for example minimal/low/medium/high for GPT-5 and the o-series, Claude thinking models, or Gemini thinking). The table is for reference only |
-| Protocol | Chat Completions, Responses, Messages, or Gemini API |
-| Service tier | Flex, Default, Fast, or Ultrafast. Default sends no parameter. Messages sends `speed` with the `anthropic-beta: fast-mode-2026-02-01` header; Chat Completions and Responses send `service_tier` |
+| Request rejected; check the API key | The key is wrong or no longer valid. |
+| Model or endpoint not found | Check the model name first, then try another "Protocol". |
+| The upstream returned a web page, not an API response | Part of the path is missing from the base URL. For OpenRouter, it must be `https://openrouter.ai/api/v1`. |
+| Output did not finish | The reply was cut off. Lower "Reasoning effort" and resample. |
+| Too few valid numbers | The model wrote less than 55% of the numbers requested. Read the reply. If the model refused or lectured you, resample once. |
+| The browser could not call the API directly | The API does not accept requests from web pages. See [connection](./connection.mdx#cors). |
+| The Dubias site proxy has rate-limited this request | Wait a minute and try again. |
 
-For Gemini API, enter `https://generativelanguage.googleapis.com/v1beta` as the Base URL and enter a Gemini model ID. Streaming uses `streamGenerateContent`. Turning it off uses `generateContent`. Set a thinking level supported by the model, or a numeric thinking budget for Gemini 2.5. The available service tiers are Default, Flex, and Priority.
+If one reply never arrives, click "Verify 2/3". You get a ranking without confidence.
 
-Switches below the configuration, all on by default except "Tokenizer probe" and "Image mode":
+After you change a setting, click "Start over". If a sample has already succeeded once, "Resample" still uses the settings from that successful request.
 
-- **Streaming**: uses SSE and shows output as it is generated. When off, the page waits for the complete JSON response.
-- **Parallel requests**: sends the three samples at once, and the tokenizer probe four requests at a time. When off, requests go one by one, which takes longer.
-- **Relaxed mode**: streaming sampling stops once it receives the requested count of complete valid integers. A non-streaming reply that exceeds the requested count keeps only the first N. The interface marks both cases as "Capped". When off, the upstream reply must finish naturally and completely.
-- **Verify automatically after sampling**: computes the result automatically once all three samples succeed and no other sample is still sampling.
-- **Tokenizer probe**: off by default. When on, it sends about 12 extra short requests while sampling (at most 22) and identifies the upstream tokenizer. The result is reference information and does not change the ranking. APIs billed per request bill these requests. See [Tokenizer probe](./tokenizer.mdx).
-- **Image mode**: off by default. When on, each prompt is sent as a PNG, and the only text in the request is a generic instruction drawn at random from several languages (such as “Follow the instructions in the image.”), so none of the prompt keywords appear. The width, font size, line spacing, margins, and shades change with every image. The model must accept image input. The reference bank was sampled with text prompts, so image mode results may deviate from text mode. The tokenizer probe still sends text.
+## With only a chat window [#manual]
 
-Below the switches is "Connection": Auto, Direct, This site's proxy (the default), or Own Worker. It decides whether the browser calls the API directly or sends requests through a proxy; see [Connection](./connection.mdx).
+<Steps>
+<Step>
 
-**Help improve model fingerprint statistics** is on by default for public API hostnames when you select "Auto" or "This site’s proxy". The browser computes a salted SHA-256 hash of the registrable domain only. For example, `api.example.co.uk` and `chat.example.co.uk` both count under `example.co.uk`. It sends this hash, the requested model, the reasoning effort requested during sampling, and detection statistics including the top four candidates, their ranking scores and available confidence values to our self-hosted Rybbit. The salt is public and fixed, so a known domain can be matched. Effort is recorded as a standard level or category. Custom text and exact token budgets stay out of analytics. These events exclude the raw address, key and replies. The proxy still needs the target address and key to forward requests.
+### Copy the prompts
 
-In Auto mode, the switch remains available. Direct requests do not send detection events. If the check falls back to this site’s proxy, the switch controls whether results are counted. Direct mode, Own Worker, IP addresses and recognized local addresses disable API detection statistics. Turning the switch off yourself also stops manual surveys and their detection events. This browser preference applies across profiles and stays out of exported files. Page views and sponsor events use separate counters.
+Stay in "Manual" mode, which is the default. The page shows three prompts. Send each one, unchanged, in a new conversation. The prompt language is random, and you don't need to understand or translate it.
 
-The configuration and the key are saved automatically in the browser's localStorage and are restored after a reload or when you reopen the page. The profile menu supports several profiles, which you can rename, create, duplicate, and delete. "Save" only confirms the current configuration in the browser. "Export" and "Load" move a configuration between a file and the browser. An exported file contains your API key in plain text, so do not send it to anyone or upload it to cloud storage. "Connection" is a browser-level setting and does not belong to any profile.
+If the chat app has tools such as code execution or web search, turn them off first. A reply generated by a program is useless for this test.
 
-## Reading results [#reading-results]
+</Step>
+<Step>
 
-If all three answers are valid, the result area lists the candidates of the reference bank in ranking order, with one confidence value per row. The confidence is a relative probability within the reference bank: all candidates total 100%, and models outside the bank are not included. When the calibration does not match the detector, the page shows only the ranking, without confidence.
+### Paste the replies
 
-The ranking and the confidence come from the number fingerprint alone. In API mode, the result of the [tokenizer probe](./tokenizer.mdx) appears separately as reference information in the fourth entry of the sample strip and in the tokenizer details. The result does not wait for the probe, which keeps running beside it.
+When the model finishes, paste its whole reply into the "Reply" box of the same sample. The three prompts ask for different numbers of integers, so don't mix them up. Don't sort, deduplicate, or edit the numbers. A sentence before or after them does no harm.
 
-If the confidence of the top candidate is below 75%, the page shows a low-confidence warning. If only one or two answers are valid, the page shows only the ranking, without confidence.
+</Step>
+<Step>
 
-The detector withholds ranking and confidence when all three sequence measures exceed their limits. Replies with weak adjacent-pair signals can still be ranked if they rarely repeat similar values within three positions. See the [language-model reply check](../principles/ranking.mdx#sequence-check).
+### Click "Verify"
 
-If the smallest valid number of a sample is 200 or more, the page marks its distribution as abnormal and the result as unreliable. The prompt causes this distribution, so resampling with the same prompt repeats it. In API mode, "New prompt and resample" generates new challenges for these samples and samples them again at once with the original settings; in manual mode, "New prompt" only replaces the prompts and clears the matching answers. The other samples stay as they are. This warning plays no part in scoring.
+Click "Verify" when all three replies are in. One or two replies also give a ranking, but no confidence. Then read [how to read a result](../results.mdx).
 
-<Callout type="warn" title="A ranking is not proof of identity">
-  A model outside the bank still gets a "closest" candidate. A result with the same name as the claimed model is supporting evidence, but it cannot prove identity on its own. A result naming another model does not directly prove that the model was substituted, because the fingerprints of some models are naturally close. This site cannot reliably detect intermittent model substitution. See also the [disclaimer](../disclaimer.mdx).
+</Step>
+</Steps>
+
+## Settings [#settings]
+
+For a first test, the four fields above are enough. Come back here when you need one of the others.
+
+| Setting | Default | When to change it |
+| --- | --- | --- |
+| Base URL | `https://openrouter.ai/api/v1` | If you enter the root address, the page adds a path such as `/v1/chat/completions`. If the address ends in `/v1`, it adds only the rest. If the API path has no `/v1`, for example it ends in `/v4`, enter the complete request URL, such as `https://api.example.com/v4/chat/completions`. For the Gemini API, end it with `/v1beta`. |
+| Protocol | Chat Completions | Choose from Chat Completions, Responses, Messages, and Gemini API. Use the one you normally call this API with. |
+| Reasoning effort | Empty, not sent | Enter a low level if the model thinks for too long, costs too much, or never finishes. For Gemini 2.5 you can enter a number as the thinking budget. |
+| Service tier | Default, not sent | Change it only to test a specific tier. The options are Flex, Fast, and Ultrafast, or Flex and Priority for Gemini. Prices may differ between tiers. |
+| Custom headers | Empty | Use it if the API requires certain headers. Enter one Name: Value per line, up to 16 headers and 8 KiB in total. The key cannot go here. A custom User-Agent must go through a proxy and does not work with "Direct". |
+| Streaming | On | Turn it off if the API does not support streaming or you see "Malformed streaming data". |
+| Parallel requests | On | Turn it off if the API limits concurrency and three requests at once return 429. |
+| Relaxed mode | On | When off, the model has to finish its reply on its own, and the page does not stop at the target count. You rarely need to turn it off. |
+| Verify automatically after sampling | On | Turn it off if you want to look at the three replies before the result is calculated. |
+| Tokenizer probe | Off | Turn it on for one more clue. It usually sends about 12 extra short requests, and at most 22, so watch the cost if your API bills per request. See [tokenizer probe](../principles/tokenizer.mdx). |
+| Image mode | Off | Turn it on if you suspect the relay recognizes test prompts and sends only those to the real model. The model must accept images. The reference library was collected with text prompts, so image results deviate. Run the official API in image mode too and compare. |
+| Connection | This site's proxy | See [connection](./connection.mdx). It applies to all profiles. |
+
+With the Messages protocol, a reply is limited to 8192 tokens, including thinking. At a high reasoning effort, the model may run out before it finishes the numbers.
+
+## Where your settings are stored [#profiles]
+
+Everything you enter, including the key, is saved in this browser right away, even if you never click "Save". If you test on someone else's computer, clear the key and the custom headers when you are done.
+
+If you test several APIs regularly, create a profile for each one in the menu on the left of "API configuration". Switching profiles clears the current replies and result.
+
+"Export" saves the current profile as a JSON file. On another computer, "Load" reads it back.
+
+<Callout type="warn" title="The exported file contains your key">
+The key and custom headers are stored in plain text. Before you send the file to anyone, open it and remove them.
 </Callout>
-
-## Reference effort
-
-The detector ranks candidate models. It cannot determine which reasoning effort produced a reply. Select the top candidate’s name to see the effort settings used to collect its reference replies in the library. Ranking uses all enrolled levels for each identity. The effort setting in API mode only controls outgoing requests.
-
-The library lists each identity once. If it has several effort levels, select a level on the detail page to see its replies and counts. The original challenge numbers stay in place. A per-challenge override takes precedence over the batch setting. “Default” means no explicit effort was sent. “Not recorded” marks missing historical metadata. Multiple request models can share a fingerprint identity. The reply headers then show the requested model as well.
-
-## Export
-
-- **PNG image**: generated in a browser Canvas at twice the pixel density. It contains the site name, the date, the top candidate, the top five entries, the number of valid samples, and a note on the limitations, in the current language and theme. It does not contain the API key, the Base URL, the model ID you entered, or the reply text.
-- **JSON**: the candidate list and the confidence values; once the probe has ended, also the tokenizer probe report (the verdict, the check against the model you entered, and the count of every request). It contains neither the API address nor the API key.
-- **Library page**: browse reference replies by model, each with its original prompt. You can search, filter by family and reasoning effort, and export to JSONL. Keys and authorization fields are removed before export. The model list shows the most recently updated models first; a model's update time is the record time of its newest reference batch. You can also sort by sample count or name.
-
-## Related pages
-
-- [Tokenizer probe](./tokenizer.mdx): how API detection identifies the upstream tokenizer, and how to read the result.
-- [Connection](./connection.mdx): where each of the four connection modes sends requests, and how Auto decides between a direct call and this site's proxy.

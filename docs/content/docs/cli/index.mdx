@@ -1,68 +1,260 @@
 ---
-title: 命令行
-description: fpd 的运行方式、子命令、环境变量与更新提示。
-icon: Terminal
+title: 在终端里检测
+description: 用一条命令测出接口背后是哪个模型，以及连测几轮、批量检测、保存报告和写进脚本的方法。
 ---
 
-`fpd` 用 Ink 提供实时终端界面，负责检测（可选分词器探测）、参考采样和入库。发布包 `lmfpd` 可以在 Node.js 22+ 或 Bun 1.5.0+ 上运行，自带检测算法、参考库和检测参数，不需要检出仓库。安装后的可执行文件名为 `fpd`；支持的终端会把检测标题中的 `lm.ikale.io` 显示为可点击的链接。
+电脑上有 Node.js 22 或更新的版本，就可以直接测，不用安装别的东西。先把 Key 放进环境变量，再把下面的接口地址和模型名换成你自己的：
 
-## 子命令
+```sh tab="macOS / Linux"
+export API_KEY="你的 Key"
+npx lmfpd@latest -b https://api.example.com/v1 -m claude-opus-5.6 -a message
+```
+
+```powershell tab="Windows PowerShell"
+$env:API_KEY = "你的 Key"
+npx lmfpd@latest -b https://api.example.com/v1 -m claude-opus-5.6 -a message
+```
+
+`-a` 是接口协议，要和卖家说明里写的一致，填错了通常会报 404：
+
+| 卖家说明里写的 | 填什么 | 实际请求的路径 |
+| --- | --- | --- |
+| Chat Completions，或「兼容 OpenAI」 | `-a cc` | `/chat/completions` |
+| Responses，Codex 用的接口 | 不用填 | `/responses` |
+| Messages，或「兼容 Anthropic」「Claude Code」 | `-a message` | `/messages` |
+| Gemini | `-a gemini` | `/models/模型名:streamGenerateContent` |
+
+命令会同时发出三个请求，每个请求让模型写三百来个数字。请求从你的电脑直接发给接口，Key 不经过别人。写完以后，屏幕上是这样：
 
 ```text
-fpd [detect] [options]        检测（默认命令）
-fpd models [options]          用当前接口的 GET /models 列出可用模型
-fpd tokenizer [options]       独立探测分词器并查看请求计数
-fpd sample [options]          采集一个可移植的参考批次
-fpd enroll DIR [options]      校验批次并写入参考库
-fpd retrain --data-dir DIR    离线重训排名器与置信度校准
+ ● Finished · round 1/1                                                7.9s
+ First byte 120s · no deadline after SSE starts
+
+ #1   ✓ Complete  ━━━━━━━━━━━━   296/298       TTFT 1.0s · 158 tok/s · 6.7s
+ #2   ✓ Capped    ━━━━━━━━━━━━   308/308       TTFT 1.2s · 151 tok/s · 7.1s
+ #3   ✓ Capped    ━━━━━━━━━━━━   312/312       TTFT 1.3s · 140 tok/s · 7.7s
+
+ LEADING CANDIDATES
+ #   Model                                                Score  Confidence
+ 1   claude-opus-5.6                                      5.398      100.0%
+ 2   claude-fable-5.2                                     1.998        0.0%
+ 3   glm-5.4                                              1.158        0.0%
 ```
 
-<Cards>
-  <Card title="检测" href="./detect.mdx">随机挑战、多轮检测、保存与离线重新计算。</Card>
-  <Card title="分词器探测" href="./tokenizer.mdx">用 `fpd tokenizer` 独立探测，或加上 `--tokenizer` 随检测运行；支持 JSON 和离线重读。</Card>
-  <Card title="采样与续采" href="./sampling.mdx">维护参考库用：用 36 道固定挑战采集参考批次。</Card>
-  <Card title="贡献样本" href="./attested-sampling.mdx">参考库里缺你能用的模型？在自己的 GitHub 仓库里跑一次采样，把链接发给我们。</Card>
-  <Card title="入库与重训" href="./enroll.mdx">维护参考库用：校验批次、写入参考库，再离线重训排名器与置信度校准。</Card>
-</Cards>
+上半部分是三条回答的进度，`296/298` 表示要 298 个数、读到了 296 个。`Complete` 和 `Capped` 都是有效回答，`Capped` 只是模型写多了，多出来的没有算进去。
 
-`fpd models -b URL -k KEY` 请求 `GET /models` 列出当前密钥下的可用模型，不需要 `-m`。Messages 协议（`-a message`）使用 `x-api-key` 和 `anthropic-version`。若接口返回了推理强度相关字段则原样显示，否则按模型名称对照常见值，并在文本输出中标为 `inferred`。`--json` 把完整列表打到 stdout。`fpd models --help` 查看参数。
+下半部分是最像的几个模型，看第一行的 `Model` 和 `Confidence`。名字对不上，或者置信度低于 75% 时该怎么办，见[结果怎么看](../results.mdx)。
 
-## 运行方式
+## 某条回答失败了
 
-```sh tab="npm"
-npx lmfpd@latest [command] [options]
-```
+回答写得太少、被模型拒绝或者请求出错时，命令会隔一秒用同一道题再问一次，所以一轮最多发 6 个请求。还是不行，这条就显示 `Failed`，下面写着原因。剩下的回答仍然会排名，但 `Confidence` 一栏是 `—`，重新跑一次命令再看。
 
-```sh tab="Bun"
-bunx --bun lmfpd@latest [command] [options]
-```
+常见的几种原因：
 
-```sh tab="仓库内"
-bun install --frozen-lockfile
-bun run fpd [command] [options]
-```
+| 屏幕上的提示 | 怎么办 |
+| --- | --- |
+| `HTTP 401` | 检查 Key 有没有复制完整。 |
+| `HTTP 404` | 检查 `-a` 和模型名。用下面的 `models` 命令可以看接口有哪些模型。 |
+| `Timed out after 120s waiting for the first SSE byte.` | 模型思考太久，加 `--timeout 300`，或者用 `-e low` 降低推理强度。 |
+| `Too few valid numbers` | 模型没写完或没照做，重跑一次；总是这样就换一个推理强度。 |
+| `The endpoint in --baseurl does not match --api.` | 地址末尾的协议路径和 `-a` 不一致，改其中一个。 |
 
-运行器会在需要时下载包。下文示例使用 `npx`；使用 Bun 时，把 `npx lmfpd@latest` 换成 `bunx --bun lmfpd@latest`。每个子命令都支持 `--help`，帮助页按类别分组列出参数和示例，并适配窄终端和纯文本输出。
-
-`fpd --help` 集中列出数字指纹检测和独立分词器探测的完整参数、默认值与示例。`fpd tokenizer --help` 显示同一份主帮助。两种命令的并发范围和超时规则分别标明，连接参数和输出参数共用。
-
-## 环境变量
-
-连接参数可以来自环境变量，命令行参数优先：
+不确定模型名怎么写时，先列出来看看。这条命令不会让模型生成内容：
 
 ```sh
-export API_KEY=sk-xxx
-export MODEL=gpt-5.6-sol
-export BASE_URL=https://openrouter.ai/api/v1
-npx lmfpd@latest -p 3 -n 5
+npx lmfpd@latest models -b https://api.example.com/v1
 ```
 
-凭据不会出现在界面或保存的结果中。`--base-url` 与 `--api-key` 是 `-b`、`-k` 的别名。
+用 `message` 或 `gemini` 协议的接口，这里也要带上 `-a`。
 
-## 更新提示
+## 连测几轮
 
-发布版在交互式检测时于后台检查更新：同时查询 npm、[npmmirror](https://github.com/cnpm/cnpm) 和腾讯云镜像，共用三秒时限，取检测结束前返回的最高有效版本。请求不含模型凭据、提示词或结果。检查从不延迟检测或退出；检测结束时已经知道新版本，界面在结果下方显示一条提示，否则静默取消。
+`-n 5` 连测 5 轮，每轮换三道新题。怀疑卖家只替换一部分请求时用它：
 
-提示中的命令跟随检测到的安装方式：Bun、npm、pnpm 或 Yarn，全局安装与项目安装分别给出对应命令；临时运行器给出固定到新版本的 `bunx`、`npx`、`pnpm dlx` 或 `yarn dlx` 命令，避免命中缓存的 `latest`。CLI 只建议命令，从不自动安装。
+```sh
+npx lmfpd@latest -b https://api.example.com/v1 -m gpt-6-astra -n 5 --output report.json
+```
 
-检查结果缓存在系统缓存目录的 `lmfpd/update.json` 中：任一来源成功时缓存六小时，全部失败时一小时后重试。从源码运行、预发布版本、帮助、离线分析、JSON 输出、重定向输出和 CI 都跳过检查。用 `--no-update-check`、`FPD_NO_UPDATE_CHECK=1` 或 `NO_UPDATE_NOTIFIER=1` 可以关闭。
+一共 15 个请求，失败重试另算。最后会列出每一轮的第一名，`Most frequent` 一行写着哪个名字出现得最多。屏幕上只留最近几轮，要看全部就像上面那样加 `--output`。
+
+中途按 `q` 或 Ctrl+C 可以停，已经测完的轮次会保留。
+
+## 一次测几个模型
+
+模型名用逗号隔开，会一个接一个地测：
+
+```sh
+npx lmfpd@latest -b https://api.example.com/v1 -m gpt-6.2-sol,gpt-6-astra
+```
+
+每个模型都要发三个请求。它们共用同一个 `-a` 和 `-e`，协议不同的模型要分开测。
+
+## 保存报告，以后再算 [#report]
+
+`--output report.json` 会把题目、模型的原始回答和排名都存下来。报告里没有 Key，但是有接口地址，也就是 `request.baseUrl`。不想让别人知道你在用哪家时，发出去之前把它删掉。
+
+参考库更新以后，可以用新库把旧回答重新算一遍，不会再请求接口：
+
+```sh
+npx lmfpd@latest --input report.json
+```
+
+同时测几个模型时，报告里是一个 `results` 数组，要先取出其中一个再重算：
+
+```sh
+jq '.results[0]' report.json > first.json
+npx lmfpd@latest --input first.json
+```
+
+回答是你从别的地方拿到的，也可以自己写成 JSON 来算。`text` 是模型的原文，`expected_count` 是当时要求它写多少个数，放一到三条：
+
+```json
+[
+  { "text": "137, 42, 288, 91, 203", "expected_count": 300 }
+]
+```
+
+## 放进脚本
+
+加上 `--json`，标准输出里就只有报告，格式和 `--output` 存下来的一样：
+
+```sh
+export API_KEY="你的 Key"
+npx lmfpd@latest -b https://api.example.com/v1 -m gpt-6-astra --json > report.json
+echo "退出码：$?"
+jq -r '.analysis | "\(.prediction) \(.probability)"' report.json
+```
+
+脚本里通常用到这几个字段：
+
+| 字段 | 内容 |
+| --- | --- |
+| `analysis.prediction` | 第一名在参考库里的名字。没有排名时为空，或者整个 `analysis` 都没有。 |
+| `analysis.probability` | 第一名的置信度，0 到 1；有效回答不足三条时是 `null`。 |
+| `analysis.results` | 完整排名，每项有 `model`、`score` 和 `probability`。 |
+| `rounds` | 每一轮的题目、回答和排名。用了 `-n` 时，从 `rounds[].analysis` 里取结果，顶层没有 `analysis`。 |
+| `rounds[].samples[].responseModel` | 接口自己报的模型名。 |
+| `results` | 同时测几个模型时才有，每个模型一份上面这样的报告。 |
+
+只要这一轮给出了排名，退出码就是 0，哪怕只有一条有效回答。所以脚本里还要判断 `probability` 是不是 `null`。想让这种情况直接算失败，加 `--strict`。
+
+## 退出码 [#exit-codes]
+
+| 退出码 | 检测 | `fpd tokenizer` |
+| --- | --- | --- |
+| `0` | 每一轮都有排名。 | 得出了结论，而且请求都成功。 |
+| `1` | 至少一轮没有排名，或者参数、文件有问题。 | 有请求失败、没有结论，或者参数、文件有问题。 |
+| `130` | 按 `q` 或 Ctrl+C 取消。 | 同左，已收到的计数会写进报告。 |
+| `143` | 收到 SIGTERM。 | 同左。 |
+
+第一名和你填的模型名不一样时，退出码也是 0。要在脚本里比较，请用 `analysis.prediction`。`sample` 和 `enroll` 的退出码见[建自己的参考库](./sampling.mdx#options)。
+
+## 用本机的 Codex CLI 测 [#codex-cli]
+
+想知道 ChatGPT 订阅里的 Codex 实际给了你哪个模型，或者想拿自己的订阅和中转对比，先装好 Codex CLI 并登录，再运行：
+
+```sh
+npx lmfpd@latest --codex-cli -m gpt-6.2-sol -e low
+```
+
+每道题会启动一次 `codex exec`，用掉的是你的订阅额度，不需要 Key 和接口地址。它在临时的空目录里以只读方式运行，不会改动你的文件。
+
+`--timeout` 在这里限制整个 `codex exec` 的时间，默认 120 秒。用 `high` 以上的推理强度时，建议加到 `--timeout 600`。
+
+Windows 上要写明 `codex.exe` 的位置，npm 装出来的 `codex.cmd` 不能用：
+
+```powershell
+npx lmfpd@latest --codex-cli-path C:\path\to\codex.exe -m gpt-6.2-sol
+```
+
+这种方式只能搭配模型、推理强度、轮数和输出相关的参数，不能和 `-a`、`-t`、`-ns`、`--image`、`--tokenizer`、`--input` 一起用。
+
+## 把题目画成图片
+
+中转可以根据提示词里的关键词认出检测，专门把这几个请求转给真模型。怀疑有这种情况时，用 `--image` 把题目画成 PNG 再发，请求的文字里只剩一句通用说明：
+
+```sh
+npx lmfpd@latest -b https://api.example.com/v1 -m claude-opus-5.6 -a message --image
+```
+
+模型要能看图。参考库是用文字题目采的，所以先用文字测一次，再用图片测一次，两次的第一名不同时值得追查。
+
+## 加测分词器 [#tokenizer]
+
+`--tokenizer` 会在检测的同时查出接口用的是哪一种分词器，再和你填的模型名核对：
+
+```sh
+npx lmfpd@latest -b https://api.example.com/v1 -m gpt-6-astra --tokenizer
+```
+
+通常多发 12 个左右的短请求，最多 22 个。接口按次计费时，每个都要算钱。
+
+结果在 `TOKENIZER PROBE` 下面。写着 `match` 时，以上面的排名为准；写着 `no match` 时值得追查，先看[怎么判断](../principles/tokenizer.mdx)。接口不返回输入 token 数时，这里不会有结果。
+
+只想查分词器，不想测数字，用单独的命令：
+
+```sh
+npx lmfpd@latest tokenizer -b https://api.example.com/v1 -m gpt-6-astra --output tokenizer.json
+```
+
+存下来的计数以后可以离线重算，`-m` 可以换成另一个模型名来核对：
+
+```sh
+npx lmfpd@latest tokenizer --input tokenizer.json -m gpt-5
+```
+
+## 全部参数 [#options]
+
+命令行里写的参数优先于环境变量。经常用的话，可以用 `npm install -g lmfpd` 装到本机，以后把 `npx lmfpd@latest` 换成 `fpd`。用 Bun 时写 `bunx --bun lmfpd@latest`，需要 Bun 1.5.0 或更新的版本。
+
+### 连接
+
+检测和 `fpd tokenizer` 都能用，两个 Codex 参数除外。
+
+| 参数 | 默认值 | 作用 |
+| --- | --- | --- |
+| `-b`, `--baseurl` | 环境变量 `BASE_URL` | 接口地址，可以是 `https://api.example.com/v1`，也可以是完整的请求地址。只写域名时自动补 `/v1`，Gemini 补 `/v1beta`。也可以写成 `--base-url`。 |
+| `-k`, `--apikey` | 环境变量 `API_KEY` | API Key。写在命令里会留在终端历史中，建议用环境变量。也可以写成 `--api-key`。 |
+| `-m`, `--model` | 环境变量 `MODEL` | 要测的模型名。用逗号隔开或重复写 `-m` 可以测多个，`fpd tokenizer` 一次只能测一个。 |
+| `-a`, `--api` | `responses` | 接口协议：`responses`、`chatcompletion`、`message` 或 `gemini`。可以只写开头几个字母，`chatcompletion` 也可以写 `cc`。 |
+| `-e`, `--effort` | 不发送 | 推理强度，例如 `none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`，也可以写接口自己的取值。 |
+| `-t`, `--service-tier` | `default` | 服务档位：`flex`、`default`、`fast` 或 `ultrafast`。可以写开头几个字母，或用别名 `slow`、`standard`、`priority`、`f`、`uf`。快的档位通常更贵，Gemini 没有 `ultrafast`。 |
+| `-ns`, `--no-stream` | 关 | 不用流式输出，等整个回答写完再返回。 |
+| `--codex-cli` | 关 | 用本机的 Codex CLI 取样。 |
+| `--codex-cli-path` | 环境变量 `CODEX_CLI`，否则为 `codex` | Codex 可执行文件的位置，写了它就等于开启 `--codex-cli`。 |
+
+### 检测
+
+| 参数 | 默认值 | 作用 |
+| --- | --- | --- |
+| `--count` | `3` | 每轮几道题，1 到 3。少于 3 时没有置信度。 |
+| `-p`, `--parallel` | `3` | 每轮同时发几个请求，1 到 3。接口限制并发时改成 1。 |
+| `-n`, `--repeat` | `1` | 连测几轮，一轮结束后才开始下一轮。 |
+| `-r`, `--retries` | `1` | 每道题无效时最多再问几次，`0` 表示不重试。 |
+| `-s`, `--strict` | 关 | 三条都完整有效才排名，写多了也不截断。只能和 `--count 3` 一起用。 |
+| `--timeout` | `120` | 每次请求最多等几秒。流式输出只限制第一个字节，加了 `-ns` 时限制整个回答。 |
+| `--image` | 关 | 把题目画成图片发送。 |
+| `--tokenizer` | 关 | 同时探测分词器。 |
+| `--challenges` | 每轮随机出题 | 每轮都用这个 JSON 文件里的题。文件是一个数组，题数和 `--count` 相同，每题有 `id`、`prompt` 和 `expected_count`。 |
+| `--bank` | 自带的参考库 | 用[自己的参考库](./sampling.mdx)，填 `unified_bank.json` 的路径，同一目录里要有 `shared_detector.bin`。 |
+| `--no-update-check` | 会检查 | 不检查新版本。也可以设置环境变量 `FPD_NO_UPDATE_CHECK=1`。 |
+
+### 分词器
+
+`--max-probes` 和 `--tokenizer-bank` 也能和检测命令的 `--tokenizer` 一起用。
+
+| 参数 | 默认值 | 作用 |
+| --- | --- | --- |
+| `--max-probes` | `20` | 最多发几段探测文本，4 到 60，另外固定有两次基准请求。 |
+| `--tokenizer-bank` | 自带的数据 | 换用自己的分词器数据文件。 |
+| `-p`, `--parallel` | `4` | 只用于 `fpd tokenizer`：同时发几个请求，1 到 4。 |
+| `--timeout` | `90` | 只用于 `fpd tokenizer`：每个请求最多等几秒。 |
+
+### 输入和输出
+
+| 参数 | 作用 |
+| --- | --- |
+| `--input` | 重新计算保存过的回答或分词器计数，不请求接口。不能和 `--repeat`、`--challenges`、`--count`、`--retries`、`--image`、`--tokenizer`、`--max-probes` 一起用。 |
+| `--output` | 把报告存成 JSON 文件，同名文件会被覆盖。 |
+| `--json` | 把报告写到标准输出，不显示界面。 |
+| `-h`, `--help` | 显示帮助。`models`、`sample`、`enroll` 和 `retrain` 各有自己的帮助。 |

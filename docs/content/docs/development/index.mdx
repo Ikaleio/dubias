@@ -1,93 +1,178 @@
 ---
-title: 项目结构
-description: Bun workspace 中各目录的职责、共享算法模块，以及修改代码时要遵守的约定。
-icon: Code
+title: 参与开发
+description: 把项目跑起来，找到要改的文件，提交前做完检查，以及各个包怎么发布。
 ---
 
-```files
-.
-├── cli/
-├── web/
-├── shared/
-├── sdk/
-├── data/
-├── docs/
-├── offline/
-├── worker/
-├── api/
-├── package.json
-└── wrangler.jsonc
+代码都在 [Ikaleio/dubias](https://github.com/Ikaleio/dubias) 一个仓库里。只想给参考库加一个模型的话，不用改代码，看[帮忙补样本](../cli/attested-sampling.mdx)。
+
+## 跑起来
+
+先装 [Bun](https://bun.com) 1.5，然后：
+
+```sh
+git clone https://github.com/Ikaleio/dubias.git
+cd dubias
+bun install
+bun run dev
 ```
 
-| 目录 | 职责 |
+打开 `http://127.0.0.1:5173` 就是检测页，改代码后自动刷新。本机的网页自带转发代理，「本站代理」可以直接用。
+
+其他部分这样运行：
+
+| 命令 | 做什么 |
 | --- | --- |
-| `cli/` | 命令行 `fpd`（Bun + Ink），发布为 npm 包 `lmfpd` |
-| `web/` | 检测网站与只读参考库（React、shadcn/ui、Tailwind CSS） |
-| `shared/` | 网页、CLI 与 TypeScript SDK 共用的挑战、解析、评分、在线采样与分词器探测算法 |
-| `sdk/` | TypeScript、Rust、Go 与 Python SDK，以及四种语言共用的一致性测试数据，见 [SDK](../sdk/index.mdx) |
-| `data/` | 参考数据、派生库、冻结检测器、固定挑战与分词器库，见[数据文件](../reference/data.mdx) |
-| `docs/` | 本文档（Fumadocs + React Router，全部页面预渲染） |
-| `offline/` | 离线重训与校准（TypeScript，在 Node 或 Bun 工作线程中运行） |
-| `worker/` | 单文件 Cloudflare Worker API 代理，也供同源代理入口复用 |
-| `api/` | Vercel、Cloudflare Pages 和代理 Worker 共用的同源入口 |
+| `bun run dev:docs` | 预览文档，打开终端里显示的地址，再加上 `/docs` |
+| `bun run fpd --help` | 运行仓库里的命令行工具 |
+| `bun run dev:worker` | 在 `http://127.0.0.1:8787` 运行转发 Worker，把这个地址填进网页的「Worker 地址」就能调试 |
 
-## 共享算法 [#shared]
+## 改什么去哪里
 
-`shared/` 不依赖 React、浏览器存储或外层研究目录：
-
-| 模块 | 职责 |
+| 目录 | 内容 |
 | --- | --- |
-| `challenge-browser.js` | 检测挑战生成 |
-| `completion-request.ts`、`completion.ts`、`detection.ts` | 请求体、响应解析和网页的检测流程 |
-| `detect-request.ts`、`detect-run.ts` | CLI 与 TypeScript SDK 的在线检测：请求地址、单次采样和整轮评分 |
-| `cache-dir.ts` | `lmfpd` 缓存目录：CLI 的更新检查和 SDK 的参考数据都放在这里 |
-| `fingerprint-core.js` | 数字特征与基础评分 |
-| `shared-detector.ts` | 冻结的排名器和置信度校准 |
-| `detector-codec.ts` | 编码和解码二进制检测器文件 `shared_detector.bin`；CLI、网站和评估器共用 |
-| `sample-distribution.ts` | 标记最小有效数字不低于 200 的异常样本；只用于界面提示，不参与评分 |
-| `palette.ts` | 指纹色图：把一组回答经冻结投影映射成 12×12 格的颜色；只用于展示，不参与评分。参数 `data/fingerprint_palette.json` 由 `bun offline/palette.ts` 拟合一次后冻结 |
-| `builder.ts` | 从参考样本离线建库；拒绝带评估标记的样本 |
-| `tokenizer-bank.ts`、`tokenizer-usage.ts` | 分词器库的类型与校验，以及从 JSON 或 SSE 响应读取用量 |
-| `tokenizer-posterior.ts`、`tokenizer-probe.ts` | 分词器的后验概率、测试文本选择与探测流程 |
-| `privacy.ts`、`types.ts` | 脱敏与公共类型 |
+| `web/` | 检测页和样本库页面 |
+| `cli/` | 命令行工具，包括采样、入库和重训 |
+| `shared/` | 网页、命令行和 SDK 共用的代码 |
+| `sdk/` | 四种语言的 SDK |
+| `worker/` | 转发代理 |
+| `api/` | 本站代理多加的限制和限速 |
+| `docs/` | 你正在看的文档 |
+| `data/` | 参考数据和训练好的检测器 |
+| `offline/` | 训练检测器的代码 |
+| `holdout/` | 评估识别效果用的题目和回答 |
 
-正式数据和冻结参数位于 `data/`。网页只调用检测模块，不打包建库入口。
+界面文字在 `web/src/i18n/`，每种语言一个文件，中文和英文都在 `messages.ts` 里。改界面前先看 `web/design.md`。
 
-## 检测网站
+文档在 `docs/content/docs/`，每页有中文 `页面.mdx` 和英文 `页面.en.mdx`，要一起改。`reference/proxy-api/` 下的 `checkProxy.mdx` 和 `relayRequest.mdx` 是生成的，要改 `worker/openapi.json`，再运行 `bun run --cwd docs openapi`。
 
-`web/src/` 包含检测页面、只读样本库与界面文案（简体中文、繁体中文、英文、日文、法文、俄文）。路由使用 React Router 的 HashRouter；界面使用 shadcn/ui（Base UI）、Tailwind CSS v4 和 Framer Motion。[设计规范](./design.mdx)定义视觉原语和交互约束，颜色与品牌字体在 `web/src/tokens.css` 中，本文档也使用同一个文件。
+### 共用代码 [#shared]
 
-- `src/i18n/messages.ts` 包含简体中文与英文文案，并定义所有语言共用的 `Messages` 类型；其余语言的文案分别放在 `zh-hant.ts`、`ja.ts`、`fr.ts` 和 `ru.ts` 中。`src/i18n/index.tsx` 的 `LOCALES` 列出可选语言，并提供语言偏好、插值及日期和数字格式化。新增或修改文案时，请同步更新所有语言。切换语言不会改动检测提示词或用户的回复。简体和繁体中文界面都链接到中文文档，其他语言的界面链接到英文文档。
-- 网站没有入库功能，也不合并或重建参考数据。
-- 界面和文档站按需加载 Twemoji Country Flags 字体，覆盖国旗字符，补齐 Windows 浏览器的国旗显示。字体优先从 jsDelivr 加载固定版本 `country-flag-emoji-polyfill@0.1.10`，加载失败时回退到站内副本。原始项目为 [Twemoji](https://github.com/twitter/twemoji)，字体图案按 CC BY 4.0 分发，完整许可随站点放在 `fonts/twemoji-country-flags-LICENSE.txt`。
-- 构建前的 `scripts/sync-data.ts` 校验并脱敏正式数据，把参考库、派生库与检测器压缩成 zstd 静态分段，并生成数据清单。
-- 生产构建按 `telemetry.json` 加载自托管的 Rybbit 脚本。API 检测统计开启时，每次符合条件的检测发送 `detect`，记录请求的模型 `model`、排名第一的模型 `top` 和结果 `outcome`。检测结果与请求模型匹配并达到置信阈值时，另发带 `model` 的 `detect-genuine`。两种事件都带有 `detector_version`（本次评分使用的 `model_version.base_sha256`）和 `web_commit`（网页构建的短提交号）。字段无法取得时记为 `unknown`。按相同的请求模型和版本分组，用 `detect-genuine` 次数除以 `detect` 次数可得高置信匹配率。
-- 两种 API 事件都要求所有采纳的回复经本站代理取得，且完整主机名和请求模型分别一致。同一主域名下的不同子域名也不能混用。手动编辑、来源缺失、无法提取主域名或计算哈希时，跳过这两种事件。取样与发送时都会检查开关。
-- 上报时，浏览器按公共后缀列表的 ICANN 部分提取可注册域名，忽略私有后缀。例如，`api.example.co.uk` 归入 `example.co.uk`，`a.workers.dev` 归入 `workers.dev`。两种事件都带有 `api_host_scope=icann_domain` 和 `api_host_hash`。哈希为固定前缀 `dubias:api-host:v1:` 与可注册域名拼接后按 UTF-8 编码计算的 SHA-256，以小写十六进制表示。旧事件若只有哈希而没有范围标记，哈希对应完整主机名，按主域名去重时应排除。
-- 手动模式下，每组第三条提示词首次复制成功时有 10% 概率展示选填问题，展示记为 `manual-poll-view`。选完两项并运行检测后才发 `detect-manual`，其中 `source` 为自报来源（`codex`、`claude_code`、`antigravity`、`grokbot` 或 `other`），`model` 为预期模型（不确定时记为 `unknown`），另带 `top` 和 `outcome`。选“不是官方订阅”会直接收起问题，不记录该选择。自报来源不能验证订阅身份。手动事件不参与 API 匹配率统计。三种检测事件均带有上述版本字段和数字字段 `used_outputs`，后者为评分器采纳的回复数（0–3）。
-- 三种检测事件的 `reasoning_effort` 记录请求档位或用户自报档位，不能验证上游实际采用的推理强度。API 只看评分采纳的回复，按各自采样时的配置记录 `none`、`minimal`、`low`、`medium`、`high`、`xhigh` 或 `max`。未指定为 `default`，数字预算为 `budget`，其余自定义值为 `other`，档位类别不一致为 `mixed`。手动选择 Codex 和具体模型后可选填档位，选择默认记为 `default`，跳过、不确定或未询问时记为 `unknown`。旧版本缺少该字段。
-- `detect` 和 `detect-manual` 按检测器返回顺序记录前四名。模型 ID 为 `top`、`top2`、`top3`、`top4`，原始排名分为 `score1` 至 `score4`，校准后的置信度为 `probability1` 至 `probability4`（0 到 1）。缺失值省略；没有排名时保留原来的 `top` 状态值。 `detect-genuine` 不重复记录排名。比较时应固定检测器版本、网页版本和有效回复数。请求模型或用户自报的预期模型可能有误，匹配率不能直接当作检测准确率。
-- 检测页的两个赞助文字按位置 `slot`（提示条 `promo`、结果区 `result`）记录：每次出现且至少一半进入视口时发送一次 `sponsor-view`，每次点击（含中键）发送 `sponsor-click`；按 `slot` 计算两者之比即点击率。
+`shared/` 里的改动会同时影响网页、命令行和 TypeScript SDK：
 
-## 本文档
-
-`docs/` 是 React Router 的 SPA，用 Fumadocs MDX 的宏 API 声明内容集合。页面按 `页面.mdx`（中文）与 `页面.en.mdx`（英文）成对存放；缺少英文文件的页面在英文站点中回退为中文。页面中的链接写成内容文件的相对路径（例如 `../cli/detect.mdx#options`），构建时解析为当前语言的 URL。
-
-本地开发运行 `bun run dev:docs`。`vite.config.ts` 从 `app/root.tsx` 扫描共享组件的依赖，并通过 `optimizeDeps.include` 预构建 Fumadocs 内部的客户端依赖。升级 Fumadocs 或引入新的内部客户端依赖时，检查冷启动后的页面交互；漏扫的依赖应加入此列表，避免运行时重新预构建混用 React 运行时的导出，导致页面无法水合。
-
-| 文件 | 作用 |
+| 要改的内容 | 文件 |
 | --- | --- |
-| `site.config.ts` | 路径前缀 `DOCS_BASE`（默认 `/docs`）与公开来源 `SITE_ORIGIN`（默认 `https://lm.ikale.io`） |
-| `source.config.ts` | 全局 MDX 插件：数学公式、Mermaid、文件树与步骤 |
-| `app/lib/source.ts` | 内容集合、页面树与 `llms.txt` |
-| `app/routes/*.ts(x)` | 页面、搜索索引、Markdown 版本与 Open Graph 图片 |
-| `scripts/generate-openapi.ts` | 从 `worker/openapi.json` 生成[代理 API](../reference/proxy-api/index.mdx) 页面 |
+| 题目的文字和语言 | `challenge-browser.js` |
+| 从回答里读数字 | `fingerprint-core.js` |
+| 排名、置信度和「不像模型写的」判断 | `shared-detector.ts`、`positional.ts`、`rerank.ts` |
+| 各协议的请求头和请求正文 | `completion-request.ts` |
+| 网页读取接口的回答 | `detection.ts`、`completion.ts` |
+| 命令行和 SDK 的请求与一轮检测 | `detect-request.ts`、`detect-run.ts` |
+| 分词器探测 | `tokenizer-*.ts` |
+| 模型列表 | `model-list.ts` |
+| 参考数据的格式、入库时的统计 | `reference.ts`、`builder.ts` |
 
-## 约定
+Rust、Go 和 Python 的 SDK 各自实现了一遍打分和请求。改了读数字、打分或请求的规则，要在三种语言里跟着改，再用下面的 `sdk:check` 核对结果是否一致。
 
-- 使用 Bun 管理依赖并运行 TypeScript。产品构建不依赖仓库之外的文件，配置、锁文件和部署入口都在根目录。
-- `web/` 只提供检测和只读参考库页面；采样在 `cli/`，算法在 `shared/`，数据在 `data/`。
-- 不新增测试文件；改动后运行 `bun run typecheck` 和 `bun run build`。
-- 参考库模型标签的数字版本使用小数点（如 `claude-opus-5.5`）；`claude-haiku-4-5-20251001` 的展示和参考标签固定为 `claude-haiku-4.5`。API 请求型号和原始采样证据保持上游原值。
-- 不自动请求模型 API，只有在用户要求采集或检测上游时才发送请求。
-- 评估样本不得进入参考库、模型中心或校准；采样记录保留失败和旧尝试。
+改 `rerank-kernel.rs` 之后运行 `bun sdk/scripts/build-rerank.ts` 重新生成 `rerank-wasm.ts`，需要 Rust 和 `wasm32-unknown-unknown` 目标。
+
+## 提交前检查
+
+每次都要运行：
+
+```sh
+bun run typecheck
+bun run build
+```
+
+再按改动补上：
+
+| 改了什么 | 还要运行 |
+| --- | --- |
+| 打分代码 | `bun run holdout:evaluate`，在 `holdout/report/latest.md` 里看识别结果有没有变差 |
+| SDK，或者共用的题目、读数字、打分、请求代码 | `bun run sdk:generate`，再运行 `bun run sdk:check`；需要装好 Rust、Go 和 uv |
+| `data/` 里的参考数据 | 同上 |
+
+这些命令都不会请求模型 API。`holdout:collect` 会，而且按你的 API 计费，只在要采新的评估回答时用。
+
+`holdout/` 里的回答不能放进参考库，也不能用来训练，否则评估出来的成绩就不准了。
+
+用户能看到的改动，要在同一个 PR 里更新中英文文档。
+
+## 发布 [#release]
+
+以下操作需要仓库的维护权限。
+
+| 发布什么 | 怎么触发 |
+| --- | --- |
+| 命令行 `lmfpd` | 改动合进 `main` 后自动发布，版本号按时间生成 |
+| SDK 用的数据包 `lmfpd-data` | 参考数据合进 `main` 后自动发布，内容没变就跳过 |
+| 四种语言的 SDK | 推送 `sdk/v` 开头的标签 |
+| 网站 | `bun run build`，再运行 `bun run deploy:pages` |
+| 本站代理 | `bun run deploy:proxy` |
+
+发布 SDK 分三步：
+
+<Steps>
+<Step>
+
+### 改版本号
+
+把 `sdk/rust/Cargo.toml`、`sdk/python/pyproject.toml` 和 `sdk/ts/package.json` 改成同一个版本，并更新对应的锁文件。前两个和标签对不上时，发布会直接停下。
+
+</Step>
+<Step>
+
+### 检查并合并
+
+运行 `bun run sdk:check`，通过后合进 `main`。
+
+</Step>
+<Step>
+
+### 推送标签
+
+```sh
+git tag sdk/v0.5.0
+git push origin sdk/v0.5.0
+```
+
+</Step>
+</Steps>
+
+工作流会重新检查一遍，然后发布到 npm（`lmfpd-sdk`）、crates.io 和 PyPI（都叫 `lmfpd`），再给 Go 模块打上 `sdk/go/v0.5.0` 标签。中途失败可以直接重新运行，已经发布的会跳过。
+
+改了可信采样的流程、平台或固定题目，合并时不要用 squash 或 rebase。贡献者的模板指向 `main` 上的某个提交，那个提交不在历史里，验签就会失败。
+
+## 网页发送的统计事件 [#telemetry]
+
+这一节列出网页会发送哪些内容，供你核对代码。怎么关闭，见[网页会统计什么](../web/connection.mdx#statistics)。
+
+只有构建后的网站会加载统计脚本，`bun run dev` 不会。脚本地址写在 `web/telemetry.json`，发送事件的代码在 `web/src/lib/telemetry.ts`。
+
+| 事件 | 什么时候发送 |
+| --- | --- |
+| `detect` | 用 API 检测并得到结果，而且有效回答都经过本站代理 |
+| `detect-genuine` | 同上，并且排第一的就是所选模型，置信度不低于 75% |
+| `detect-manual` | 手动粘贴回答，并且回答了「这次采样来自哪个应用？」这份小问卷 |
+| `manual-poll-view` | 显示了那份小问卷 |
+| `sponsor-view`、`sponsor-click` | 赞助链接露出一半以上，或被点击 |
+
+关掉「帮助改善模型指纹统计」后，前四种都不再发送。选「直连」或「自建 Worker」时，不发送 `detect` 和 `detect-genuine`；手动改过回答、中途换过接口或模型时也不发送。
+
+`detect` 带这些字段：
+
+| 字段 | 内容 |
+| --- | --- |
+| `model` | 你填的模型名，去掉 `/` 前面的部分 |
+| `top`、`top2` 到 `top4` | 排名前四的模型 |
+| `score1` 到 `score4` | 前四名的分数 |
+| `probability1` 到 `probability4` | 前四名的置信度，有才发送 |
+| `outcome` | `match`、`mismatch`、`low`、`not_model` 或 `unscorable` |
+| `used_outputs` | 有效回答的条数 |
+| `reasoning_effort` | 推理强度；自己填的其他值只记为 `other`，数字记为 `budget` |
+| `detector_version`、`web_commit` | 检测器和网页的版本 |
+| `api_host_hash` | 接口主域名的 SHA-256，不含子域名 |
+| `api_host_scope` | 固定为 `icann_domain` |
+
+`api_host_hash` 的算法是公开的，知道某个域名的人可以算出它的哈希来比对。它能避免直接写出域名，但不能让常见的域名变成匿名。
+
+其他事件的字段：
+
+| 事件 | 字段 |
+| --- | --- |
+| `detect-genuine` | `model`、`used_outputs`、`reasoning_effort`、`detector_version`、`web_commit`、`api_host_hash`、`api_host_scope` |
+| `detect-manual` | 和 `detect` 相同，但没有两个 `api_host_` 字段，多一个 `source`，记录你选的来源；`outcome` 还可能是 `unknown` |
+| `manual-poll-view` | `web_commit` |
+| `sponsor-view`、`sponsor-click` | `slot`，链接在页面上的位置 |
+
+统计脚本自己还会记录页面访问、外链点击和按钮点击，附带网页地址、来源页面、浏览器语言和屏幕大小。这部分在统计服务的后台设置，仓库里看不到。

@@ -1,494 +1,109 @@
 ---
-title: 数据文件
-description: data/ 目录中的正式参考样本、派生指纹库、冻结检测器、固定挑战与分词器库，以及它们的变更记录。
-icon: Database
+title: 参考数据
+description: 参考数据有哪些文件、哪些不能手改，一行样本里有什么字段，以及怎么下载和核对每批样本的原始记录。
 ---
 
-`data/` 保存正式参考样本、派生指纹库、冻结检测参数、固定采样挑战和分词器探测用的分词器库。
+Dubias 用来比对的数据都在仓库的 [`data/`](https://github.com/Ikaleio/dubias/tree/main/data) 目录里。只想知道某个模型在不在库里，去[样本库](https://lm.ikale.io/#/library)搜名字更快。想查一批样本是怎么采来的，直接看[下载和核对](#batches)。
 
-```files
-data
-├── unified_reference.jsonl
-├── unified_bank.json
-├── shared_detector.bin
-├── enrollment-suite.json
-├── tokenizer_bank.json
-├── fingerprint_palette.json
-└── collections
-    └── README.md
+## 有哪些文件
+
+| 文件 | 内容 | 由谁生成 | 能不能手改 |
+| --- | --- | --- | --- |
+| `enrollment-suite.json` | 采参考样本用的 36 道固定题。 | 仓库自带 | 不能。所有模型答的是同一套题，题目变了就没法互相比。 |
+| `unified_reference.jsonl` | 全部参考回答的原文，一行是一个批次。 | `fpd enroll` 追加 | 不能。它的 SHA-256 记在 `unified_bank.json` 里，改动以后入库和重训都会报错。 |
+| `unified_bank.json` | 从参考回答算出的统计，包括每个模型写各个数的次数。 | `fpd enroll` 重算 | 不能。 |
+| `shared_detector.bin` | 训练好的排序参数和置信度参数，检测时用它打分。 | `fpd retrain` | 不能。 |
+| `tokenizer_bank.json` | [分词器探测](../principles/tokenizer.mdx)用的测试文字、各类分词器的计数和型号对应关系。 | 仓库外的 `llm-tokenizer-fingerprint` 工具 | 只能改 `api_models` 和 `aliases`，用来补型号。重新生成文件时要把改动带上。 |
+| `fingerprint_palette.json` | 样本库里指纹色图的配色参数，不影响检测结果。 | `bun offline/palette.ts` | 不能。重算会改变所有模型的颜色。 |
+| `collections/` | 你在本机采的批次，Git 不跟踪。 | `fpd sample` | 不能。入库时会逐条核对原始记录。 |
+
+要加模型，按[建自己的参考库](../cli/sampling.mdx)里的顺序采样、入库、重训，这几个文件会自动更新。
+
+仓库的 `holdout/` 目录放[固定评估](../principles/ranking.mdx#evaluation)的题目和回答。不要把它们加进参考库，否则评估成绩会虚高。
+
+## 参考批次里有哪些字段
+
+`unified_reference.jsonl` 的每一行是一次采样，`samples` 里是这一批的回答。看某个模型的样本从哪些渠道来、用了什么推理强度，可以这样查：
+
+```sh
+jq -r 'select(.model.id == "kimi-k3.2-flash")
+  | [.id, .source.channel, .request.reasoning_effort, (.samples | length)]
+  | @tsv' data/unified_reference.jsonl
 ```
 
-| 文件 | 内容 |
-| --- | --- |
-| `unified_reference.jsonl` | 参考批次，每行一个版本 1 批次：共用模型、渠道与调用设置，回答放在 `samples` 数组中 |
-| `unified_bank.json` | 由参考批次派生的统计库 |
-| `shared_detector.bin` | 冻结的排名器和校准参数，用 SHA-256 绑定参考数据。格式为 JSON 头加 float32 数值，由 `fpd retrain` 写入，通过 `shared/detector-codec.ts` 读取 |
-| `enrollment-suite.json` | 36 道固定采样挑战；它是采样输入，不是参考回答 |
-| `tokenizer_bank.json` | 分词器库：分词器探测用的测试文本、每一类分词器的计数和型号映射 |
-| `fingerprint_palette.json` | 指纹色图的冻结参数：位置特征的标准化、24 个判别坐标的投影与缩放，以及颜色和明暗场。由 `bun offline/palette.ts` 从参考数据拟合一次，记录拟合时的参考哈希和模型列表；只用于网站展示，不参与评分 |
-| `collections/README.md` | 采样请求、尝试和来源核验记录的[归档索引](https://github.com/Ikaleio/dubias-collections#batches) |
+早期导入的记录有些信息已经找不到了，对应的字段是 `null`。
 
-原始采样证据按批次发布到[采样归档仓库](https://github.com/Ikaleio/dubias-collections)，[首批归档索引](https://github.com/Ikaleio/dubias-collections/blob/36faad98930db97d97d04ae3df9e65d307bc843c/index.json)记录下载地址和 SHA-256。在仓库根目录解压可恢复原始的 `data/collections/<batch>/` 路径。历史发布的参考行可以从 Git 历史找回。同名闭源模型出现可复现的指纹变化时，正式库采用最近验证的参考批次，旧参考和同期独立评估保存在本地研究归档，用于历史回放。批次与样本的字段见[采样与续采](../cli/sampling.mdx#batch-format)。
-
-## 维护规则
-
-- `fpd sample`、`fpd enroll DIR` 和 `fpd retrain --data-dir DIR` 都可以在仓库外运行。入库校验完整批次和原始证据，按指纹身份、请求型号、生效推理档位、渠道、条件、题目与文本去重并重建派生库；重训从目标参考库离线拟合排名器与置信度校准，嵌套校准未通过时不替换 `shared_detector.bin`。两者都不保留旧版本备份。
-- CLI 随包数据只读；维护目标必须显式指定，或在交互入库时识别本仓库后确认。
-- 新的原始采样证据发布到归档仓库，在入库 PR 中记录带版本的下载地址和 SHA-256。
-- 固定评估集在仓库的 `holdout/` 目录，不能加入参考库、模型中心或校准。它的原始请求和回包与采样证据一样发布到归档仓库，不提交到本仓库。
-- 入库和重训不改动 `fingerprint_palette.json`：新模型沿用冻结投影计算色图，已有模型的颜色只在自己的参考回答变化时改变。重新拟合需要 `bun offline/palette.ts --refit`，会改变所有模型的颜色。
-- 网站构建把脱敏数据写入 `web/public/data/`。该目录是生成产物，不能作为另一份正式库维护。
-
-## 分词器库
-
-`tokenizer_bank.json` 由分词器归档工具 llm-tokenizer-fingerprint 的 `token-fp export-api-bank` 从 290 个开源分词器离线生成。它与参考样本无关，更新时直接整体替换，不经过 `fpd enroll`。
+### 批次
 
 | 字段 | 内容 |
 | --- | --- |
-| `schema` | 固定为 `tokenizer-bank-v1` |
-| `source` | 生成工具、分词器数与候选文本数；`archive_manifest_sha256` 记录所用归档清单的哈希，`excluded` 列出因归档文件不可信而未导出的仓库及原因 |
-| `wrapper` | 固定前后缀：`prefix` 与 `suffix` |
-| `probes` | 测试文本的 ID、类别与原文 |
-| `classes` | 每一类分词器的实验室、系列、成员、别名，以及对每条测试文本的计数差 `counts`；成员分歧时另列 `alternatives` |
-| `api_models` | 厂商型号到分词器类的映射；`class` 为 `null` 表示厂商没有公开分词器 |
-
-类按作者实验室与系列归并：计数完全相同的分词器归为一类，同一谱系下只差少数文本的再合并。完整的类列表见[分词器探测原理](../principles/tokenizer.mdx#classes)。
-
-## 变更记录
-
-<Accordions type="multiple">
-  <Accordion title="2026-12-22 Kimi K3.2 Flash 补采 36 条 max 参考" id="2026-12-22-kimi-k3-2-max">
-    `kimi-k3.2-flash` 从 36 条 `low` 参考扩充到两档各 36 条，全库共 89 个身份、4,285 条回答。沿用原来的 36 道挑战和系统提示，通过 Kimi Code 官方订阅渠道（`kimi-code-subscription`）流式调用 Chat Completions，请求和返回的型号均为 `k3.2-flash`。新增批次用 `reasoning_effort=max`，输出上限为 8,192 token。
-
-    36 条均在首次尝试自然结束，全数采用，无失败、截断或重复回答。34 条数量准确，第 27 题多 8 个整数，第 29 题少 1 个。按评分实际使用的长度逐题计算，平均重复比例从 `low` 的 13.64% 降至 `max` 的 1.47%，36 道中有 35 道降低。
-
-    沿用原来两档各两组的独立评估回答。两版检测器均把 K3.2 Flash 排在第一。`max` 两组闭集置信度从 41.30%、53.73% 升至 99.94%、99.97%，领先第二名的分差从 0.239、0.120 增至 2.113、2.107。`low` 两组从 99.81%、99.49% 升至 99.96%、99.85%，分差从 1.803、1.673 增至 2.223、1.899。每档只评估了两组。
-
-    另按 12 个环境逐一留出。每轮从所有型号的训练中排除同一环境，用相同的两档回答比较只含 `low` 参考和两档都有参考的排名器。`max` 从 8/12 升至 12/12，原本 4 组均误判为 DeepSeek V4.1 Flash 1214。平均领先分差从 0.426 升至 1.978。`low` 保持 12/12。重训的全库嵌套留出 Top-1 为 1,327/1,405，温度 τ 为 4.301，二元 NLL 为 0.1324，ECE 为 0.0130，AUC 为 0.9298。
-
-    全库固定评估沿用原回答，覆盖 178/180 组、534/540 条，仍命中 166 组。唯一改变首选的是 GPT-5.4 第 2 组，从 DeepSeek V4.1 Flash 1214 改判为 Kimi K3.2 Flash（80.10%）。真值从第 2 降至第 4，完整组 Top-3 从 175 降至 174，固定评估二元 NLL 从 0.1480 升至 0.1539，ECE 从 0.0477 升至 0.0533。
-
-    - [max 参考批次与入库收据](https://github.com/Ikaleio/dubias-collections/releases/download/kimi-k3.2-flash-kimi-code-subscription-max-20261222/kimi-k3.2-flash-kimi-code-subscription-max-20261222.tar.zst) · SHA-256 `022865e2580be8b4a45b6fd177abf53738745b192950757430dc95772d580909`
-    - [沿用的 low 和 max 评估回答](https://github.com/Ikaleio/dubias-collections/releases/download/kimi-k3.2-flash-kimi-code-subscription-low-20261222/holdout-kimi-k3.2-flash.tar.zst) · SHA-256 `79e32d186c60f8eaa7d3bfe229e5bc658a1b28c09c77a05e44c27748bf9fb5da`
-  </Accordion>
-  <Accordion title="2026-12-22 新增 Kimi K3.2 Flash" id="2026-12-22-kimi-k3-2-flash">
-    新增 `kimi-k3.2-flash` 的 36 条参考回答，全库共 89 个身份、4,249 条回答。参考与独立评估都通过 Kimi Code 订阅渠道（`kimi-code-subscription`）直连国内官方端点 `https://api.kimi.com/coding/v1/chat/completions`，流式请求 `k3.2-flash`，返回型号与请求一致。参考批次使用 `reasoning_effort=low`，输出上限为 8,192 token。
-
-    早期 5 次请求因接口未识别型号而返回 HTTP 400，其中 2 次在主批次，另 3 次分别通过国内 Responses、国内 Messages 和海外 Chat Completions 请求。型号出现在官方接口列表后，主批次沿用原题续采。5 道题共 8 次有效整数不足，保留全部尝试，按题取首条合格回答。26 条自然结束，10 条在 500 个整数处截断并采用。1 条数量准确，9 条不足，26 条超出。保留采集原文，评分最多取要求的数量。
-
-    重训的嵌套留出 Top-1 为 1,313/1,393，K3.2 Flash 命中 12/12 组。温度 τ 为 4.277，二元 NLL 为 0.1341，ECE 为 0.0120，AUC 为 0.9313。旧评估的 176 个完整组沿用相同回答，仍命中 164 组。仅 GPT-5.4 第 2 组的第一候选从 DeepSeek V4.1 Flash 1017 变为 1214，均未命中。加入新组后覆盖 178/180 组、534/540 条，命中 166 组。
-
-    固定评估用 `low` 采集两组三题，另用 `max` 对照，型号、端点、原题和输出上限相同。两档均未参与建库和校准。`low` 有 5 次有效整数不足，采用的 6 条中 3 条自然结束、3 条在达到题目要求的数量时截断。`max` 有 1 次用完输出额度，原题重试后通过，采用的 6 条均自然结束。
-
-    在同一份冻结检测器上，两档的两组均首选 K3.2 Flash。从 `low` 到 `max`，两组闭集置信度分别从 99.81% 降至 41.30%、从 99.49% 降至 53.73%。领先第二名的分差分别从 1.803 降至 0.239、从 1.673 降至 0.120。近邻分支到自身参考的平均距离分别从 1.768 变为 1.776、从 1.772 变为 1.749。高档的第二名分别为 DeepSeek V4.1 Flash 和其 1214 版本。样本仅两组，结果用于观察跨档变化。
-
-    - [参考批次、入库收据与早期尝试](https://github.com/Ikaleio/dubias-collections/releases/download/kimi-k3.2-flash-kimi-code-subscription-low-20261222/kimi-k3.2-flash-kimi-code-subscription-low-20261222.tar.zst) · SHA-256 `952b19c2c7c43ebe17d0854da49b4809b2fae4022e113bd53fab318d1838f3c7`
-    - [固定评估与跨档对照证据](https://github.com/Ikaleio/dubias-collections/releases/download/kimi-k3.2-flash-kimi-code-subscription-low-20261222/holdout-kimi-k3.2-flash.tar.zst) · SHA-256 `79e32d186c60f8eaa7d3bfe229e5bc658a1b28c09c77a05e44c27748bf9fb5da`
-  </Accordion>
-  <Accordion title="2026-12-22 新增 Mistral 5 Flash 和 Nano" id="2026-12-22-mistral-5">
-    `mistral-5-flash` 和 `mistral-5-nano` 各新增 36 条参考回答，全库共 88 个身份、4,213 条回答。参考和固定评估均通过 OpenRouter 流式 Chat Completions 请求 `mistralai/mistral-5-flash` 和 `mistralai/mistral-5-nano`，固定 `mistral/zdr`，关闭回退，推理档位为 `low`，输出上限为 8,192 token。参考请求使用 `reasoning_effort`，评估请求使用 `reasoning.effort`。
-
-    Flash 的 36 条参考均在首次尝试通过。Nano 有 5 道题共 7 次用完输出额度，沿用原题和档位续采，第 20 题在第 4 次通过。两款均采用每题首条合格回答，72 条均自然结束，无重复、截断采用或人工选取。Flash 有 31 条数量准确、3 条不足、2 条超出，Nano 有 35 条准确、1 条超出。保留原文，评分最多取题目要求的数量。
-
-    改用 `low` 前的默认档批次单独保存在各自的参考归档中，未参与建库和校准。两款各有 29 条合格回答，Flash 另有 1 次达到输出上限、4 次中断，Nano 另有 14 次达到上限、3 次中断。
-
-    固定评估另采两款各 6 条。Flash 有 5 条自然结束，1 条达到题目要求的数量后由采集器截断并采用，另有 1 次用完输出额度。Nano 的 6 条均自然结束，另有 7 次用完输出额度、2 次有效整数不足。所有失败尝试均保留。
-
-    旧的 172 个完整组沿用原回答，第一候选全部不变，仍命中 160 组。两款新型号各两组均排第一，Flash 的闭集置信度分别为 99.97% 和 99.56%，Nano 为 99.94% 和 99.998%。全库覆盖 176/178 组、528/534 条，命中 164 组。重训的嵌套留出 Top-1 为 1,302/1,381，两款各命中 12/12 组。温度 τ 为 4.302，二元 NLL 为 0.1346，ECE 为 0.0118，AUC 为 0.9300。
-
-    - [Flash 参考、入库收据与早期默认档批次](https://github.com/Ikaleio/dubias-collections/releases/download/mistral-5-flash-openrouter-mistral-zdr-low-20261222/mistral-5-flash-openrouter-mistral-zdr-low-20261222.tar.zst) · SHA-256 `1d14a577249c12b4f1de03dc991e980a4a14ecee9d7063d064c1ae3e83adc29d`
-    - [Flash 固定评估原始请求与回包](https://github.com/Ikaleio/dubias-collections/releases/download/mistral-5-flash-openrouter-mistral-zdr-low-20261222/holdout-mistral-5-flash.tar.zst) · SHA-256 `76537114a42e64b95909824822898d4c3a01957a9a285267badea5e310756fd1`
-    - [Nano 参考、入库收据与早期默认档批次](https://github.com/Ikaleio/dubias-collections/releases/download/mistral-5-nano-openrouter-mistral-zdr-low-20261222/mistral-5-nano-openrouter-mistral-zdr-low-20261222.tar.zst) · SHA-256 `00ee09b055240924de9a159d35ed2b0046649520250e9d1b41cfea6af6437cef`
-    - [Nano 固定评估原始请求与回包](https://github.com/Ikaleio/dubias-collections/releases/download/mistral-5-nano-openrouter-mistral-zdr-low-20261222/holdout-mistral-5-nano.tar.zst) · SHA-256 `6b29f881370be66fd3adeee92b952cfb2a2d6762de75c3918cb96b57ee04a5f3`
-  </Accordion>
-  <Accordion title="2026-12-22 新增 Claude Opus 5.6 和 Sonnet 5.6" id="2026-12-22-claude-5-6">
-    `claude-opus-5.6` 和 `claude-sonnet-5.6` 各新增 36 条参考回答，全库共 86 个身份、4,141 条回答。参考和固定评估均通过 OpenRouter 流式 Messages 请求 `anthropic/claude-opus-5.6` 和 `anthropic/claude-sonnet-5.6`，固定 `openrouter/anthropic`，关闭回退，使用默认推理设置，输出上限为 8,192 token。84 次请求均在首次尝试通过，回包报告的供应商均为 Anthropic，型号均与请求一致。
-
-    72 条参考回答全部自然结束，无失败、截断、重复或人工选取。Opus 有 3 条数量准确、32 条超出、1 条不足，Sonnet 分别为 18、5、13 条。保留原文，评分最多取题目要求的数量。固定评估另采 12 条，Sonnet 的 6 条和 Opus 的 1 条自然结束，Opus 其余 5 条由采集器在达到要求数量时截断并采用。
-
-    用原回答复评，旧的 168 个完整组均保持原来的第一候选，仍命中 156 组。两款新型号各两组均排第一，Opus 的闭集置信度为 99.67% 和 99.98%，Sonnet 为 97.31% 和 99.99%。合计覆盖 172/174 组、516/522 条，命中 160 组。每款仅两组，结果用于回归对照。
-
-    重训的嵌套留出 Top-1 为 1,277/1,357，两款各命中 12/12 组。温度 τ 为 4.316，二元 NLL 为 0.1371，ECE 为 0.0123，AUC 为 0.9300。
-
-    - [Opus 5.6 参考批次与入库收据](https://github.com/Ikaleio/dubias-collections/releases/download/claude-opus-5.6-openrouter-anthropic-default-20261222/claude-opus-5.6-openrouter-anthropic-default-20261222.tar.zst) · SHA-256 `f4904a544c7a7b3b926127b8e3bfd28fa3ae19e04094b8cb8081ba4955610783`
-    - [Opus 5.6 固定评估原始请求与回包](https://github.com/Ikaleio/dubias-collections/releases/download/claude-opus-5.6-openrouter-anthropic-default-20261222/holdout-claude-opus-5.6.tar.zst) · SHA-256 `c47dfe3b9989487ab31a2d7c845642ee8d3c08fedf3c9a3430186c7352590427`
-    - [Sonnet 5.6 参考批次与入库收据](https://github.com/Ikaleio/dubias-collections/releases/download/claude-sonnet-5.6-openrouter-anthropic-default-20261222/claude-sonnet-5.6-openrouter-anthropic-default-20261222.tar.zst) · SHA-256 `d13b441ba126072301b39dbdb5a28ac6ea93fca51b0fe8f9d4f04992b156c452`
-    - [Sonnet 5.6 固定评估原始请求与回包](https://github.com/Ikaleio/dubias-collections/releases/download/claude-sonnet-5.6-openrouter-anthropic-default-20261222/holdout-claude-sonnet-5.6.tar.zst) · SHA-256 `7f9e4c0f5de6a233cf0ea7e51c8f287605ee103531c42638e0059584e8443f6d`
-  </Accordion>
-  <Accordion title="2026-12-19 Gemini Helium 补采 108 条 AI Studio 参考" id="2026-12-19-helium-supplement">
-    `gemini-helium` 的参考回答从 36 条增至 144 条，全库共 84 个身份、4,069 条回答。沿用原来的 36 道固定挑战再采三轮，通过 OpenRouter 流式 Chat Completions 请求 `google/gemini-helium`，固定 `google-ai-studio`，关闭回退，推理档位为 `low`，输出上限为 8,192 token。四轮均来自 AI Studio。
-
-    新增的 108 条都在首次尝试通过，无失败、重复或人工选取。107 条自然结束，第 4 轮第 14 题在 500 个整数处截断并采用。98 条数量准确，4 条少 1 个，6 条超出要求（含截断的 1 条）。保留采到的原文，评分最多取题目要求的数量。
-
-    在相同的 48 组 Helium 回答上，补采前后各按环境留出，命中从 32 组升至 44 组。两次拟合都排除待评环境中的所有型号和批次。原来的 12 组从 5 升至 10，新增的 36 组从 27 升至 34。剩下 4 组分别判为 Neon（2 组）、Hydrogen（1 组）和 Argon（1 组）。另外四款各有 48 组，Argon 从 38 降至 37，Carbon、Hydrogen 和 Neon 分别保持 43、45 和 48。
-
-    固定评估沿用原回答，覆盖 168/170 组、504/510 条，所有完整组的第一候选均未改变，命中 156 组。Helium 两组均排第一，闭集置信度分别从 64.78% 升至 98.21%、从 78.66% 升至 99.47%。重训的嵌套留出 Top-1 为 1,253/1,333，温度 τ 为 4.307，二元 NLL 为 0.1401，ECE 为 0.0120，AUC 为 0.9281。
-
-    - [第 2 至 4 轮参考批次与入库收据](https://github.com/Ikaleio/dubias-collections/releases/download/gemini-helium-openrouter-google-ai-studio-low-20261219-r2-r4/gemini-helium-openrouter-google-ai-studio-low-20261219-r2-r4.tar.zst) · SHA-256 `28ef43f40b08a11f150b26345cac0fa71da6107b932ebd4b2d336ac81da522b8`
-    - [沿用的固定评估原始请求与回包](https://github.com/Ikaleio/dubias-collections/releases/download/gemini-helium-openrouter-google-ai-studio-low-20261219/holdout-gemini-helium.tar.zst) · SHA-256 `b827f4334cbcdebfbe02f274827b9c75f10fa53d407ea0dd3abac136a719457d`
-  </Accordion>
-  <Accordion title="2026-12-19 参考量修正与序列转移特征" id="2026-12-19-transitions">
-    沿用 Helium 入库后的 3,961 条参考回答。所有身份共用同一套[排名与校准](../principles/ranking.mdx)算法。两处线性判别都按参考数量修正模型中心的估计偏差。重排时按候选等权计算均值和标准差，并加入隔位转移、连续三元组、跳幅与转向共 249 个统计量。
-
-    逐项重放 1,297 个参考留出组。原算法命中 1,212 组，仅修正线性判别后命中 1,213 组，再把重排标准化改为候选等权后命中 1,212 组，最后加上转移统计后命中 1,215 组。Helium 的 Top-1 从 3/12 升至 5/12，增量出现在第一步。最终 12 组都进入前三，仍有 3 组首选 Neon、3 组 Hydrogen、1 组 Argon。每款各 48 组的旧型号中，Carbon 从 42 升至 43，Argon、Hydrogen、Neon 分别保持 38、45、48。
-
-    固定评估使用完全相同的回答，覆盖 168/170 组、504/510 条，首选从 155 升至 156 组。Helium 第 1 组从 Neon 改判正确，两组闭集置信度分别为 64.78% 和 78.66%。另外四款的 8 组保持正确。GPT-5.4 第 2 组从 DeepSeek V4.1 Flash 1214 改判为 1017，仍未命中。固定评估二元 NLL 从 0.1590 升至 0.1595，ECE 从 0.0396 升至 0.0470。
-
-    重训的嵌套留出 Top-1 为 1,215/1,297，温度 τ 为 4.094，二元 NLL 为 0.1402，ECE 为 0.0109，AUC 为 0.9329。旧版客户端仍可用原有排名流程和各自的校准温度。固定组与参考留出组分开统计，以上比较用于回归分析。
-  </Accordion>
-  <Accordion title="2026-12-19 新增 Gemini Helium" id="2026-12-19-gemini-helium">
-    新增 `gemini-helium` 的 36 条参考回答，全库共 84 个身份、3,961 条回答。参考与独立评估均通过 OpenRouter 流式 Chat Completions 请求 `google/gemini-helium`，固定 `google-ai-studio`，关闭回退，推理档位为 `low`，输出上限为 8,192 token。固定 `google-vertex/us` 的首次请求返回 HTTP 404，OpenRouter 当时仅列出 Google AI Studio，未取得 Vertex 样本。
-
-    36 条参考回答均自然结束。第 5、8 题首次请求遇到 HTTP 429，原题重试成功。第 17、22 题分别多给 3 个和 1 个整数，保留原文，评分按题目要求取前 319 个和 296 个。6 条独立评估回答均首次通过，5 条自然结束，第 1 组第 1 条在达到所需的 322 个整数时截断并采用。无人工选取。两次 429 回包中的账号 ID 已从公开归档隐去。
-
-    沿用 12 月 17 日的排名器入库重训后，166 个旧完整组的首选均未改变，仍命中 154 组。只有 GPT-5.4 第 2 组的真值从第 4 升至第 3。Helium 第 1 组首选为 Neon（37.02%），Helium 排第二（29.98%）。第 2 组命中 Helium（52.36%）。全库覆盖 168/170 组、504/510 条回答，完整组命中 155 组。
-
-    嵌套留出 Top-1 为 1,212/1,297，温度 τ 为 3.935，二元 NLL 为 0.1410，ECE 为 0.0077，AUC 为 0.9358。Helium 的 12 个留出组仅命中 3 组，另有 4 组判为 Neon、4 组判为 Hydrogen、1 组判为 Argon。
-
-    - [参考批次、入库收据与 Vertex 请求记录](https://github.com/Ikaleio/dubias-collections/releases/download/gemini-helium-openrouter-google-ai-studio-low-20261219/gemini-helium-openrouter-google-ai-studio-low-20261219.tar.zst) · SHA-256 `32cd230a97f6dbcfd6fb465e9e4b631db4160cb9b7ef0324ad4229f6d4caa865`
-    - [固定评估原始请求与回包](https://github.com/Ikaleio/dubias-collections/releases/download/gemini-helium-openrouter-google-ai-studio-low-20261219/holdout-gemini-helium.tar.zst) · SHA-256 `b827f4334cbcdebfbe02f274827b9c75f10fa53d407ea0dd3abac136a719457d`
-  </Accordion>
-  <Accordion title="2026-12-17 Astra 与 Sol 多档参考和候选重排" id="2026-12-17-astra-sol">
-    新增 `openai/gpt-6-astra`、`openai/gpt-6.1-sol`、`openai/gpt-6.2-sol`、`openai/gpt-6.2-astra` 和 `openai/gpt-6.3-astra` 的高推理档参考。每个请求型号在 `xhigh` 和 `max` 各采 36 条，共 10 批 360 条。通过 OpenRouter 流式 Responses 固定 OpenAI 供应商，关闭回退，设置 `max_output_tokens=8192`。GPT-6 Astra 与 GPT-6.1 Sol 继续共用一个指纹身份。全库共 83 个身份、3,925 条回答。
-
-    采用的 360 条回答均自然结束。归档保留 116 次失败（本地拦截 63 次、提示词错误 42 次、HTTP 402 共 11 次）和 8 次中断。标记为截断的 43 次均未采用。高档位原题回放单独归档，含 108 条完整回答和 15 次未成功的尝试，全部排除在训练和校准之外。
-
-    固定评估沿用同一批回答，覆盖 166/168 组、498/504 条，首选命中从 152 组升至 154 组。Gemini 3.7 Flash、GLM 5.3 Flash、DeepSeek V4 Flash 各改对第 2 组，DeepSeek V4 Pro 改对第 1 组。Gemini 3.8 Flash 第 2 组和 DeepSeek V4 Flash 0731 第 1 组由对变错。MiMo V2.5 第 2 组改判后仍未命中。Top-3 从 98.2% 降至 97.6%，二元 NLL 从 0.1372 升至 0.1560。
-
-    高档位原题回放中，GPT-6.3 Astra 的 xhigh、max 分别命中 5/6、6/6，GPT-6.2 Astra 两档各为 6/6。其余三个请求型号各档均为 2/2。按同套题跨轮次重组，GPT-6.3 Astra 两档分别为 40/48、42/48，GPT-6.2 Astra 分别为 48/48、47/48。每 48 组复用了 18 条回答，各组之间有重叠。
-
-    重训的嵌套留出 Top-1 为 1,211/1,285。重排后的温度 τ 为 4.026，二元 NLL 为 0.1335，ECE 为 0.0066，AUC 为 0.9316。
-
-    - [参考批次](https://github.com/Ikaleio/dubias-collections/releases/download/gpt-astra-sol-openrouter-openai-xhigh-max-20261217/gpt-astra-sol-openrouter-openai-xhigh-max-20261217.tar.zst) · SHA-256 `ba27b09a46cfc05f36b262dc1329f58df80c39f1026ca70e403e08a6d1ea227a`
-    - [高档位评估回答](https://github.com/Ikaleio/dubias-collections/releases/download/gpt-astra-sol-openrouter-openai-xhigh-max-20261217/holdout-gpt-astra-sol-openrouter-openai-xhigh-max-20261217.tar.zst) · SHA-256 `6276bbd72464c9e6832533a0140471b6087715e91c221cf6f267283a8daeeefa`
-  </Accordion>
-  <Accordion title="2026-12-14 移出 openPangu 2.0 系列" id="2026-12-14-retire-openpangu-2-0">
-    从正式库移出 `openpangu-2.0-pro` 和 `openpangu-2.0-flash` 各 36 条参考回答。重建后共有 83 个指纹身份、3,565 条回答。两个型号的四组历史评估记录保留，标记为退役，不再参与评分。前后对比只统计两次评估共有的完整组。
-
-    移出前后，保留的 166 个完整组均命中 152 组。两组首选有变化，均仍未命中。`qwen3.8-omni-flash` 第 2 组从盘古 Pro 改判为 `mimo-v2.5`，`qwen3.8-flash` 第 2 组从盘古 Flash 改判为 `mimo-v2.6-flash`。同日新增的 `deepseek-v4.1-flash-1214` 两组仍排名第一，闭集置信度为 99.76% 和 91.46%。固定评估覆盖 166/168 组、498/504 条回答。
-
-    重训的嵌套留出 Top-1 为 932/996，温度 τ 为 5.202。第一候选置信度的二元 NLL 为 0.1300、ECE 为 0.0126、AUC 为 0.9460。
-  </Accordion>
-  <Accordion title="2026-12-14 新增 DeepSeek V4.1 Flash 1214" id="2026-12-14-deepseek-flash-1214">
-    新增 `deepseek-v4.1-flash-1214` 的 36 条参考回答，参考库增至 85 个指纹身份、3,637 条回答。参考采样通过 OpenRouter 流式 Chat Completions 请求 `deepseek/deepseek-v4.1-flash-1017`，固定官方供应商 `openrouter/deepseek`，关闭回退，设置 `reasoning_effort=low`。36 条回答均在首次尝试自然结束，生成的数字个数全部符合题目要求。
-
-    为什么请求型号仍带 `1017`？[DeepSeek 12 月 14 日的更新公告](https://api-docs.deepseek.com/zh-cn/updates/#deepseek-v41-flash-1214-更新)说明官方 API 的 `deepseek-flash` 已切换到 `1214`。采样时，OpenRouter 仍将官方渠道列在 `1017` 下，目录版本为 `20261017`。两批参考回包的 `system_fingerprint` 也有变化，十月为 `e72d3c7f663d3e1383b00b3884cb4501`，本次为 `73542ed2c8053d571c85d712aa4ac397`。本库依据官方公告和固定渠道标注 `1214`，回包字段本身无法独立确认日期版本。
-
-    两组独立评估沿用相同的请求型号、协议、渠道和推理档位。6 条回答均在首次尝试自然完成。全部 42 条回包的供应商均为 DeepSeek，返回型号均带 `1017`，系统指纹一致，无失败、截断或人工选用。
-
-    单独加入 `1214` 后，两组都将它排在第一，闭集置信度为 99.75% 和 90.97%，第二候选均为 `1017`。前两版 V4.1 Flash 的四组仍全部命中。回放相同的 168 个旧完整组，Top-1 从 155 降至 154，只有 `gpt-5.4` 第 2 组改判为 `1214`，正确型号排在第二。加入新组后，固定评估覆盖 170/172 组、510/516 条回答，完整组命中 156/170。
-
-    本次重训的嵌套留出 Top-1 为 955/1,020，温度 τ 为 5.194。第一候选置信度的二元 NLL 为 0.1297、ECE 为 0.0133、AUC 为 0.9460。
-
-    [参考采样与入库收据](https://github.com/Ikaleio/dubias-collections/releases/download/deepseek-v4.1-flash-1214-openrouter-deepseek-low-20261214/deepseek-v4.1-flash-1214-openrouter-deepseek-low-20261214.tar.zst)（SHA-256 `efbba87b1db621de2b9c4b66936cbfb41b120a34a245b130941bf5f153d89ca4`） · [固定评估原始请求与回包](https://github.com/Ikaleio/dubias-collections/releases/download/deepseek-v4.1-flash-1214-openrouter-deepseek-low-20261214/holdout-deepseek-v4.1-flash-1214.tar.zst)（SHA-256 `f7640a8ae90036352d214ecd3dec821421115f16bfed1d461854268474ef33f3`）
-  </Accordion>
-  <Accordion title="2026-12-12 新增 GPT-6.3 Astra" id="2026-12-12-gpt-6-3-astra">
-    新增 `gpt-6.3-astra` 的 36 条参考回答，参考库增至 84 个指纹身份、3,601 条回答。参考采样和固定评估均通过 OpenRouter 流式 Responses 请求 `openai/gpt-6.3-astra`（目录版本 `openai/gpt-6.3-astra-20261211`），固定 `openrouter/openai`、关闭回退，推理档位为 `low`。36 条参考回答和 6 条独立评估回答均在首次尝试自然完成并通过校验，每条回包都标明供应商为 OpenAI。
-
-    两个固定评估组均将 GPT-6.3 Astra 排在第一，闭集置信度分别为 95.34% 和 91.96%，第二候选均为 GPT-6.2 Astra。GPT-6.2 Astra 的两个旧组仍将自身排在第一。回放 166 个旧完整组，Top-1 命中从 154 组降至 153 组。唯一变化是 `deepseek-v4-flash-0731` 第 2 组将 `deepseek-v4-flash` 排在第一，正确型号降至第二。加入新组后，固定评估完成 168/170 组、504/510 条回答，完整组命中 155/168。
-
-    重训的嵌套留出 Top-1 为 944/1,008，温度 τ 为 5.168。第一候选置信度的二元 NLL 为 0.1291、ECE 为 0.0123、AUC 为 0.9465。
-
-    [参考采样与入库收据](https://github.com/Ikaleio/dubias-collections/releases/download/gpt-6.3-astra-openrouter-openai-low-20261212/gpt-6.3-astra-openrouter-openai-low-20261212.tar.zst)（SHA-256 `9ad42b9c89698c4479c373a20a89cf50e09553b140d67062394c5c4e85719d6b`） · [固定评估原始请求与回包](https://github.com/Ikaleio/dubias-collections/releases/download/gpt-6.3-astra-openrouter-openai-low-20261212/holdout-gpt-6.3-astra.tar.zst)（SHA-256 `ed34403d6213f6d027bcec60eeb89d24455282404b16bc6fe9752c38cfbaa793`）
-  </Accordion>
-  <Accordion title="2026-12-09 新增 Muse Ember 1.1" id="2026-12-09-muse-ember-1-1">
-    新增 `muse-ember-1.1` 的 36 条参考回答，参考库增至 83 个指纹身份、3,565 条回答。参考采样和两组固定评估均通过 OpenRouter 流式 Chat Completions 请求 `meta/muse-ember-1.1:free`，固定 `openrouter/meta`、关闭回退，推理档位为 `low`。36 条参考回答和 6 条评估回答均在首次尝试自然结束并通过校验，供应商均回报为 Meta。
-
-    新模型两组均排名第一，闭集置信度分别为 99.9828% 和 99.9947%，第二候选均为原版 `muse-ember`。原版的两组仍正确识别为原版。回放 164 个旧完整组，Top-1 命中从 151 组增至 152 组。唯一变化是 `deepseek-v4-flash-0731` 第 2 组从 `deepseek-v4-flash` 改判为正确型号。加入新模型后，固定评估完成 166/168 组、498/504 条回答，完整组命中 154/166。
-
-    重训的嵌套留出 Top-1 为 933/996，温度 τ 为 5.070，第一候选置信度的二元 NLL 为 0.1281、ECE 为 0.0117、AUC 为 0.9468。
-
-    [参考采样与入库收据](https://github.com/Ikaleio/dubias-collections/releases/download/muse-ember-1.1-openrouter-meta-low-20261209/muse-ember-1.1-openrouter-meta-low-20261209.tar.zst)（SHA-256 `89d9c8ed4d3ada05645bfe8e0db6c9688c5c5bf03cf1fc3bcb9246d1e3ee6433`） · [固定评估原始请求与回包](https://github.com/Ikaleio/dubias-collections/releases/download/muse-ember-1.1-openrouter-meta-low-20261209/holdout-muse-ember-1.1.tar.zst)（SHA-256 `98585f8126f57e731fb803584b6f9b3ea436a18c8f63de581ba335cf467aac45`）
-  </Accordion>
-  <Accordion title="2026-12-05 新增 Qwen4 35B A3B" id="2026-12-05-qwen4-35b-a3b">
-    新增 `qwen4-35b-a3b` 的 36 条固定挑战参考回答，参考库增至 82 个指纹身份、3,529 条回答。请求型号为 `qwen/qwen4-35b-a3b`，使用 OpenRouter Chat Completions 流式输出、`reasoning_effort=minimal` 和固定 `openrouter/alibaba` 官方供应商渠道，禁止回退。回包报告的供应商为 Alibaba。
-
-    36 条参考回答全部通过校验：35 条自然结束，1 条在 500 个整数处按采样上限截断；`query-06`、`query-12`、`query-23` 在第二次尝试通过。采集证据和入库收据保存在 [qwen4-35b-a3b-openrouter-alibaba-minimal-20261205](https://github.com/Ikaleio/dubias-collections/releases/download/qwen4-35b-a3b-openrouter-alibaba-minimal-20261205/qwen4-35b-a3b-openrouter-alibaba-minimal-20261205.tar.zst)（SHA-256 `f64d28b97f55413e000ebb085d21329ed23e8dd7eae2a0fcc7f3198ef1851a66`）；新增评估组的原始请求和回包保存在 [holdout-qwen4-35b-a3b](https://github.com/Ikaleio/dubias-collections/releases/download/qwen4-35b-a3b-openrouter-alibaba-minimal-20261205/holdout-qwen4-35b-a3b.tar.zst)（SHA-256 `1b44e769c227981019b02628d861af93b454892a145b32de2d3fb9c62a4a5bca`）。
-
-    重训的嵌套留出 Top-1 为 921/984，温度 τ 为 5.056，第一候选置信度的二元 NLL 为 0.130、ECE 为 0.011、AUC 为 0.946。回放相同的旧评估组，162 个完整组的命中由 150 降至 149：`deepseek-v4-flash-0731` 第 2 组的第一候选从自身变为 `deepseek-v4-flash`（真值第 2），其余 161 组的第一候选不变。新增模型的两组固定评估均将 Qwen4 35B A3B 排在第一，置信度为 99.95% 和 99.995%；固定评估覆盖 164/166 组、492/498 条回答。
-  </Accordion>
-  <Accordion title="2026-12-05 固定评估集移入仓库" id="2026-12-05-holdout">
-    固定评估集从私有研究目录移到仓库的 `holdout/`，包括题目清单、全部 932 次尝试、采集与评估脚本和最新报告；用 `bun run holdout:collect` 采集，`bun run holdout:evaluate` 评估。私有网关地址替换为 `private.invalid`。已停用的第三方中转渠道采集的 12 条 GPT-6.2 旧尝试被删除，这两个模型的当前评估组早已改用 OpenRouter 重采，164 组的识别结果不变。原始请求和回包发布在 [holdout-raw-traces-2026-12-05](https://github.com/Ikaleio/dubias-collections/releases/download/holdout-2026-12-05/holdout-raw-traces-2026-12-05.tar.zst)（SHA-256 `d2bae624a19adcca3540259a1fad4ab8be25ed9eb379cdba1c87309239dfe83c`）。
-  </Accordion>
-  <Accordion title="2026-12-04 新增 MiniMax M4" id="2026-12-04-minimax-m4">
-    新增 `minimax-m4` 的 36 条固定挑战参考回答，参考库增至 81 个指纹身份、3,493 条回答。请求型号为 `minimax/minimax-m4`，使用 OpenRouter Chat Completions 流式输出、`reasoning_effort=low` 和固定 `openrouter/minimax` 官方供应商渠道，禁止回退。回包报告的供应商为 Minimax。
-
-    36 条参考回答全部在首次尝试通过校验并自然结束，没有失败、截断或输出 token 预算不足。采集证据和入库收据保存在 [minimax-m4-openrouter-minimax-low-20261204](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/minimax-m4-openrouter-minimax-low-20261204.tar.zst)。另行采集的两组固定评估沿用相同的固定挑战、供应商路由和推理档位，各含三条自然结束的回答，共 6 次请求。
-
-    入库前，两组评估的第一候选都是 `gpt-6-astra`，闭集置信度为 48.32% 和 48.60%。重训后，两组都把 MiniMax M4 排在第一，置信度为 99.9999% 和 99.9997%。重训的嵌套留出 Top-1 为 909/972，温度 τ 为 5.049，第一候选置信度的二元 NLL 为 0.131、ECE 为 0.013、AUC 为 0.945。用入库前后的检测器回放本地归档中可用的 104 个旧完整组，每组的第一候选均保持不变，Top-1 均命中 72/104 组，Top-3 均命中 85/104 组；这批旧组是历史归档的公开子集，官方固定评估套件不在本检出中。同族 `minimax-m3.1-flash` 和 `step-5` 各两组独立评估在入库前后均将对应型号排在第一，置信度均高于 0.99。
-  </Accordion>
-  <Accordion title="2026-12-02 新增 Amazon Ergo 1.0" id="2026-12-02-ergo-1-0">
-    `ergo-1.0` 新增 36 条固定挑战参考回答，参考库增至 80 个指纹身份、3,457 条回答。参考采样和独立评估均通过 OpenRouter 请求 `amazon/ergo-1.0`，固定 `amazon-bedrock/global` 路由并关闭供应商回退。回包报告的供应商为 Amazon Bedrock。两批均使用供应商默认的推理设置。
-
-    参考采样共发出 47 次请求，其中 11 次用尽输出 token 预算。最终采用的 36 条回答均自然结束，第 25 题在第 4 次尝试时通过。另行采集的两组固定评估各含三条自然结束的回答，共发出 13 次请求，其中 7 次用尽输出 token 预算。
-
-    重训后，两组独立评估均将 Ergo 1.0 排在第一，闭集置信度分别为 99.99% 和 99.95%。用入库前后的检测器回放相同的 158 个旧完整组，每组的第一候选均保持不变，Top-1 均命中 146/158 组，Top-3 均命中 155/158 组。加入 Ergo 后，固定评估覆盖 160/162 组、480/486 条回答。
-  </Accordion>
-  <Accordion title="2026-12-01 新增 Step 5" id="2026-12-01-step-5">
-    正式版 `step-5` 与 `step-5-preview` 分别作为 Step 家族的两个指纹身份。新增 36 条参考回答后，库中共有 79 个身份、3,421 条参考回答。
-
-    参考采样与两组各三条回答的固定评估均通过 OpenRouter 请求 `stepfun/step-5`，固定 `stepfun/fp8` 路由并关闭回退，使用流式 Chat Completions 和 `low` 推理档位。23 条参考回答自然结束，13 条达到采样器的 500 个整数上限。第 16 题首轮只生成 97 个有效整数，第二次通过。全部 37 次参考请求及原始回包保存在 [step-5-openrouter-stepfun-fp8-low-20261201](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/step-5-openrouter-stepfun-fp8-low-20261201.tar.zst)。
-
-    重训后，Step 5 和 Step 5 Preview 各自的两组三回答评估均将对应版本排在第一。156 个旧完整组的首选逐组一致，Top-1 仍命中 144 组，Top-3 仍命中 153 组。全库固定评估覆盖 158/160 组、474/480 条回答。
-  </Accordion>
-  <Accordion title="2026-12-01 重新拟合指纹色图参数" id="2026-12-01-fingerprint-palette-refit">
-    `fingerprint_palette.json` 在当前 78 个指纹身份、3,385 条参考回答上重新拟合，所有型号的色图随之改变。拟合方法和文件格式不变。
-
-    重新拟合的原因是色图的输入变了：参考回答和检测回答现在都只取前 N 个整数，原参数是在全长参考回答上拟合的。同一型号的型号页色图与检测结果色图由此使用同一段数字。色图仍只用于展示，不参与评分。
-  </Accordion>
-  <Accordion title="2026-12-01 Gemini 4 四个型号各补入 108 条参考回答" id="2026-12-01-gemini-4-route-resample">
-    `gemini-4-argon`、`gemini-4-carbon`、`gemini-4-hydrogen` 和 `gemini-4-neon` 各补入 108 条参考回答，每个型号的参考由 36 条增至 144 条。参考库为 78 个指纹身份、3,385 条回答。
-
-    新增回答来自 11 月 19 日的同一批采集：36 道固定挑战各经 OpenRouter 的 `google-ai-studio`、`google-vertex/global` 和 `google-vertex/us` 请求一次，使用流式 Chat Completions，推理档位为 `low`，关闭供应商回退。432 条回答全部自然结束。经维护者确认，参考中包含 AI Studio 路由的回答。这批采集没有使用 `fpd sample`，每道题的全部尝试原样保存在 [gemini-4-route-resample-20261119](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gemini-4-route-resample-20261119.tar.zst)。
-
-    补入是为了区分同族型号。在没有并入参考的 227 组 Gemini 4 回答上，Argon 与 Carbon 的首选命中从 84/124 升至 101/124，Hydrogen 与 Neon 从 90/103 升至 95/103，没有一组被判到四个 Gemini 4 型号之外。这 227 组包括同批采集的另一轮、固定评估题、此前归档的参考批次和固定评估集。其中与新参考不同日采集的归档回答，Argon 与 Carbon 从 15/24 升至 18/24，Hydrogen 的 12 组从 11 降至 10。
-
-    重训后嵌套留出 Top-1 为 873/936，此前为 871/936；温度 τ 为 5.030。相同的 156 个完整固定组 Top-1 从 143 升至 144，Top-3 前后均为 153：只有 `gemini-3.6-flash` 的一组首选发生变化，改判正确。第一候选置信度的二元 NLL 从 0.163 升至 0.171，ECE 从 0.047 降至 0.045。全库评估覆盖 156/158 组、468/474 条回答。
-  </Accordion>
-  <Accordion title="2026-12-01 恢复 SWE-2.1" id="2026-12-01-restore-swe-2-1">
-    参考回答与检测回答的口径统一后，`swe-2.1` 的参考批次放回正式库，参考文件与移出前逐字节相同。参考库为 78 个指纹身份、2,953 条回答。
-
-    重训后嵌套留出 Top-1 为 871/936，温度 τ 为 4.770。相同的 154 个旧完整固定组逐组首选一致，Top-1 前后均为 141，Top-3 均为 151。SWE-2.1 的两组固定评估回答都排第一，置信度为 0.74 和 0.97。全库评估覆盖 156/158 组、468/474 条回答。
-
-    `kimi-k3.1-pro` 与 SWE-2.1 仍然相近。手头 15 组 `kimi-k3.1-pro` 回答（固定评估 2 组、12 月 1 日采集的 13 组）中，没有一组被判为 SWE-2.1：14 组首选正确，1 组被判为 `kimi-k3`。其中 6 组的第二名是 SWE-2.1，`kimi-k3.1-pro` 的置信度最低为 0.83。
-  </Accordion>
-  <Accordion title="2026-12-01 参考回答与检测回答统一只取前 N 个整数" id="2026-12-01-reference-cut">
-    建库时每条参考回答只保留前 `expected_count` 个有效整数，评分时每条检测回答也只使用前 `expected_count` 个。`unified_reference.jsonl` 仍保存回答原文，参考库仍为 77 个指纹身份、2,917 条回答。
-
-    此前参考回答按全长建库，而宽松模式会让检测回答停在要求数量。2,917 条参考回答中有 912 条超过要求数量，涉及 64 个身份。位置和顺序特征按数字在整条回答中的相对位置计算，同一型号的参考回答与检测回答因此对不上。`kimi-k3.1-pro` 受影响最明显：36 条参考中有 33 条超长，这 33 条的长度中位数是要求数量的 1.18 倍。移出 SWE-2.1 之前，它的一组固定评估回答被判为 `swe-2.1`；移出之后两组首选正确，置信度只有 0.39 和 0.60。
-
-    重建并重训后，相同的 154 个完整固定组 Top-1 从 138 升至 141，Top-3 前后均为 151，家族命中从 151 升至 152。`deepseek-v4-flash-0731` 的两组、`deepseek-v4.1-flash` 和 `deepseek-v3.2` 各一组改判正确；`deepseek-v4-pro` 的一组改判为 `deepseek-v4-pro-0813`。`kimi-k3.1-pro` 两组的置信度升至 0.99 和 0.97。第一候选置信度的二元 NLL 从 0.168 降至 0.163，ECE 从 0.053 降至 0.049。库内嵌套留出 Top-1 为 861/924，此前为 860/924；温度 τ 为 4.769。
-
-    另有 148 组没有参与本次修改的库内回答：9 月 14 日的 65 组、12 月 1 日新采的 72 组，以及发现问题后新采的 11 组 `kimi-k3.1-pro`。前两批的 Top-1 前后都是 116 组：`claude-haiku-4.5` 的一组改判正确，`gemini-3.7-flash` 的一组改判为 `gemini-3.8-flash`；12 月 1 日那批里 `kimi-k3.1-pro` 的一组前后都被判为 `kimi-k3`。新采的 11 组 `kimi-k3.1-pro` 修改前只有 3 组首选正确，另外 8 组被判为 `qwen3.8-omni-flash`、`hy4`、`kimi-k3` 或 `gemini-4-carbon`；修改后 11 组全部正确，置信度均不低于 0.94。
-
-    指纹色图的输入同样只取前 N 个整数，77 个型号中有 64 个的色图随之改变。`fingerprint_palette.json` 没有重新拟合。
-
-    四个 SDK 的评分实现同步修改，随 0.2.1 发布。0.2.0 在严格模式下仍按全长评分，遇到超长回答时与新参考库的口径不一致；宽松模式不受影响。
-  </Accordion>
-  <Accordion title="2026-12-01 新增指纹色图参数" id="2026-12-01-fingerprint-palette">
-    新增 `fingerprint_palette.json`，网站用它把一组回答画成 12×12 的指纹色图。参数从当前 77 个指纹身份的参考回答拟合一次：位置特征经收缩的 Fisher 判别得到 24 个坐标，其中 18 个决定 6 种颜色，其余 6 个决定明暗图案。文件冻结，入库和重训不改动。色图只用于展示，不参与评分，检测结果不变。
-  </Accordion>
-  <Accordion title="2026-12-01 暂时移出 SWE-2.1" id="2026-12-01-remove-swe-2-1">
-    按维护者要求，暂时从正式库删除 `swe-2.1` 的 1 个参考批次（36 条回答，渠道 `devin-cli-subscription`）。参考库变为 77 个指纹身份、2,917 条回答。该批次原样保存在 [SWE-2.1 归档](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/swe-2.1-devin-cli-max-20261125.tar.zst)的 `SWE-2.1-reference-batch.jsonl` 中，与删除前的参考行逐字节相同，恢复时重新入库即可。
-
-    删除前，SWE-2.1 与 `kimi-k3.1-pro` 难以区分：检测器给出的相对距离只有 1.07（1.00 为 SWE-2.1 自身样本之间的距离），与 `gpt-5.4` 和 `hy4` 也只有 1.07；固定评估中 `kimi-k3.1-pro` 第一组的首选是 SWE-2.1。固定评估集保留 SWE-2.1 的两组记录，评估器把它列为已退役型号，不计入计划组。
-
-    删除后重训：嵌套留出 Top-1 为 860/924，二元 NLL 为 0.144（常数基线 0.252），AUC 为 0.935，温度 τ 为 4.681。相同的 154 个旧完整组中，Top-1 前后均为 138 组，Top-3 均为 151 组：`kimi-k3.1-pro` 第一组改为正确，`deepseek-v4-flash-0731` 第一组改判为 `deepseek-v4-flash`（真值第 2）。全库评估覆盖 154/156 组、462/468 条回答。
-  </Accordion>
-  <Accordion title="2026-11-30 补充 Claude 5 系列参考样本" id="2026-11-30-claude-5">
-    在原有参考基础上，为 Opus 5 补入 33 条回答，为 Sonnet 5 补入 36 条回答。参考库包含 78 个指纹身份、2,953 条回答，其中 Opus 5 共 94 条，Sonnet 5 共 72 条。
-
-    两款型号均通过 OpenRouter 固定 Anthropic 上游采集，关闭供应商回退，使用流式 Messages 和默认推理设置。Opus 5 的 31 条新回答使用标签列预览提示，保留固定挑战要求的数量，与此前成功采到的两条回答合用。提示修订明确了标签数量，调整了字段顺序，并清空部分挑战原有的系统提示。原始尝试和修订记录保存在 [claude-opus-5-openrouter-anthropic-label-preview-20261130](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/claude-opus-5-openrouter-anthropic-label-preview-20261130.tar.zst)。
-
-    Opus 5 批次中的 32 条回答自然结束。一条回答已完整输出要求的 332 个整数，随后在规格说明阶段被标记为拒绝，采纳记录保留了原文和 `refusal` 标记。宽度 301、330、324 的三道题仍缺少有效回答。Sonnet 5 的 36 条参考均自然结束，采样证据位于 [claude-sonnet-5-openrouter-anthropic-20261130](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/claude-sonnet-5-openrouter-anthropic-20261130.tar.zst)。
-
-    补入两款型号的参考后，[issue #48](https://github.com/Ikaleio/dubias/issues/48) 的四组附件均首选其声明型号。Opus 5 和 Sonnet 5 各两组三条独立 Messages 回答均识别正确，Sonnet 5 的两组 Chat Completions 对照也均正确。Issue #39 的四组 Opus 4.7 / 4.8 对照均保持正确。
-
-    相同的 156 个旧完整固定组逐组首选一致，Top-1 前后均为 140/156，Top-3 均为 153/156。采用本次两款型号的新固定回答后，全库覆盖 156/158 组、468/474 条有效回答，Top-1 从 137/156 提升至 140/156。
-  </Accordion>
-  <Accordion title="2026-11-29 新增 Qwen4-Max" id="2026-11-29-qwen4-max">
-    `qwen4-max` 归入 Qwen 家族，新增 36 条自然结束的固定挑战参考回答。参考库共有 78 个指纹身份、2,884 条回答。
-
-    参考采样与两组独立固定评估均使用流式 Chat Completions，请求 `qwen/qwen4-max`，推理档位为 `minimal`。OpenRouter 固定 `alibaba` 路由并关闭供应商回退，回包报告 Alibaba 和 `qwen/qwen4-max`。参考请求、原始响应和入库收据保存在 [qwen4-max-openrouter-alibaba-minimal-20261129](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/qwen4-max-openrouter-alibaba-minimal-20261129.tar.zst)。
-
-    重训后，Qwen4-Max 在两组各三条回答的独立固定评估中均排第一。对相同的 154 个旧完整组复跑，Top-1 前后各命中 138 组，Top-3 各命中 151 组。全库评估覆盖 156/158 组、468/474 条回答。
-  </Accordion>
-  <Accordion title="2026-11-25 新增 SWE-2.1" id="2026-11-25-swe-2-1">
-    SWE-2.1 以 `swe-2.1` 入库，新增 36 条固定挑战参考回答。参考库现有 77 个指纹身份、2,848 条回答。参考采样和独立评估均通过 Devin CLI 订阅渠道 `devin-cli-subscription`，推理档位为 `Max`，采集记录中的生成型号为 `swe-2-1-max`。
-
-    另用 6 个独立会话采集两组固定评估，每组三条回答，仅用于评估。重训后，第一组和第二组都将 SWE-2.1 排在 77 个候选的第一位。
-
-    在 10 月 1 日归档的同一批 102 组回答上，重训前后 Top-1 命中由 79 组降至 78 组，Top-3 均为 93 组。`gemini-3.7-flash` 的第一组从第一名降至第二名。剔除后来有过补测或替换的 10 组后，其余 92 组的 Top-1 由 78 降至 77，Top-3 均为 89。11 月 23 日记录的 152 个完整组缺少逐条回答，本次只能重放上述历史子集。
-  </Accordion>
-  <Accordion title="2026-11-23 新增 GLM-5.4" id="2026-11-23-glm-5-4">
-    `glm-5.4` 归入 GLM 家族，新增 36 条自然结束的固定挑战参考回答。参考库共有 76 个指纹身份、2,812 条回答。
-
-    参考采样与两组独立固定评估均直连智谱 Coding Plan，使用流式 Responses 和服务端默认推理设置。回包型号为 `glm-5.4`，渠道记为 `z-ai-coding-plan-subscription`。参考请求、原始响应和入库收据保存在 [glm-5.4-z-ai-coding-plan-20261123](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/glm-5.4-z-ai-coding-plan-20261123.tar.zst)。
-
-    重训后，GLM-5.4 的两组独立评估均排第一，GLM-5.3 的两组也位列各自第一。相同的 150 个旧完整组重放后，Top-1 前后各命中 136 组，Top-3 各命中 147 组。全库评估覆盖 152/154 组、456/462 条回答。
-  </Accordion>
-  <Accordion title="2026-11-19 新增 Hy4 和 Hy4 Flash" id="2026-11-19-hy4">
-    `hy4` 和 `hy4-flash` 各新增 36 条固定挑战参考回答，归入 Hunyuan 家族。参考库共有 75 个指纹身份、2,776 条样本。
-
-    参考采样和各两组独立固定评估都使用流式 Chat Completions，并关闭推理。OpenRouter 路由分别固定为 Hy4 的 `tencent/fp4` 和 Hy4 Flash 的 `tencent/fp8`，关闭供应商回退。回包确认了 Tencent 和对应型号。
-
-    Hy4 的 34 条参考回答自然结束，2 条达到固定的 500 整数上限。Hy4 Flash 对应为 16 条自然结束和 20 条达到上限，截断标记和原始响应保存在采样批次中。
-
-    重训后，两款模型各自的两组独立固定评估都排第一。相同的 146 个旧完整组中，Top-1 命中为 132 → 132，Top-3 命中为 143 → 143。全库评估覆盖 150/152 组、450/456 条回答。
-  </Accordion>
-  <Accordion title="2026-11-19 新增 Gemini 4 Neon" id="2026-11-19-gemini-4-neon-vertex">
-    `gemini-4-neon` 新增 36 条固定挑战参考回答，来源为 OpenRouter 的 Google Vertex Global。参考库共有 73 个指纹身份、2,704 条样本。
-
-    参考采样和两组各三条独立固定评估使用流式 Chat Completions 和 `low` 推理强度，固定 `google-vertex/global` 并关闭渠道回退。36 条参考回答全部自然结束。原始响应和入库收据保存在 [gemini-4-neon-openrouter-google-vertex-global-low-20261119](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gemini-4-neon-openrouter-google-vertex-global-low-20261119.tar.zst)。
-
-    重训后，两组独立固定评估都把 Neon 排在第一。相同的 144 个旧完整组中，Top-1 命中为 131 → 130，Top-3 命中为 141 → 141。全库评估覆盖 146/148 组、438/444 条回答。
-  </Accordion>
-  <Accordion title="2026-11-18 Opus 4.7 和 4.8 切换到 Anthropic" id="2026-11-18-opus-anthropic">
-    `claude-opus-4.7` 和 `claude-opus-4.8` 各采用 36 条新参考。采样通过 OpenRouter 固定 Anthropic 上游，关闭供应商回退，沿用原来的 36 道题和系统提示。72 个回包都确认了 Anthropic 和对应型号，并自然结束。两个型号继续沿用原有标签。
-
-    8 月的 72 条 oaipro 参考和 9 月的 12 条独立评估回答进入研究归档。每个型号另外用相同的 6 道固定评估题独立采样，使用流式 Messages 和默认推理设置。参考库共有 72 个指纹身份、2,668 条参考回答。
-
-    新版检测器把两款 Opus 的 4 组新评估都排到对应型号第一，也识别出 issue #39 的 4 组附件。在更新后的同一份评估集上，完整组首选命中从 128/144 升到 131/144。
-  </Accordion>
-  <Accordion title="2026-11-18 新增 GPT-6.2 Sol 和 Astra" id="2026-11-18-gpt-6-2-openrouter">
-    `gpt-6.2-sol` 和 `gpt-6.2-astra` 各新增 36 条固定挑战参考回答，参考库扩展到 72 个指纹身份、2,668 条样本。OpenRouter 的路由元数据确认两批回答都由 OpenAI 提供，版本分别为 `openai/gpt-6.2-sol-20261117` 和 `openai/gpt-6.2-astra-20261117`。
-
-    两款模型的参考采样和独立固定评估都用流式 Responses、`low` 推理强度和固定的 OpenAI 路由，关闭供应商回退。每款模型各有两组独立评估，每组三条回答。参考请求、原始响应和入库收据分别保存在 [Astra 归档](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gpt-6.2-astra-openrouter-openai-low-20261118.tar.zst)和 [Sol 归档](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gpt-6.2-sol-openrouter-openai-low-20261118.tar.zst)。
-
-    重训后，Sol 和 Astra 各自的两组独立评估都把对应型号排在第一。对上一版发布库的 140 个完整组原样回放，Top-1 命中从 128 组变为 126 组。当前评估覆盖 144/146 组、432/438 条回答。
-  </Accordion>
-  <Accordion title="2026-11-13 新增 Gemini 4 Hydrogen" id="2026-11-13-gemini-4-hydrogen-vertex">
-    `gemini-4-hydrogen` 新增 36 条固定挑战参考回答，来源为 OpenRouter 的 Google Vertex Global。参考库共有 70 个指纹身份、2,596 条样本。
-
-    参考采样和两组各三条独立固定评估都使用流式 Chat Completions 和 `low` 推理强度，固定 `google-vertex/global` 并关闭渠道回退。36 条参考回答中有 35 条自然结束，1 条达到 500 个整数的采样上限。
-
-    重训后，两组独立固定评估都把 Hydrogen 排在第一。相同的 138 个旧完整组中，Top-1 命中为 125 → 126，Top-3 命中为 135 → 135。评估覆盖 140/142 组、420/426 条回答。
-  </Accordion>
-  <Accordion title="2026-11-11 切换 Gemini 4 Argon 到 Vertex US" id="2026-11-11-gemini-4-argon-vertex">
-    `gemini-4-argon` 的 36 条正式参考回答切换到 `openrouter/google-vertex/us`，与 Carbon 统一使用 Vertex US。参考采样和两组三条独立固定评估均在 `ika-jp-1` 执行，沿用原固定挑战、流式 Chat Completions 和 `low` 推理强度，关闭渠道回退。42 条回答全部首次采集通过；参考回答中 33 条自然完成，3 条在固定的 500 个整数上限结束并保留截断标记。
-
-    替换并重训后，Vertex Argon 的固定评估命中 2/2 组，Vertex Carbon 命中 2/2 组。相同的其余 136 个旧完整组 Top-1 命中 122 → 123，Top-3 命中 133 → 133。全库覆盖 138/140 组、414/420 条回答，完整组 Top-1 命中 125/138。
-
-    AI Studio Argon 旧批次已退出正式库，原始采样和旧评估记录归档本地留存。其余 2,524 条参考回答保持原样，参考库仍有 69 个指纹身份、2,560 条样本。后续 Google 模型采样默认固定 Google Vertex，参考采样和独立评估沿用同一路由。新批次证据和入库收据保存在 [gemini-4-argon-openrouter-google-vertex-us-low-20261111](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gemini-4-argon-openrouter-google-vertex-us-low-20261111.tar.zst)。
-  </Accordion>
-  <Accordion title="2026-11-11 切换 Gemini 4 Carbon 到 Vertex US" id="2026-11-11-gemini-4-carbon-vertex">
-    `gemini-4-carbon` 的 36 条正式参考回答切换到 `openrouter/google-vertex/us`。流式 Chat Completions 请求沿用原固定挑战和 `low` 推理强度，关闭渠道回退。36 条回答都在首次请求自然结束。AI Studio 批次已退出正式库并归档，参考库仍有 69 个指纹身份、2,560 条样本。
-
-    固定评估从同一渠道另采两组三条回答。重训后，同一批 Vertex 回答从两组均排第二变为两组均排第一。其余 136 个旧完整组的首选全部一致，Top-1 命中 120 组，Top-3 命中 133 组。Argon 的两组首选仍是 Carbon。全库覆盖 138/140 组、414/420 条回答，完整组 Top-1 命中 122/138。
-
-    Vertex US 的采样证据和入库收据保存在 [gemini-4-carbon-openrouter-google-vertex-us-low-20261111](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gemini-4-carbon-openrouter-google-vertex-us-low-20261111.tar.zst)。
-  </Accordion>
-  <Accordion title="2026-11-10 新增 claude-fable-5.2" id="2026-11-10-claude-fable-5-2">
-    新增 `claude-fable-5.2` 的 36 条固定挑战回答，参考库扩展到 68 个指纹身份、2,524 条样本。请求型号为 `anthropic/claude-fable-5.2`，使用 OpenRouter Chat Completions 流式输出、`reasoning_effort=low` 和固定 `openrouter/anthropic` 官方供应商渠道，禁止回退。36 条回答均在首次尝试自然完成，无截断，返回型号和 Anthropic 供应商元数据通过原始响应校验。原有 2,488 条参考回答逐条保持原样。
-
-    独立评估沿用原固定挑战，另采两组三条回答，使用相同渠道和 `low` 推理强度，6 条均在首次尝试通过。评估回答不参与建库、训练或校准。重训后，新模型两组均排名第一。相同的 134 个旧完整组预测全部保持不变，入库前后都命中 121 组。全库完成 136/138 组、408/414 条回答，完整组命中 123/136。两组既有采集缺口属于 `kimi-k2.8-preview`。
-
-    采样证据和入库收据保存在 [claude-fable-5.2-openrouter-anthropic-low-20261110](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/claude-fable-5.2-openrouter-anthropic-low-20261110.tar.zst)。
-  </Accordion>
-  <Accordion title="2026-11-10 新增 muse-ember" id="2026-11-10-muse-ember">
-    新增 `muse-ember` 的 36 条固定挑战回答，参考库扩展到 67 个指纹身份、2,488 条样本。请求型号为 `meta/muse-ember`，使用 OpenRouter Chat Completions 流式输出、`reasoning_effort=low` 和固定 `openrouter/meta` 渠道，禁止回退。36 条回答均在首次尝试自然完成，无截断，返回型号和 Meta 供应商元数据通过原始响应校验。原有 2,452 条参考回答逐条保持原样。
-
-    独立评估沿用原固定挑战，另采两组三条回答，使用相同渠道和 `low` 推理强度，6 条均在首次尝试通过。评估回答不参与建库、训练或校准。重训后，新模型两组均排名第一。相同的 132 个旧完整组命中数为 118→119，前三候选覆盖保持 129；唯一的预测变化是 `deepseek-v4-flash-0731` 第 1 组改为正确判定。全库完成 134/136 组、402/408 条回答，完整组命中 121/134。两组既有采集缺口属于 `kimi-k2.8-preview`。
-
-    采样证据和入库收据保存在 [muse-ember-openrouter-meta-low-20261110](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/muse-ember-openrouter-meta-low-20261110.tar.zst)。
-  </Accordion>
-  <Accordion title="2026-11-03 新增 openPangu-2.0-Pro 和 Flash" id="2026-11-03-openpangu">
-    新增 `openpangu-2.0-pro` 和 `openpangu-2.0-flash`，两款模型各自的两组独立固定评估都将正确型号排在第一。参考库扩展到 66 个指纹身份、2,452 条样本。
-
-    每款模型入库 36 条固定挑战回答，直接调用华为云 MaaS 的 OpenAI 兼容流式接口，渠道标记为 `huaweicloud`。`--effort none` 对应官方参数 `chat_template_kwargs: {thinking: false}`，输出上限为 8,192 tokens。原有 2,380 条参考回答逐条保持原样。
-
-    Pro 的 7 条参考回答自然完成，29 条在 500 个整数处截断。Flash 的 3 条自然完成，33 条按同一上限截断。每题采用首条合格回答，五条失败尝试和此前默认思考模式的采集历史都随原始证据保存。
-
-    独立评估沿用原固定挑战，每款模型另采两组三条回答，使用相同官方渠道和关闭思考的参数，按既有策略在题目要求的整数数量处结束读取。评估回答独立存放，不参与建库、训练或校准。重训后，相同的 128 个旧完整组命中数为 115→114；全库完成 132/134 组、396/402 条回答，完整组命中 118/132。两组既有采集缺口属于 `kimi-k2.8-preview`。
-
-    新增两款模型的四组评估全部命中。采样和入库证据保存在 [openpangu-2.0-pro-huaweicloud-none-20261103](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/openpangu-2.0-pro-huaweicloud-none-20261103.tar.zst) 和 [openpangu-2.0-flash-huaweicloud-none-20261103](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/openpangu-2.0-flash-huaweicloud-none-20261103.tar.zst)。
-  </Accordion>
-  <Accordion title="2026-10-27 新增 gpt-6.1-terra" id="2026-10-27-gpt-6-1-terra">
-    新增 `gpt-6.1-terra` 的 36 条固定挑战回答，参考库扩展到 64 个指纹身份、2,380 条样本。请求型号为 `openai/gpt-6.1-terra`，使用 OpenRouter Chat Completions 流式输出、`reasoning_effort=low` 和固定 `openrouter/openai` 官方供应商渠道，禁止回退。
-
-    36 条参考回答全部在首次尝试自然完成，返回型号和 OpenAI 供应商信息通过原始响应校验。提示词和系统提示沿用固定挑战集，原有 2,344 条参考回答逐条保持原样。采集证据和入库收据保存在 [gpt-6.1-terra-openrouter-openai-low-20261027](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gpt-6.1-terra-openrouter-openai-low-20261027.tar.zst)。
-
-    固定评估沿用既有的两组三条独立挑战，固定相同供应商路由和 `low` 推理档位，六条回答全部首次通过。评估回答单独保存，不参与建库、训练或校准。
-
-    重训后，新增两组都将 `gpt-6.1-terra` 排在第一。原有 126 个完整组的预测全部保持不变，入库前后都命中 113 组。全库评估覆盖 128/130 组、384/390 条有效回答，完整组命中 115/128。其余两组属于既有的 `kimi-k2.8-preview` 配额缺失，评估与训练之间的回答和提示词重合数均为零。
-  </Accordion>
-  <Accordion title="2026-10-25 新增 minimax-m3.1-flash" id="2026-10-25-minimax-m3-1-flash">
-    新增 `minimax-m3.1-flash` 的 36 条固定挑战回答，参考库扩展到 63 个指纹身份、2,344 条样本。请求型号为 `minimax/minimax-m3.1-flash`，使用 OpenRouter Chat Completions 流式输出、`reasoning_effort=low` 和固定 `openrouter/minimax` 官方供应商渠道，禁止回退。返回型号和 Minimax 供应商信息通过原始响应校验。
-
-    22 条参考回答自然完成，14 条在 500 个整数处按采样上限截断。提示词和系统提示沿用固定挑战集，`query-10` 的前两次数字不足尝试随成功回答保存在 [minimax-m3.1-flash-openrouter-minimax-low-20261025](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/minimax-m3.1-flash-openrouter-minimax-low-20261025.tar.zst)，按每题首条合格回答入库。原有 2,308 条参考回答逐条保持原样。
-
-    固定评估沿用既有的两组三条独立挑战，固定相同供应商路由和 `low` 推理档位。评估回答单独保存，不参与建库、训练或校准。
-
-    重训后，新增两组都将 `minimax-m3.1-flash` 排在第一。原有 124 个完整组的预测全部保持不变，入库前后都命中 111 组。全库评估覆盖 126/128 组、378/384 条有效回答，完整组命中 113/126。其余两组属于既有的 `kimi-k2.8-preview` 配额缺失。
-  </Accordion>
-  <Accordion title="2026-10-24 新增 gemini-3.5-flash-lite" id="2026-10-24-gemini-3-5-flash-lite">
-    新增 `gemini-3.5-flash-lite` 的 36 条固定挑战回答，参考库扩展到 62 个指纹身份、2,308 条样本。请求型号为 `google/gemini-3.5-flash-lite`，使用 OpenRouter Chat Completions 流式输出、`reasoning_effort=minimal` 和固定 `openrouter/google-ai-studio` 官方供应商渠道，禁止回退。这个型号要求开启思考，本次选择其支持的最低推理档位。
-
-    36 条参考回答全部在首次尝试通过校验，返回型号和 Google AI Studio 供应商信息通过原始响应核验。33 条自然完成，3 条在 500 个整数处按采样上限截断。提示词和系统提示沿用固定挑战集，原有 2,272 条参考回答逐条保持原样。采集证据和入库收据保存在 [gemini-3.5-flash-lite-openrouter-google-ai-studio-minimal-20261024](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gemini-3.5-flash-lite-openrouter-google-ai-studio-minimal-20261024.tar.zst)。
-
-    固定评估沿用既有的两组三条独立挑战，请求相同供应商路由和 `minimal` 档位。评估回答单独保存，不参与建库、训练或校准。
-
-    新增 6 条评估回答也全部在首次尝试通过校验。重训后，两组均将 `gemini-3.5-flash-lite` 排在第一。原有 122 个完整组的预测全部保持不变，入库前后都命中 109 组。全库评估覆盖 124/126 组、372/378 条有效回答，完整组命中 111/124。其余两组属于既有的 `kimi-k2.8-preview` 配额缺失。
-  </Accordion>
-  <Accordion title="2026-10-24 新增 kimi-k3.1-pro" id="2026-10-24-kimi-k3-1-pro">
-    新增 `kimi-k3.1-pro` 的 36 条固定挑战回答，参考库扩展到 61 个指纹身份、2,272 条样本。请求型号为 `moonshotai/kimi-k3.1-pro`，使用 OpenRouter Chat Completions 流式输出、`reasoning_effort=none` 和固定 `openrouter/moonshotai/mxfp4` 渠道，禁止回退。返回型号和 Moonshot AI 供应商信息通过原始响应校验。
-
-    32 条参考回答自然完成，4 条在 500 个整数处按采样上限截断。提示词和系统提示沿用固定挑战集，17 条失败尝试与后续成功回答一起保存在 [kimi-k3.1-pro-openrouter-moonshotai-none-20261024](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/kimi-k3.1-pro-openrouter-moonshotai-none-20261024.tar.zst)，按每题首条合格回答入库。原有 2,236 条参考回答逐条保持原样。
-
-    固定评估沿用既有的两组三条独立挑战，固定相同供应商路由，请求关闭思考。评估回答单独保存，不参与建库、训练或校准。
-
-    重训后，新增两组都将 `kimi-k3.1-pro` 排在第一。原有 120 个完整组的预测全部保持不变，入库前后都命中 107 组。全库评估覆盖 122/124 组、366/372 条有效回答，完整组命中 109/122。其余两组属于既有的 `kimi-k2.8-preview` 配额缺失。
-  </Accordion>
-  <Accordion title="2026-10-17 新增 deepseek-v4.1-flash-1017" id="2026-10-17-deepseek-flash-1017">
-    `deepseek-v4.1-flash-1017` 请求 `deepseek/deepseek-v4.1-flash`，固定 OpenRouter 的 `openrouter/deepseek` 官方供应商渠道，禁止回退。采样使用 Chat Completions 流式输出和 `reasoning_effort=low`。
-
-    `1017` 标签依据 [DeepSeek 官方 2026-10-17 更新公告](https://api-docs.deepseek.com/updates/)：官方 API 的稳定别名已升级。OpenRouter 的目录仍标记 `20260910`，原始响应返回无日期型号，不能独立证明日期版本。采样证据保存在 [deepseek-v4.1-flash-1017-openrouter-deepseek-low-20261017](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/deepseek-v4.1-flash-1017-openrouter-deepseek-low-20261017.tar.zst)。
-
-    本次入库补充两组三条独立固定评估回答，沿用固定挑战、相同渠道和 `low` 档位。评估回答不参与建库、训练或校准。
-
-    36 条参考回答和 6 条独立评估回答全部在首次尝试自然完成。参考库共有 60 个身份、2,236 条样本。重训后，新模型两组均排名第一。旧的 118 个完整组从 107 组正确降至 105 组：旧版 `deepseek-v4.1-flash` 第 1 组和 `gpt-5.4` 第 2 组均改判为 `1017`。评估覆盖 120/122 组、360/366 条回答，完整组命中 107/120。
-  </Accordion>
-  <Accordion title="2026-10-13 新增 muse-wonder" id="2026-10-13-muse-wonder">
-    新增 `muse-wonder` 的 36 条固定挑战回答，正式库扩展到 58 个指纹身份、2,164 条样本。请求型号为 `meta/muse-wonder`，使用 OpenRouter Chat Completions 流式输出、`reasoning_effort=low` 和固定 `openrouter/meta` 渠道，禁止回退。36 条回答均在首次尝试自然完成，无截断，返回型号和 Meta 供应商元数据通过原始响应校验。
-
-    采样证据和入库收据保存在 [muse-wonder-openrouter-meta-low-20261013](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/muse-wonder-openrouter-meta-low-20261013.tar.zst)。本次入库同步补充两组三条独立固定评估回答，使用相同渠道和 `low` 推理强度。评估回答只用于评估，不参与建库、训练或校准。
-  </Accordion>
-  <Accordion title="2026-10-11 检测器改为二进制 shared_detector.bin" id="2026-10-11-detector-bin">
-    检测器参数改存为 `shared_detector.bin`：JSON 头加 float32 数值。网站下载的检测器从 9.75 MB 降到 3.37 MB。留出集的预测和排名没有变化（116/116 组相同，置信度最大变化 1.8e-7）。删除 `import_manifest.json`。
-  </Accordion>
-  <Accordion title="2026-10-08 删除 muse-spark-1.3-contributor" id="2026-10-08-muse-contributor">
-    维护者确认 `muse-spark-1.3-contributor` 与 `muse-spark-1.3` 是同一模型，因此删除前者的 2 个参考批次（36 条回答，渠道 `openrouter/unknown`）。正式库变为 57 个指纹身份、2,128 条样本。删除前的两行参考批次可从 git 历史找回。
-
-    删除前，参考库按环境留一检验两者的回答级区分：72 条回答中只有 33–37 条判对，与环境内随机打乱标签的结果没有差别。固定评估集保留该型号的采集记录；评估器把它列为已退役型号，不计入计划组。
-  </Accordion>
-  <Accordion title="2026-10-08 排名器加入位置/顺序判别" id="2026-10-08-ranker-v2">
-    `shared_detector.json` 升级为 `shared-detector-v2`。排名分数改为频率排名与位置/顺序判别各占一半，计算方法见[排名与校准](../principles/ranking.mdx)。权重和收缩系数在 58 个身份的参考库上按环境留一交叉验证，从预先声明的网格中选出：原排名器命中 631/696 组，新排名器命中 642/696 组。联合生成过程模型作为第三个分量只多命中 1 组，且嵌套选择不稳定，因此没有加入产品。
-
-    删除 `muse-spark-1.3-contributor` 后重训：嵌套留出 top-1 为 641/684，二元 NLL 为 0.138（常数基线 0.235），AUC 为 0.931，温度 τ 为 4.781。固定评估完整组命中 103/114；在相同的 114 组上，用同一参考库重训的原排名器命中 100/114。固定评估集只用于评估，没有参与选择或校准。
-
-    固定评估中 13 条回答的最小有效数字不低于 200（涉及 claude-haiku-4.5、gpt-6-sol、gpt-5.4、gpt-5.6-terra）。按维护者要求，这些槽位改用同一数量的新提示词重测，并锁定官方供应商；旧尝试全部保留。重测回答的最小值为 1–103。
-  </Accordion>
-  <Accordion title="2026-10-08 合并 GPT-6 Astra 与 GPT-6.1 Sol 指纹身份" id="2026-10-08-astra-sol">
-    按维护者要求，将 `gpt-6-astra` 和 `gpt-6.1-sol` 合并为一个指纹类别：内部 ID 为 `gpt-6-astra`，界面显示为 `gpt-6-astra/6.1-sol`（批次字段 `model.display_name`）。两个批次各 36 条回答共同参与建库和排名器训练，正式库变为 58 个指纹身份、2,164 条样本。请求型号、响应型号、样本 ID、采集渠道和原始证据保持原值；改名前的两行参考批次可从 git 历史找回。
-
-    检测结果只报告合并类别，不再给两个名字分别排名；网站在该类别排名第一时提示两者无法靠数字指纹可靠区分。固定评估保留两种请求型号的全部 4 组、12 条回答，分别展示原始采样型号，真值映射到合并类别。合并前两个名字之间的误判在合并口径下计为正确，因此评估命中数的变化包含标签合并的影响，不能直接解释为模型区分能力提高。
-  </Accordion>
-  <Accordion title="2026-10-08 新增 claude-haiku-5.5" id="2026-10-08-haiku-5.5">
-    新增 `claude-haiku-5.5` 的 36 条固定挑战回答，正式库扩展到 59 个型号、2,164 条样本。请求型号为 `anthropic/claude-haiku-5.5`，使用 OpenRouter Chat Completions 流式输出、`reasoning_effort=low` 和固定 `openrouter/anthropic` 渠道，禁止回退。提示词和系统提示沿用固定挑战集。
-
-    本机前三次请求因地区限制返回 HTTP 403，随后在 Ikaleio-TYO 续采同一批次。36 条回答均自然完成，无截断，返回型号和 Anthropic 供应商元数据均通过原始响应校验。采样证据、3 条失败尝试和入库收据保存在 [claude-haiku-5.5-openrouter-anthropic-low-20261008](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/claude-haiku-5.5-openrouter-anthropic-low-20261008.tar.zst)。现有固定评估集尚未覆盖这个新增型号。
-  </Accordion>
-  <Accordion title="2026-10-03 扩充 Seed 与 Qwen 参考型号" id="2026-10-03-seed-qwen">
-    新增 `seed-2.1-turbo`、`seed-2.0-lite`、`seed-2.0-mini`、`qwen3.8-flash` 和 `qwen3.8-omni-flash`，各 36 条固定挑战回答。正式库扩展到 58 个型号、2,128 条样本。五个批次使用同一套固定提示词，均通过 OpenRouter Chat Completions 流式采集；Seed 固定 `openrouter/seed/fp8`，Qwen 固定 `openrouter/alibaba`，均禁止回退。
-
-    最初使用默认推理强度。Turbo 的 `query-15` 第 7 次尝试改用 `low`；之后按用户要求，对剩余未完成题使用 `none` 关闭推理：Turbo 13 条、Flash 29 条、Omni-Flash 6 条。已成功的回答保留原设置，提示词与前缀未改。实际参数、生效尝试、原始响应、失败记录和入库收据保存在 [seed-qwen-20261003](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/seed-qwen-20261003.tar.zst)；Flash 的旧限流批次也保留，但未入库。
-
-    所有批次在 500 个整数处自动截断，并保留 `truncated` 状态：Turbo 7 条、Lite 7 条、Mini 4 条、Flash 4 条、Omni-Flash 4 条；其余回答自然完成。入库核对原始响应中的返回型号和供应商元数据，不按检测排名筛选回答。现有固定评估集尚未覆盖这五个新增型号。
-  </Accordion>
-  <Accordion title="2026-10-01 gpt-5.x 与 gpt-6 系列映射到 o200k_base" id="2026-10-01-gpt-tokenizer">
-    `tokenizer_bank.json` 的 OpenAI o200k_base 映射覆盖所有以 `gpt-5` 或 `gpt-6` 开头的型号（维护者确认）。此前 `gpt-5` 已覆盖 gpt-5.x；`gpt-6` 开头的型号原本只有 gpt-6-astra 经 o200k 类的别名匹配，这条别名随之删除。这些型号按厂商公开的分词器核对，只有完全一致才算一致；排名不受影响。这是对生成文件的手工修改：重新运行 `token-fp export-api-bank` 前，需要先把这些映射加入生成工具。
-  </Accordion>
-  <Accordion title="2026-09-30 六个 OpenAI 参考模型改为直连低推理强度" id="2026-09-30-openai-direct">
-    将 gpt-5.4、gpt-5.5、gpt-5.6-sol、gpt-5.6-terra、gpt-5.6-luna、gpt-6-astra 的 16 个 `codex-subscription` 批次（216 条，推理强度未记录）全部退出正式库，原始行可从 git 历史找回。替换原因：配对研究（`research/studies/astra-sol-separation/`）发现，原参考库的采集渠道和推理设置不一致，会干扰 gpt-6-astra 与 gpt-6.1-sol 的指纹比较。新批次使用 OpenAI Key 从本机直连 `api.openai.com` 的 Responses 接口，流式、`reasoning_effort=low`，与 `gpt-6-sol` 一致；各完成 36 道固定挑战，提示词与系统提示和原批次逐条相同，证据见[归档索引](https://github.com/Ikaleio/dubias-collections#batches)中以 `-openai-direct-20260930` 结尾的批次。返回型号为 `gpt-5.4-2026-03-05`、`gpt-5.5-2026-04-23`，其余与请求名相同。截断（达到采样上限）：gpt-5.6-luna 7 条、gpt-5.6-terra 1 条、gpt-5.4 1 条，其余自然完成。失败尝试均保留：gpt-6-astra 4 次、gpt-5.4 3 次连接中断，gpt-5.6-terra 1 次、gpt-5.6-luna 2 次有效数字不足，均在下一次尝试成功。
-  </Accordion>
-  <Accordion title="2026-09-30 新增 gpt-6.1-sol，统一 Claude 标签" id="2026-09-30">
-    新增 `gpt-6.1-sol` 的 36 条固定挑战回答，证据保存在 [gpt-6.1-sol-openrouter-openai-20260930](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gpt-6.1-sol-openrouter-openai-20260930.tar.zst)。请求 OpenRouter 型号 `openai/gpt-6.1-sol`，使用 Chat Completions 流式输出、`reasoning_effort=low` 和固定 `openrouter/openai` 渠道（禁止回退）；36 条均由返回型号及 OpenAI 供应商元数据核对，自然完成，无失败或截断。
-
-    同日把 Claude 参考标签统一为小数点版本号（如 `claude-opus-5.5`），`claude-haiku-4-5-20251001` 的标签固定为 `claude-haiku-4.5`；请求型号和原始采样证据保持上游原值，改名前的 25 行可从 git 历史找回。`gpt-6-sol-20260922` 批次退出正式库，原始行同样可从 git 历史找回。
-  </Accordion>
-  <Accordion title="2026-09-29 新增 claude-sonnet-5.5" id="2026-09-29">
-    新增 `claude-sonnet-5.5` 的 36 条固定挑战回答，证据保存在 [claude-sonnet-5.5-openrouter-anthropic-20260929](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/claude-sonnet-5.5-openrouter-anthropic-20260929.tar.zst)。请求 OpenRouter 正式型号 `anthropic/claude-sonnet-5.5`，使用 Chat Completions、默认推理强度和固定 `openrouter/anthropic` 渠道（禁止回退）；36 条均由返回型号及 Anthropic 供应商元数据核对，自然完成，无失败或截断。
-  </Accordion>
-  <Accordion title="2026-09-28 gpt-6-sol 改为 OpenAI 直连" id="2026-09-28">
-    原 `gpt-6-sol` 参考批次（2026-09-22 经 `openrouter/openai` 采集的 36 条回答）标为 `gpt-6-sol-20260922`，保留原请求模型名、渠道和采样证据。新 `gpt-6-sol` 批次在 Ikaleio-TYO 使用 OpenAI Key 直连 `api.openai.com` 的 Responses 接口，以 `reasoning_effort=low` 完成相同的 36 道固定挑战；34 条自然完成，2 条按采样上限截断。原始证据保存在 [gpt-6-sol-openai-direct-20260928](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gpt-6-sol-openai-direct-20260928.tar.zst)。首次 Chat Completions 请求因接口不支持 `max_tokens` 返回 HTTP 400，3 条失败记录保存在 [gpt-6-sol-openai-direct-cc-20260928](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/gpt-6-sol-openai-direct-cc-20260928.tar.zst)，未入库。此后两个标签分别参与评分，直到 2026-09-30 `gpt-6-sol-20260922` 退出正式库；渠道和接口不同，不能仅凭参考库排名推断模型版本差异。
-  </Accordion>
-  <Accordion title="2026-09-26 DeepSeek 改用固定供应商" id="2026-09-26">
-    六个 DeepSeek 型号的 15 个未固定供应商批次（216 条）全部退出正式库，原始行可从 git 历史找回，原采样尝试继续留在研究目录。新参考批次按型号收录在[归档索引](https://github.com/Ikaleio/dubias-collections#batches)中，批次名以 `-20260926` 结尾：V4.1 Flash 与 V4 Pro 0813 各 36 条固定 `openrouter/deepseek`，Flash 0731、Pro 预览、Flash 预览、V3.2 各 36 条固定 `openrouter/novita`。Flash 0731 的 `query-11` 第 11 次和 `query-23` 第 12 次尝试只覆写 `reasoning_effort=low`，原始失败均保留；停用的 [SiliconFlow 备用批次](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/deepseek-v4-flash-0731-siliconflow-20260926.tar.zst)已归档，未入库。正式库只纳入完整且来源核对通过的批次，不让 OpenRouter 自动回退或混合供应商回答。
-  </Accordion>
-  <Accordion title="2026-09-14 K3 改用固定来源" id="2026-09-14">
-    K3 更新使用 36 条固定 MoonshotAI 来源、关闭思考的回答，替换此前未固定提供方的 36 条回答。新批次位于 [kimi-k3-moonshotai-20260914](https://github.com/Ikaleio/dubias-collections/releases/download/archive-2026-12-05/kimi-k3-moonshotai-20260914.tar.zst)，旧批次可从 git 历史找回；前缀版本及生效尝试见新批次 manifest。
-  </Accordion>
-  <Accordion title="格式迁移" id="schema-cutover">
-    格式迁移前的 1,804 条参考行可从 git 历史找回。新格式保留全部样本 ID、回答、提示词和顺序，未知完整性不会补成成功。旧格式不再由运行时读取，历史请求与失败尝试仍保留。
-  </Accordion>
-</Accordions>
+| `schema_version` | 格式版本，目前是 `1`。 |
+| `id` | 批次编号，不重复。 |
+| `purpose` | 固定是 `reference`，其他用途的数据不能入库。 |
+| `created_at` | 开始采样的时间。 |
+| `model.id` | 模型在参考库里的名字，也就是检测结果里显示的名字。 |
+| `model.display_name` | 显示用的名字，只在和 `model.id` 不同时才有。 |
+| `model.family`、`model.family_name` | 模型家族的标识和名称。 |
+| `source.channel` | 采样渠道，例如 `openrouter/anthropic`。用订阅采的以 `-subscription` 结尾。 |
+| `source.endpoint` | 请求的接口地址。 |
+| `request.model` | 请求里写的模型名。 |
+| `request.format` | 接口协议：`chat_completions`、`responses`、`messages` 或 `gemini`。 |
+| `request.stream` | 是否流式输出。 |
+| `request.reasoning_effort` | 请求的推理强度。空字符串或 `default` 表示没有发送这个参数。 |
+| `request.response_models` | 接口返回的模型名必须在这个列表里，回答才会被接受。 |
+| `request.temperature`、`request.max_tokens` | 温度和输出上限，只有部分导入的批次才有。 |
+| `plan.suite_sha256` | 采样时所用题库的 SHA-256。 |
+| `plan.challenge_ids` | 计划要答的题号。 |
+| `imported_from` | 只在导入的批次里有，记录来源文件 `file` 和它的 `sha256`；从公开仓库导入的还有 `repository` 和 `commit`。 |
+| `samples` | 这一批的回答，字段见下表。 |
+
+### 回答
+
+| 字段 | 内容 |
+| --- | --- |
+| `id` | 回答编号，新批次是批次编号加题号。 |
+| `challenge_id` | 题号，参考题从 `query-01` 到 `query-36`。部分导入的记录另有编号。 |
+| `condition` | 题目条件，例如 `environment-07`。12 种条件的区别在于有没有系统提示、题目前面垫了多长的文字。改过提示词或推理强度的题，后面会多一段后缀。 |
+| `expected_count` | 要求写多少个数。 |
+| `system_prompt` | 系统提示，没有时是空字符串。 |
+| `prompt` | 实际发出的题目。 |
+| `base_prompt`、`user_prefix` | 题目本身和前面垫的文字，只有部分导入的记录才有。 |
+| `reasoning_effort` | 只在这道题的推理强度和整批不同时才有。 |
+| `attempt` | 采用的是第几次尝试。 |
+| `started_at`、`finished_at` | 请求开始和结束的时间。 |
+| `actual_channel` | 实际走的渠道。 |
+| `provider_reported` | 接口报告的供应商，例如 OpenRouter 实际转给了谁。 |
+| `response_model` | 接口返回的模型名。 |
+| `response_id` | 接口返回的响应编号。 |
+| `text` | 回答原文。 |
+| `completion` | 是否写完：`complete` 写完了，`truncated` 被截断，`unknown` 没有记录。 |
+| `finish_reason` | 接口返回的结束原因。 |
+| `usage` | 接口返回的用量。 |
+| `note` | 备注，例如为什么改了题目、为什么采用被截断的回答。 |
+| `evidence_path` | 原始请求和回包在压缩包里的位置，相对于批次目录。早期导入的记录写的是原来的文件位置。 |
+
+从网站的样本库点「导出全部样本」得到的是同一份数据，只把私有接口的域名换成了 `private.invalid`，所以它的 SHA-256 和仓库里的文件不同。
+
+## 下载和核对每批样本 [#batches]
+
+采样时的原始请求和回包打包放在 [dubias-collections](https://github.com/Ikaleio/dubias-collections/releases)。在下面搜模型名，下载压缩包，再算一遍 SHA-256：
+
+```sh tab="macOS"
+shasum -a 256 minimax-m4-openrouter-minimax-low-20261204.tar.zst
+```
+
+```sh tab="Linux"
+sha256sum minimax-m4-openrouter-minimax-low-20261204.tar.zst
+```
+
+```powershell tab="Windows PowerShell"
+Get-FileHash minimax-m4-openrouter-minimax-low-20261204.tar.zst
+```
+
+算出来的值和列表里的一样，说明文件完整，没有被改过；不一样就重新下载。名字以 `holdout-` 开头的是固定评估的原始记录，其余是参考批次。
+
+解压用 `tar --zstd -xf 文件名`，参考批次会出现在 `data/collections/` 下面。提示找不到 `zstd` 时先装一个，macOS 上运行 `brew install zstd`。
+
+<Batches />
+
+有些早期样本是从别处导入的，没有单独的压缩包，来源写在那一行的 `imported_from` 里。

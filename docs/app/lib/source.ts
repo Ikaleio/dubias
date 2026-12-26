@@ -1,6 +1,5 @@
 import { llms, loader } from 'fumadocs-core/source'
 import { defineDocs } from 'fumadocs-mdx/macro'
-import { icons } from './icons'
 import { i18n } from './i18n'
 import { docsBase, siteOrigin } from './shared'
 import { localizedUrl } from './urls'
@@ -19,7 +18,6 @@ export const source = loader({
   baseUrl: docsBase,
   url: localizedUrl(docsBase),
   i18n,
-  icon: name => (name ? icons[name] : undefined),
 })
 
 /**

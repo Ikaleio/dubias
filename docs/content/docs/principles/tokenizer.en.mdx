@@ -1,124 +1,143 @@
 ---
 title: Tokenizer probe
-description: The probe cancels hidden input with differential counts, makes a Bayesian open-set decision between 62 open tokenizer classes and "unlisted", and picks probe texts by a pairwise upper bound on the error. The result is reference information shown next to the ranking and checked against the model you entered.
-icon: Binary
+description: Find out which vendor's tokenizer an API uses and whether it fits the model you bought.
 ---
 
-The goal is to find out which tokenizer the API uses (the rule a model uses to cut text into tokens) with as few short requests as possible, show that finding as reference information next to the ranking of the number fingerprint, and check it against the model you entered. The number fingerprint compares the output preferences of a model; the tokenizer probe compares how the upstream counts tokens. It needs only the input token count that the API reports in the `usage` of each response, and it does not depend on how the model answers. As long as the counts come from the upstream's real tokenizer, a rewritten reply does not affect the result.
+Before a model reads text, a tokenizer cuts the text into tokens, and every vendor cuts differently. The Korean sentence "대단히 감사합니다. 앞으로도 잘 부탁드립니다." is 11 tokens for GPT-6, 19 for GLM-5 and 21 for Kimi K3.
 
-## Differential counts
+The tokenizer probe sends about ten short texts like this one and reads how many input tokens the API reports. From the counts it works out which tokenizer is in use, then checks it against the model name you entered.
 
-Each request holds one user message: a fixed prefix $P$, a short probe text $t_j$, and a fixed suffix $S$; the prefix and suffix together are the wrapper. The prefix is `Reply with OK.\n<<<\n` and the suffix is `\n>>>`. The prefix starts and the suffix ends with a non-whitespace character, so a chat template that trims leading and trailing whitespace does not change the count. The baseline request sends the wrapper alone, $P + S$. Then
+## When to turn it on
 
-$$
-x_j - x_0 = \operatorname{count}(P\,t_j\,S) - \operatorname{count}(P\,S)
-$$
+Turn it on if you suspect that a model from another vendor is standing in for yours. For example, you bought Gemini, but the number test ranks a GLM model first. The tokenizer gives you a second piece of evidence.
 
-Hidden input such as the chat template, injected system prompts, and special tokens cancels out in the difference. Each protocol reads a different field: Chat Completions uses `prompt_tokens`, Responses uses `input_tokens`, and Messages uses `input_tokens + cache_creation_input_tokens + cache_read_input_tokens`. Streaming responses are read from the events that carry usage. Chat Completions requests add `stream_options.include_usage`, Messages reads `message_start` and `message_delta`, and Responses reads `response.completed`. A field that a later event reports as `null` does not replace a count already read. Reading stops at the protocol's terminal event (`[DONE]`, `message_stop`, `response.completed`, or `response.incomplete`) once usage is known, without waiting for the upstream to close the connection.
+Leave it off if you suspect a cheaper model from the same vendor. GPT-4o through GPT-6 all use one tokenizer, and GLM-5.3 Flash and FlashX share one too, so the result is the same either way. Use the ranking from the number test in that case.
 
-## Tokenizer bank
+## How to run it and what it costs
 
-The tokenizer bank `data/tokenizer_bank.json` is generated offline by the tokenizer archive tool llm-tokenizer-fingerprint. It computes the same difference for every open tokenizer:
+On the website, turn on "Tokenizer probe" in "API configuration" before you sample. On the command line, add `--tokenizer` to a test, or check only the tokenizer without the number test:
 
-```mermaid
-flowchart LR
-    A["290 open tokenizers"] --> B["280 candidate texts<br/>difference computed for each"]
-    B --> C["Tokenizers with identical counts<br/>form a class"]
-    C --> D["Classes of one lineage that differ<br/>on only a few texts are merged"]
-    D --> E["62 classes"]
-    E --> F["Greedy choice: try to separate every pair<br/>of classes with 3 probe texts"]
-    F --> G["72 probe texts"]
+```sh
+export API_KEY="your key"
+npx lmfpd@latest tokenizer -b https://api.example.com/v1 -m gemini-3.8-flash -a cc
 ```
 
-After a lineage is merged, the differing counts of class members on individual probe texts are kept as `alternatives`, and any of these values counts as a match. The 72 probe texts cover CJK scripts, Indic scripts, Southeast Asian scripts, Cyrillic, Arabic, Hebrew, Greek, Armenian, and Georgian, as well as Latin text, code, whitespace, symbols, emoji, and structured text.
+A probe usually sends about 12 requests and at most 22. If your API bills per request, you pay for each one.
 
-## Posterior [#posterior]
+The model also answers these short texts. With the Messages protocol, each answer is limited to 16 tokens. The other protocols set no limit and use the reasoning effort you entered, so you pay for thinking tokens as well. To spend less, run the probe on its own from the command line with `-e low`. The [command line page](../cli/index.mdx#tokenizer) covers the other options.
 
-The posterior probability is how plausible each hypothesis is after all counts are in. There are three kinds of hypotheses:
+## Reading the result
 
-| Hypothesis | Prior | Meaning |
+After sampling, click "Tokenizer" to open the details. Start with the sentence under "Model you entered":
+
+| Message | What it means |
+| --- | --- |
+| Matches the tokenizer of this model | The tokenizer fits. |
+| Does not match the tokenizer of this model | The tokenizer does not fit. This is worth looking into. |
+| The counts cannot show a match or a mismatch | There is not enough evidence. Click "Probe again". |
+| This tool does not know the tokenizer of this model | It cannot be checked automatically. Compare the tokenizer it found with [the table below](#classes). |
+
+Anthropic and xAI have not published the tokenizers of Claude and Grok. If you bought Claude, the normal result is "Unlisted tokenizer", and the check says it matches. If the probe finds the tokenizer of an open model instead, such as GLM-5, the check says it does not match.
+
+Then read it together with the ranking from the number test:
+
+| Top of the ranking | Tokenizer | What to do |
 | --- | --- | --- |
-| A listed class | 0.8 | The upstream uses that tokenizer class; deviations come only from rare measurement errors |
-| An unlisted tokenizer close to a class | 0.1 | A sizable share of probe texts count differently from that class |
-| A tokenizer unrelated to every class | 0.1 | The difference of each probe text follows a smoothed distribution over all classes |
+| The model you bought | Matches | Nothing more to check. |
+| The model you bought | Does not match | First check whether [the relay estimates usage itself](#estimated). If not, probe the official API too. If that does not match either, go by the ranking. |
+| Another model | Matches | Go by the ranking and [check again](../results.mdx#recheck). Many models share a tokenizer, so a match does not rule out a different model. |
+| Another model | Does not match | A swap is more likely. [Check again](../results.mdx#recheck) and compare with the official API. |
 
-The narrow component models exact agreement, the wide component absorbs occasional deviations, and the floor limits how much evidence one outlier can remove. The residual $r$ of a probe text (the observed difference minus the nearest allowed value of the class) follows a two-component discrete Laplace mixture with a floor:
+## If it finds o200k_base or cl100k_base [#estimated]
+
+These two are OpenAI tokenizers. Some relays do not pass on the usage reported upstream. They count the tokens themselves with OpenAI's tiktoken and report that number. The probe then identifies the relay's counting tool, which has nothing to do with the model behind it.
+
+- You bought a model that is not from OpenAI: ignore this probe and go by the ranking.
+- You bought an OpenAI model: a match can come from this too, so go by the ranking as well.
+
+## If the probe gives no result
+
+| Message | What to do |
+| --- | --- |
+| The API response does not include the input token count | The probe cannot work with this API. Turn it off so you don't pay for useless requests. |
+| The two baseline requests report different usage | The API adds hidden text of varying length to your requests, so the counts may be off. Click "Probe again". If it happens again, ignore the probe. |
+| The probe failed before it ended | Fix the cause given after the message, for example by waiting if you were rate limited, then click "Probe again". |
+
+## How it is calculated
+
+### Measuring each text
+
+Every request has a single message with the test text inside a fixed wrapper:
+
+```text
+Reply with OK.
+<<<
+(test text)
+>>>
+```
+
+A baseline request sends the wrapper with nothing inside. If a test request reports $T_j$ input tokens and the baseline reports $T_0$, the difference is the length of the text. A system prompt added by the API is in both, so it cancels out.
+
+### Comparing with known tokenizers
+
+The library has 72 test texts and 62 tokenizer classes. $n_{cj}$ is the number of tokens class $c$ needs for text $j$. If tokenizers within one class disagree on a text, any of their values counts as correct.
+
+Three kinds of explanation are considered: the API uses one of the classes (prior 0.8 in total), it uses an unlisted relative of one class (0.1 in total), or it uses something unrelated to all of them (0.1). The first two are divided evenly among the 62 classes.
+
+If the measured count is off by $e$ tokens, the likelihood is:
 
 $$
-\ell(r) = \log\bigl((1-\rho)\,g_{0.02}(r) + \rho\,g_{0.85}(r) + 10^{-6}\bigr), \qquad g_p(r) = \frac{1-p}{1+p}\,p^{\lvert r\rvert}
+f_\varepsilon(e)=(1-\varepsilon)\,g_{0.02}(e)+\varepsilon\,g_{0.85}(e)+10^{-6},\qquad
+g_\rho(e)=\frac{1-\rho}{1+\rho}\,\rho^{\lvert e\rvert}
 $$
 
-The contamination rate $\rho$ is marginalized over a grid of values: 0.02, 0.06, and 0.15 for listed classes, and 0.2, 0.4, and 0.7 for close unlisted tokenizers. The length of the hidden input is marginalized over a window of ±3 tokens around the baseline; the baseline request observes the hidden input directly and uses a fixed contamination rate.
+$\varepsilon$ is the chance that the count for a text is off. The result is averaged over several values:
 
-## Choosing probe texts [#selection]
-
-Each batch picks the probe texts that best separate the candidates still in doubt. Each candidate class contributes two atoms: "exactly this class", weighted by the posterior probability of the class, and "an unlisted relative of this class", weighted by the posterior probability of that relative. A tokenizer unrelated to every class is one more atom. Each class forms its own group, and the relatives and the unrelated tokenizer together form the "unlisted" group. The criterion is the pairwise Bhattacharyya bound, summed only over pairs of atoms in different groups:
-
-$$
-F(S) = \sum_{\substack{a<b \\ g(a) \ne g(b)}} \sqrt{\tilde w_a \tilde w_b}\,\Bigl(1 - \prod_{j \in S} \mathrm{BC}_j(a, b)\Bigr), \qquad \tilde w_a = \frac{w_a}{\sum_c w_c}
-$$
-
-Here $g(a)$ is the group of atom $a$, $w$ is the posterior probability of an atom, $\tilde w$ is its weight normalized over the atoms in the plan, and $\mathrm{BC}_j(a,b)$ is the Bhattacharyya coefficient of the predicted distributions of two atoms on probe text $j$, that is, how much the two predictions overlap; the more they overlap, the less that probe text can tell them apart. Before the first answer, every class takes part with equal weight, through its "exactly this class" atom only. After that, only the 24 classes with the highest posterior probability (exact plus relative) and the unrelated tokenizer take part. The bound is an upper bound on the MAP error (the chance of being wrong when the most probable group is taken as the answer) and is monotone submodular, which means each extra probe text adds less than the one before, so greedy selection comes with a guarantee: the greedy batch is within $1 - 1/e$ of the best batch. With exact counts it reduces to equivalence-class edge cutting (EC², cutting apart the classes that are still confused, pair by pair).
-
-Stopping conditions:
-
-- one class or "unlisted" reaches 99% posterior probability after at least 4 probe texts are answered;
-- or the best batch improves the bound by less than $10^{-4}$;
-- or the probe text limit (20 by default) is reached.
-
-A final baseline request follows. Two different baseline counts mean that the upstream adds hidden input of varying length, and the result carries a warning.
-
-## Verdict and claim check
-
-| Verdict | Condition | Reported probability |
+| Explanation | Values of $\varepsilon$ | Weights |
 | --- | --- | --- |
-| `exact` Exact match | The posterior probability of one class is at least the total of "unlisted" | The probability of exactly that class |
-| `related` Close to a listed class | The posterior probability of the close unlisted tokenizer of one class is at least that of an unrelated tokenizer | The probability of the close tokenizer of that class |
-| `unknown` Not listed | All other cases | The probability of any unlisted tokenizer |
+| Exactly this class | 0.02, 0.06, 0.15 | 0.4, 0.4, 0.2 |
+| A relative of this class | 0.2, 0.4, 0.7 | 0.3, 0.4, 0.3 |
 
-The model name you entered is stripped of any provider prefix and `:` suffix. It is matched first against the [vendor model mapping](#api-models), then against the aliases of each class. A vendor mapping names the one tokenizer the vendor has published, so the claim probability is the posterior probability that the upstream uses exactly that class; an unlisted relative does not match. An alias names an open-weight lineage, which can have retrained variants, so the claim probability is the posterior probability that the upstream uses that class or a close tokenizer. For models mapped to `null` (the vendor has not published a tokenizer), the posterior probability of "unlisted" is used instead. A probability of at least 0.9 is consistent, at most 0.1 is inconsistent, and anything else is not yet clear. Models that match neither the mapping nor any alias cannot be checked.
+The length $b$ of the wrapper may also be off. It takes every value within 3 tokens of $T_0$ with equal probability. The likelihood of class $c$ is then:
 
-## Relation to the ranking [#ranking]
+$$
+\mathcal L_c=\frac17\sum_{b=T_0-3}^{T_0+3}\ \sum_{\varepsilon}w_\varepsilon\,
+\prod_{i} f_{0.02}(T_{0,i}-b)\prod_j f_\varepsilon(T_j-b-n_{cj})
+$$
 
-The tokenizer result is reference information only. The verdict, the candidate tokenizers, the request log, and the claim check above are shown on their own next to the ranking. They do not change the candidate ranking or the confidence, and the detection result does not wait for the probe. One tokenizer is often reused by several models, and a relay may estimate usage locally, so the counts answer one question only: whether the upstream's tokenizer matches the model you entered.
+$T_{0,i}$ is the $i$-th baseline request. For the unrelated case, the likelihood is a smoothed distribution around the expected counts of all 62 classes, with decay $\exp(-1/\max(1.5,\,0.15m_j))$, where $m_j$ is the median count of text $j$ over the classes.
 
-## Evaluation [#evaluation]
+### Choosing the next texts
 
-Simulated upstreams over the 62 tokenizer classes (random length of hidden input; `eps05` means that each probe text is off by 1–2 tokens with 5% probability, and `eps15` means it is off by 1–4 tokens with 15% probability):
+Each batch has up to 4 requests, chosen to separate the remaining explanations as well as possible. For a set of texts $A$:
 
-| Setting | Correct top candidate | Mean requests |
-| --- | --- | --- |
-| One at a time, no noise | 62 / 62 | about 11 |
-| One at a time, `eps05` | 62 / 62 | not measured |
-| One at a time, `eps15` | 61 / 62 | not measured |
-| 4 at a time, no noise | 62 / 62 | about 13 |
+$$
+G(A)=\sum_{a<b}\sqrt{\pi_a\pi_b}\,\Big(1-\prod_{j\in A}\mathrm{BC}_j(a,b)\Big),\qquad
+\mathrm{BC}_j(a,b)=\sum_y\sqrt{P_j(y\mid a)\,P_j(y\mid b)}
+$$
 
-The mean confidence in the 0.9–1 bin is 0.987, and the actual accuracy there is 1.000.
+$\pi$ is the current posterior, and the sum covers only pairs that lead to different conclusions. Once the first counts are in, only the 24 most likely classes are compared. The text that raises $G$ the most is added until the batch is full or the gain drops below $10^{-4}$. This is a variant of the selection rule in [EC²](https://arxiv.org/abs/1010.3091), and [a batch chosen this way](https://link.springer.com/article/10.1007/BF01588971) reaches at least $1-1/e$ of the best possible value.
 
-A leave-one-class-out evaluation removes each class from the tokenizer bank in turn and probes with that class's counts. In 8 / 62 runs, the class is identified as another listed class. All of these are pairs in which one tokenizer derives from or extends the other, such as cl100k_base and StableLM 2, GPT-2 and CodeGen, Llama 3 and Qianfan VL, and Llama 2 and OpenHathi. An extended tokenizer counts almost the same as the original on the probe texts, so the counts alone cannot tell them apart.
+After at least 4 texts, the probe stops once one class, or all unlisted explanations together, reach 99%. It also stops at the limit, 20 texts by default. Finally it sends the baseline once more to see whether the wrapper length changed.
 
-## Limitations
+### Reaching a conclusion
 
-- A tokenizer match only shows the same tokenizer. One tokenizer is often reused by several models. For example, Xiaomi MiMo and MiniCPM-V reuse the Qwen2 to Qwen3 tokenizer.
-- A relay that estimates usage locally with tiktoken also measures as o200k_base or cl100k_base.
-- An unlisted tokenizer that extends a listed one may be identified as the original tokenizer. See the leave-one-class-out evaluation above.
-- The probe does not work when the upstream reports no usage, or when the reported count has been altered.
+- If the most likely class is at least as likely as all unlisted explanations together, the result is "Exact match".
+- Otherwise, if a relative of one class is at least as likely as the unrelated case, the result is "Close to a listed class".
+- Otherwise the result is "Not listed".
+
+For the check against your model name, a probability of 90% or more is a match, 10% or less is a mismatch, and anything between is undecided.
+
+Code: [`shared/tokenizer-posterior.ts`](https://github.com/Ikaleio/dubias/blob/main/shared/tokenizer-posterior.ts) and [`shared/tokenizer-probe.ts`](https://github.com/Ikaleio/dubias/blob/main/shared/tokenizer-probe.ts)
 
 ## Listed tokenizers [#classes]
 
+The open models in one row share a tokenizer, so the probe cannot tell them apart. "Aliases" are the regular expressions used to match model names.
+
 <TokenizerClasses />
 
-## Vendor model mapping [#api-models]
+## Tokenizers of official models [#api-models]
+
+The check looks up your model name here first, then in the aliases above. The provider before `/` and the tag after `:` are removed first, so `openai/gpt-6-sol:flex` is looked up as `gpt-6-sol`.
 
 <TokenizerClasses view="models" />
-
-## References
-
-- D. Golovin, A. Krause, D. Ray. [Near-Optimal Bayesian Active Learning with Noisy Observations](https://arxiv.org/abs/1010.3091). NIPS 2010. Equivalence-class edge cutting (EC²).
-- D. Golovin, A. Krause. [Adaptive Submodularity: Theory and Applications in Active Learning and Stochastic Optimization](https://arxiv.org/abs/1003.3967). JAIR 2011.
-- Y. Chen, A. Krause. [Near-optimal Batch Mode Active Learning and Adaptive Submodular Optimization](https://proceedings.mlr.press/v28/chen13b.html). ICML 2013. The greedy batch strategy.
-- A. Krause, C. Guestrin. [Near-optimal Nonmyopic Value of Information in Graphical Models](https://arxiv.org/abs/1207.1394). UAI 2005. Submodularity of information gain and the $1-1/e$ approximation.
-- T. Kailath. [The Divergence and Bhattacharyya Distance Measures in Signal Selection](https://www.semanticscholar.org/paper/The-Divergence-and-Bhattacharyya-Distance-Measures-Kailath/b5b2ee1af1c0a867f564e44f3f79b8d2bdeca749). IEEE Trans. Commun. Technol., 1967. The Bhattacharyya distance and the probability of error.
-- A. Ghosh, T. Roughgarden, M. Sundararajan. [Universally Utility-Maximizing Privacy Mechanisms](https://arxiv.org/abs/0811.2841). STOC 2009. The two-sided geometric (discrete Laplace) distribution.
-- N. Brümmer. [Generative, Fully Bayesian, Gaussian, Openset Pattern Classifier](https://arxiv.org/abs/1307.6143). 2013. Open-set Bayesian decisions.
-- D. Pasquini, E. Kornaropoulos, G. Ateniese. [LLMmap: Fingerprinting for Large Language Models](https://arxiv.org/abs/2407.15847). USENIX Security 2025. Related work on model fingerprinting.
