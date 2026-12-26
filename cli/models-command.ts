@@ -52,7 +52,7 @@ export async function runModelsCommand(args: string[]) {
 function formatRow(model: ListedModel, width: number): string {
   const name = model.name ? `  ${model.name}` : ''
   const efforts = model.efforts.length
-    ? `  [${model.efforts.join(', ')}${model.effortSource === 'fallback' ? ', inferred' : ''}]`
+    ? `  [${model.efforts.join(', ')}]${model.effortSource === 'fallback' ? ' (suggested)' : ''}`
     : ''
   return `${model.id.padEnd(width)}${name}${efforts}`
 }
@@ -72,8 +72,8 @@ function printModelsHelp() {
     '  --json              Write JSON to stdout.',
     '  -h, --help          Show this help.',
     '',
-    'The model field is not required. Reasoning-effort values come from the API when present,',
-    'otherwise from a built-in name table. Inferred values are marked in the text output.',
+    'The model field is optional. Values marked (suggested) are common effort levels.',
+    'API lists take precedence. You can pass --effort to detect even when no values are listed.',
   ]
   process.stdout.write(`${lines.join('\n')}\n`)
 }

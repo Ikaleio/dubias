@@ -3,6 +3,7 @@ import { isServiceTier, type ServiceTier } from '@lmfpd/shared/completion-reques
 import { isApiFormat, type ApiConfig } from '@lmfpd/shared/types'
 
 export interface WebApiConfig extends ApiConfig {
+  customHeaders: string
   serviceTier: ServiceTier
   relaxed: boolean
   autoVerify: boolean
@@ -44,6 +45,7 @@ const PROFILES_STORAGE_KEY = 'fingerpoint-detect-profiles-v1'
 export const defaultConfig: WebApiConfig = {
   baseUrl: 'https://openrouter.ai/api/v1',
   apiKey: '',
+  customHeaders: '',
   model: '',
   effort: '',
   format: 'openai',
@@ -56,11 +58,11 @@ export const defaultConfig: WebApiConfig = {
   image: false,
 }
 
-const configFields = ['baseUrl', 'apiKey', 'model', 'effort', 'format', 'serviceTier', 'stream', 'parallel', 'relaxed', 'autoVerify', 'tokenizerProbe', 'image'] as const
+const configFields = ['baseUrl', 'apiKey', 'customHeaders', 'model', 'effort', 'format', 'serviceTier', 'stream', 'parallel', 'relaxed', 'autoVerify', 'tokenizerProbe', 'image'] as const
 
 function snapshot(profile: ApiProfile): ProfileSnapshot {
-  const { name, baseUrl, apiKey, model, effort, format, serviceTier, stream, parallel, relaxed, autoVerify, tokenizerProbe, image } = profile
-  return { name, baseUrl, apiKey, model, effort, format, serviceTier, stream, parallel, relaxed, autoVerify, tokenizerProbe, image }
+  const { name, baseUrl, apiKey, customHeaders, model, effort, format, serviceTier, stream, parallel, relaxed, autoVerify, tokenizerProbe, image } = profile
+  return { name, baseUrl, apiKey, customHeaders, model, effort, format, serviceTier, stream, parallel, relaxed, autoVerify, tokenizerProbe, image }
 }
 
 function readSnapshot(raw: unknown): ProfileSnapshot | null {
@@ -82,6 +84,7 @@ function readSnapshot(raw: unknown): ProfileSnapshot | null {
     name: value.name,
     baseUrl: value.baseUrl as string,
     apiKey: value.apiKey as string,
+    customHeaders: typeof value.customHeaders === 'string' ? value.customHeaders : '',
     model: value.model as string,
     effort: value.effort as string,
     format: value.format,
@@ -116,7 +119,7 @@ function sanitizeProfile(raw: unknown, fallbackId: string): ApiProfile {
     const obj = raw as Record<string, unknown>
     if (typeof obj.id === 'string' && obj.id.trim()) profile.id = obj.id.trim()
     if (typeof obj.name === 'string') profile.name = obj.name
-    for (const field of ['baseUrl', 'apiKey', 'model', 'effort'] as const) {
+    for (const field of ['baseUrl', 'apiKey', 'customHeaders', 'model', 'effort'] as const) {
       if (typeof obj[field] === 'string') profile[field] = obj[field] as string
     }
     if (isApiFormat(obj.format)) {

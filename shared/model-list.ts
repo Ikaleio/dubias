@@ -1,4 +1,6 @@
+import { redactRequestValues } from './privacy'
 import { isLocalApiUrl } from './api-url'
+import { GEMINI_THINKING_LEVELS } from './completion-request'
 import { coded } from './detection'
 import type { ApiConfig, CodedError, ErrorCode } from './types'
 
@@ -7,10 +9,6 @@ const LIST_TIMEOUT_MS = 30_000
 const MAX_PAGES = 20
 const MAX_MODELS = 5_000
 export const KNOWN_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const
-const GENERIC_EFFORTS = ['minimal', 'low', 'medium', 'high'] as const
-const OPENAI_FULL_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'] as const
-const CLASSIC_O_SERIES = ['low', 'medium', 'high'] as const
-const LOW_HIGH = ['low', 'high'] as const
 // Parameters that accept effort values (reasoning_effort, reasoning.effort, or output_config.effort).
 // include_reasoning, thinking, and thinking_budget are not effort enums and must not unlock those suggestions.
 const DEFAULT_REASONING_PARAMETERS = new Set(['reasoning', 'reasoning_effort', 'effort'])
@@ -23,7 +21,7 @@ const FORMAT_REASONING_PARAMETERS: Record<ApiConfig['format'], ReadonlySet<strin
 
 export type EffortSource = 'api' | 'fallback' | 'none'
 
-/** A model entry from GET /models, with reasoning-effort options resolved from the payload or a name table. */
+/** A model entry from GET /models. Effort suggestions never restrict manual input. */
 export interface ListedModel {
   id: string
   name?: string
@@ -32,7 +30,7 @@ export interface ListedModel {
   effortSource: EffortSource
 }
 
-export type ModelListConfig = Pick<ApiConfig, 'baseUrl' | 'format' | 'apiKey'>
+export type ModelListConfig = Pick<ApiConfig, 'baseUrl' | 'format' | 'apiKey' | 'headers'>
 
 /** Optional page cursor passed to a transport when the previous /models page said there were more results. */
 export interface ModelListPage {
@@ -127,12 +125,12 @@ export async function fetchModelList(
     if (error instanceof TypeError) throw coded('API 连接失败，请检查地址和网络', 'network')
     if (error instanceof Error) {
       const codedError = error as CodedError
-      codedError.message = codedError.message.replaceAll(config.apiKey, '[REDACTED]')
+      codedError.message = redactRequestValues(codedError.message, config)
       const details = isObject(codedError.completionDetails) ? codedError.completionDetails : {}
-      if (!details.url) codedError.completionDetails = { ...details, url }
-      if (typeof details.body === 'string' && config.apiKey) {
-        details.body = details.body.replaceAll(config.apiKey, '[REDACTED]')
-        codedError.completionDetails = { ...details, url: details.url ?? url }
+      codedError.completionDetails = {
+        ...details,
+        url: details.url ?? url,
+        body: typeof details.body === 'string' ? bodyExcerpt(redactRequestValues(details.body, config)) : undefined,
       }
       throw codedError
     }
@@ -148,52 +146,20 @@ export function parseModelList(payload: unknown, format?: ApiConfig['format']): 
   return { models, next: paginationCursor(payload) }
 }
 
-/**
- * Resolves reasoning-effort options for a model id, preferring explicit API fields on `raw` when present,
- * otherwise the built-in name table.
- */
-export function resolveReasoningEfforts(id: string, raw?: unknown, format?: ApiConfig['format']): { efforts: string[]; source: EffortSource } {
-  const record = isObject(raw) ? raw : undefined
-  const fromApi = record ? effortsFromApi(record) : undefined
-  if (fromApi?.length) return { efforts: fromApi, source: 'api' }
-  if (record && parameterList(record) && !supportsReasoningParameter(record, format)) {
-    return { efforts: [], source: 'none' }
-  }
-  const fallback = fallbackReasoningEfforts(id)
-  if (fallback.length) return { efforts: fallback, source: 'fallback' }
-  if (record && supportsReasoningParameter(record, format)) {
-    return { efforts: [...GENERIC_EFFORTS], source: 'fallback' }
-  }
-  return { efforts: [], source: 'none' }
-}
+/** Prefer reported levels. An explicit empty list suppresses suggestions, while missing metadata uses protocol defaults. */
+export function resolveReasoningEfforts(format?: ApiConfig['format'], item?: Record<string, unknown>): Pick<ListedModel, 'efforts' | 'effortSource'> {
+  if (item) {
+    const efforts = effortsFromApi(item)
+    if (efforts !== undefined) return { efforts, effortSource: efforts.length ? 'api' : 'none' }
 
-/** Built-in reasoning-effort options from a model id or OpenRouter-style `provider/id` name. */
-export function fallbackReasoningEfforts(id: string): string[] {
-  const name = modelKey(id)
-  if (/^o1(-mini|-preview|-pro)?$/.test(name) || /^o1-/.test(name)) return [...CLASSIC_O_SERIES]
-  if (/^o[34](-|$)/.test(name)) return [...CLASSIC_O_SERIES]
-  if (/^gpt-5([.-]|$)/.test(name)) {
-    if (/^gpt-5\.[1-9]/.test(name)) return ['none', ...GENERIC_EFFORTS]
-    return [...GENERIC_EFFORTS]
+    const parameters = parameterList(item)
+    const allowed = format ? FORMAT_REASONING_PARAMETERS[format] : DEFAULT_REASONING_PARAMETERS
+    if (parameters && !parameters.some(name => allowed.has(name.toLowerCase()))) {
+      return { efforts: [], effortSource: 'none' }
+    }
   }
-  if (/^gpt-6([.-]|$)/.test(name) || /(^|-)(sol|astra)([.-]|$)/.test(name)) return [...OPENAI_FULL_EFFORTS]
-  if (/codex/.test(name) && /gpt|codex-mini/.test(name)) return [...GENERIC_EFFORTS]
-  if (/^claude-/.test(name)) {
-    if (/thinking|3-7|3\.7|(sonnet|opus|haiku)-4|claude-4/.test(name)) return [...CLASSIC_O_SERIES]
-    return []
-  }
-  if (/deepseek-(r1|reasoner)|deepseek-v3(\.\d+)?-thinking/.test(name)) return []
-  if (/^gemini-/.test(name)) {
-    if (/thinking|2\.5|2-5|^gemini-3|^gemini-4/.test(name)) return [...CLASSIC_O_SERIES]
-    return []
-  }
-  if (/^grok-/.test(name)) {
-    if (/grok-3-mini|grok-4|reasoning|thinking/.test(name)) return [...LOW_HIGH]
-    return []
-  }
-  if (/qwq|qwen.*thinking/.test(name)) return [...CLASSIC_O_SERIES]
-  if (/kimi.*thinking|k2-thinking|k2\.5/.test(name)) return [...CLASSIC_O_SERIES]
-  return []
+  const defaults = format === 'gemini' ? GEMINI_THINKING_LEVELS : KNOWN_EFFORTS
+  return { efforts: [...defaults], effortSource: 'fallback' }
 }
 
 async function readModelListResponse(response: Response, requestUrl: string, format?: ApiConfig['format']): Promise<{ models: ListedModel[]; next?: ModelListPage }> {
@@ -211,7 +177,7 @@ async function readModelListResponse(response: Response, requestUrl: string, for
     const code = error.code === 'upstream_not_api' ? 'upstream_not_api'
       : isOldProxyModelsRejection(response.status, message) ? 'proxy_models_unsupported'
         : 'http'
-    throw httpFailure(response.status, `HTTP ${response.status}：${message}`, code, requestUrl, bodyExcerpt(body))
+    throw httpFailure(response.status, `HTTP ${response.status}：${message}`, code, requestUrl, typeof body === 'string' ? body : JSON.stringify(body, null, 2))
   }
   const parsed = parseModelList(body, format)
   if (isEmptyPayload(body) && !parsed.models.length) {
@@ -230,9 +196,7 @@ function httpFailure(status: number, message: string, code: ErrorCode = 'http', 
 
 const BODY_EXCERPT = 4_000
 
-function bodyExcerpt(value: unknown): string {
-  const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2)
-  if (!text) return ''
+function bodyExcerpt(text: string): string {
   return text.length > BODY_EXCERPT ? `${text.slice(0, BODY_EXCERPT)}…` : text
 }
 
@@ -262,22 +226,18 @@ function modelItems(payload: unknown): unknown[] {
 function listedModel(item: unknown, format?: ApiConfig['format']): ListedModel | null {
   if (typeof item === 'string') {
     const id = item.trim()
-    if (!id) return null
-    const { efforts, source } = resolveReasoningEfforts(id, undefined, format)
-    return { id, efforts, effortSource: source }
+    return id ? { id, ...resolveReasoningEfforts(format) } : null
   }
   if (!isObject(item)) return null
   const id = stringValue(item.id) || stringValue(item.model) || stringValue(item.model_id) || stringValue(item.modelId) || stringValue(item.name)
   if (!id) return null
   const display = stringValue(item.display_name) || stringValue(item.displayName) || stringValue(item.name) || stringValue(item.model_name)
   const ownedBy = stringValue(item.owned_by) || stringValue(item.ownedBy) || stringValue(item.publisher)
-  const { efforts, source } = resolveReasoningEfforts(id, item, format)
   return {
     id,
     name: display && display !== id ? display : undefined,
     ownedBy: ownedBy || undefined,
-    efforts,
-    effortSource: source,
+    ...resolveReasoningEfforts(format, item),
   }
 }
 
@@ -301,17 +261,18 @@ function effortsFromApi(item: Record<string, unknown>): string[] | undefined {
     item.supported_reasoning_efforts,
     item.reasoning_efforts,
     item.supported_efforts,
-    item.reasoning_effort,
   ]
   if (isObject(item.reasoning)) {
     const reasoning = item.reasoning
     buckets.push(reasoning.efforts, reasoning.supported_efforts, reasoning.effort_options, reasoning.supported_reasoning_efforts)
   }
+  // A single default effort must not hide a list of supported levels.
+  buckets.push(item.reasoning_effort)
   for (const bucket of buckets) {
     const values = normalizeEfforts(bucket)
     if (values.length) return values
   }
-  return undefined
+  return buckets.some(bucket => Array.isArray(bucket) && bucket.length === 0) ? [] : undefined
 }
 
 function normalizeEfforts(value: unknown): string[] {
@@ -347,19 +308,6 @@ function parameterList(item: Record<string, unknown>): string[] | undefined {
   const value = item.supported_parameters ?? item.supported_parameter ?? item.parameters
   if (!Array.isArray(value)) return undefined
   return value.map(entry => typeof entry === 'string' ? entry : isObject(entry) ? stringValue(entry.name) || stringValue(entry.id) : '').filter(Boolean)
-}
-
-function supportsReasoningParameter(item: Record<string, unknown>, format?: ApiConfig['format']): boolean {
-  const parameters = parameterList(item)
-  if (!parameters) return false
-  const allowed = format ? FORMAT_REASONING_PARAMETERS[format] : DEFAULT_REASONING_PARAMETERS
-  return parameters.some(parameter => allowed.has(parameter.toLowerCase()))
-}
-
-function modelKey(id: string): string {
-  const trimmed = id.trim().toLowerCase()
-  const slash = trimmed.lastIndexOf('/')
-  return (slash >= 0 ? trimmed.slice(slash + 1) : trimmed).replace(/:\w+$/, '').replace(/-\d{8}$/, '')
 }
 
 function isEmptyPayload(payload: unknown): boolean {

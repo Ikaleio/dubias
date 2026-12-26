@@ -1,3 +1,4 @@
+import { redactRequestValues } from './privacy'
 import { completionBody, completionHeaders, COMPLETION_TIMEOUT_MS, isOpenCodeUrl, openCodeSessionId, type ImagePrompt, type PromptRenderer } from './completion-request'
 import { readCompletion } from './completion'
 import { parseNumbers } from './fingerprint-core.js'
@@ -46,7 +47,7 @@ export async function complete(config:ApiConfig,prompt:string|ImagePrompt,system
     if(error instanceof TypeError)throw coded('API 连接失败，请检查地址和网络','network')
     if(error instanceof Error){
       const e=error as CodedError
-      e.message=e.message.replaceAll(config.apiKey,'[REDACTED]')
+      e.message=redactRequestValues(e.message,config)
       throw e
     }
     throw coded('调用失败','network')

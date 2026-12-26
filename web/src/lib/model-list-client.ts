@@ -8,20 +8,19 @@ import {
   type ModelsTransport,
 } from '@lmfpd/shared/model-list'
 import type { Route } from '@/lib/client'
-import { connectionSetting, directHeaders, directInit, SITE_PROXY } from '@/lib/route'
+import { checkProxyResponse, connectionSetting, directHeaders, directInit, SITE_PROXY } from '@/lib/route'
 
 function placeholderKey(apiKey: string): string {
   return apiKey.trim() || 'sk-none'
 }
 
-function directModelsHeaders(config: ModelListConfig): Record<string, string> {
+function directModelsHeaders(config: ModelListConfig): Headers {
   const headers = directHeaders(config, config.apiKey, false)
-  delete headers['Content-Type']
-  headers.Accept = 'application/json'
+  headers.delete('Content-Type')
   if (!config.apiKey) {
-    delete headers.Authorization
-    delete headers['x-api-key']
-    delete headers['x-goog-api-key']
+    headers.delete('Authorization')
+    headers.delete('x-api-key')
+    headers.delete('x-goog-api-key')
   }
   return headers
 }
@@ -57,6 +56,7 @@ function proxyModelsTransport(endpoint: string): ModelsTransport {
       body: JSON.stringify({
         url,
         format: config.format,
+        headers: config.headers,
         method: 'GET',
         ...(page?.afterId ? { after_id: page.afterId, ...(page.param ? { after_param: page.param } : {}) } : {}),
       }),
@@ -64,7 +64,7 @@ function proxyModelsTransport(endpoint: string): ModelsTransport {
       redirect: 'error',
       credentials: 'omit',
       cache: 'no-store',
-    })
+    }).then(checkProxyResponse)
   }
 }
 
@@ -77,10 +77,11 @@ function transportFor(route: Route): ModelsTransport {
  * is retried once as a direct browser call, so a CORS-friendly API still works before the Worker is updated.
  */
 export async function fetchModelsForConfig(
-  config: ModelListConfig,
+  input: ModelListConfig,
   route: Route,
   signal?: AbortSignal,
 ): Promise<ListedModel[]> {
+  const config = { ...input, headers: route.headers }
   try {
     return await fetchModelList(config, transportFor(route), signal)
   } catch (error) {
@@ -95,7 +96,7 @@ export async function fetchModelsForConfig(
         throw proxyError
       }
     }
-    if (route.kind !== 'proxy' || code !== 'proxy_models_unsupported') throw error
+    if (route.kind !== 'proxy' || route.headers || code !== 'proxy_models_unsupported') throw error
     try {
       return await fetchModelList(config, directModelsTransport, signal)
     } catch (directError) {

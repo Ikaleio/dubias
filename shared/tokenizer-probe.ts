@@ -1,3 +1,4 @@
+import { redactRequestValues } from './privacy'
 import { completionBody } from './completion-request'
 import type { CompletionTransport } from './detection'
 import { wrapProbe, type TokenizerBank } from './tokenizer-bank'
@@ -69,12 +70,12 @@ export function probeBody(config: ApiConfig, bank: TokenizerBank, text: string) 
   return body
 }
 
-function failure(error: unknown, signal: AbortSignal | undefined, timeout: AbortSignal, timeoutMs: number, key: string): CodedError {
+function failure(error: unknown, signal: AbortSignal | undefined, timeout: AbortSignal, timeoutMs: number, config: ApiConfig): CodedError {
   if (signal?.aborted) return coded('The probe request was stopped.', 'aborted')
   if (timeout.aborted) return coded(`The API did not answer within ${timeoutMs / 1000} seconds.`, 'timeout')
   if (error instanceof TypeError) return coded('Cannot connect to the API. Check the base URL and the network.', 'network')
   const known = error instanceof Error ? error as CodedError : coded(String(error), 'network')
-  if (key) known.message = known.message.replaceAll(key, '[REDACTED]')
+  known.message = redactRequestValues(known.message, config)
   return known
 }
 
@@ -103,12 +104,12 @@ export async function probeTokenizer(config: ApiConfig, bank: TokenizerBank, opt
     const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
     try {
       const body = probeBody(config, bank, text)
-      const usage = await readUsage(await options.transport(options.url, config, body, signal), config.format)
+      const usage = await readUsage(await options.transport(options.url, config, body, signal), config)
       Object.assign(step, { state: 'done', tokens: usage.inputTokens, responseModel: usage.responseModel })
       run.observations.push({ probe, tokens: usage.inputTokens, responseModel: usage.responseModel })
       run.posterior = tokenizerPosterior(bank, run.observations)
     } catch (error) {
-      const reason = failure(error, options.signal, timeout, timeoutMs, config.apiKey)
+      const reason = failure(error, options.signal, timeout, timeoutMs, config)
       Object.assign(step, { state: 'failed', error: reason.message, errorCode: reason.code, httpStatus: reason.httpStatus })
       run.error ??= reason
     }

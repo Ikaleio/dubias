@@ -4,12 +4,12 @@
  * This single file is a complete Cloudflare Worker (`export default { fetch }`). The shared site entry point
  * `api/proxy.ts` and the Vite dev server import `proxyRequest`, so every deployment runs the same code.
  *
- * Request: POST with `Authorization: Bearer <upstream key>` and a JSON body `{ url, format, body }`, where `url` is the
+ * Request: POST with `Authorization: Bearer <upstream key>` and a JSON body `{ url, format, body, headers? }`, where `url` is the
  * complete upstream endpoint and `format` is `openai`, `responses`, `anthropic` or `gemini`. Set `method` to `GET` and
  * point `url` at a `/models` endpoint to list models instead of sending a completion; `after_id` is an optional
  * pagination cursor, and `after_param` may be `after_id` (the default), `starting_after`, `page_token`, `pageToken`,
- * or `cursor`. JSON and SSE responses stream back unchanged. The proxy follows no redirects, forwards no cookies and
- * stores no keys.
+ * or `cursor`. The site entry point also validates detection inputs. JSON and SSE bodies stream back unchanged.
+ * The proxy follows no redirects, forwards no cookies and stores no keys.
  *
  * Cross-origin callers must be listed in `ALLOWED_ORIGINS` (comma-separated origins, or `*`). Same-origin calls, as
  * from a Pages deployment of the web app, need no configuration.
@@ -32,17 +32,52 @@ const PREFLIGHT_MAX_AGE = '7200'
 const MODELS_CURSOR_PARAMS = new Set(['after_id', 'starting_after', 'page_token', 'pageToken', 'cursor'])
 
 /** @typedef {(keyof typeof ENDPOINT_SUFFIXES) | 'gemini'} Format */
-/** @typedef {{ allowedOrigins?: readonly string[] }} ProxyOptions */
+/**
+ * @typedef {object} ProxyOptions
+ * @property {readonly string[]} [allowedOrigins]
+ * @property {(format: Format, body: Record<string, unknown>) => void} [validateCompletion]
+ * @property {(hostname: string) => Promise<boolean>} [allowRequest]
+ */
 /** @typedef {Error & { status: number }} ProxyFailure */
 
 /** @param {number} status @param {string} message @returns {ProxyFailure} */
-const rejection = (status, message) => Object.assign(new Error(message), { status })
+export const rejection = (status, message) => Object.assign(new Error(message), { status })
 
 /** @param {unknown} error @returns {error is ProxyFailure} */
 const isRejection = error => error instanceof Error && typeof (/** @type {Partial<ProxyFailure>} */ (error)).status === 'number'
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+// Use the same rules in the browser and this single-file Worker. Never echo an input value in an error.
+const reservedHeaders = new Set([
+  'authorization', 'api-key', 'x-api-key', 'x-goog-api-key', 'x-auth-token', 'x-access-token', 'x-goog-authuser', 'cookie', 'cookie2', 'set-cookie',
+  'host', 'connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'te', 'trailer', 'expect', 'via',
+  'origin', 'referer', 'forwarded', 'x-real-ip', 'true-client-ip', 'x-client-ip', 'x-original-url', 'x-rewrite-url',
+  'accept-charset', 'accept-encoding', 'x-forwarded', 'x-original-host', 'x-original-forwarded-for',
+  'date', 'dnt', 'permissions-policy', 'x-http-method', 'x-http-method-override', 'x-method-override',
+])
+
+/** @param {[string, unknown][]} entries */
+export function headerOverrides(entries) {
+  /** @type {Record<string, string>} */
+  const result = Object.create(null)
+  let bytes = 0
+  if (entries.length > 16) throw rejection(400, 'header_limit')
+  for (const [key, value] of entries) {
+    const name = key.toLowerCase()
+    if (!/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(key) || typeof value !== 'string' || !/^[\x20-\x7e]+$/.test(value) ||
+        !value.trim() || Object.hasOwn(result, name)) throw rejection(400, 'invalid_headers')
+    if (reservedHeaders.has(name) || /^(?:cf-|sec-|content-|proxy-|x-forwarded-|x-envoy-|access-control-|x-dubias-)/.test(name)) {
+      throw rejection(400, 'protected_header')
+    }
+    // Printable ASCII. Count each normalized "Name: Value\r\n" line.
+    bytes += name.length + value.trim().length + 4
+    if (bytes > 8192) throw rejection(400, 'header_limit')
+    result[name] = value.trim()
+  }
+  return result
+}
 
 /**
  * Decides the CORS answer for a request: `same` for same-origin or originless calls (no CORS headers needed), the
@@ -164,7 +199,7 @@ export async function proxyRequest(request, options = {}) {
   }
   if (origin === null) return failure(403, 'This origin is not allowed to use the proxy.', 'same')
   if (request.method === 'GET') {
-    return Response.json({ service: 'dubias-api-proxy', formats: FORMATS, list_models: true }, { headers: { 'Cache-Control': 'no-store', ...corsHeaders(origin) } })
+    return Response.json({ service: 'dubias-api-proxy', formats: FORMATS, list_models: true, custom_headers: true }, { headers: { 'Cache-Control': 'no-store', ...corsHeaders(origin) } })
   }
   if (request.method !== 'POST') return failure(405, 'Use POST for API requests.', origin)
   // Fetch metadata catches cross-site calls from browsers that omit Origin; allowed cross-origin callers are expected.
@@ -182,6 +217,9 @@ export async function proxyRequest(request, options = {}) {
     const { format, body } = payload
     if (format !== 'openai' && format !== 'responses' && format !== 'anthropic' && format !== 'gemini') {
       throw rejection(400, 'The API protocol is not supported.')
+    }
+    if (payload.method !== undefined && payload.method !== 'GET' && payload.method !== 'POST') {
+      throw rejection(400, 'Unsupported upstream method.')
     }
     const listModels = payload.method === 'GET'
     /** @type {URL} */
@@ -206,6 +244,7 @@ export async function proxyRequest(request, options = {}) {
         throw rejection(400, 'The API request must contain a model and valid streaming option.')
       }
       url = upstreamUrl(payload.url, format)
+      options.validateCompletion?.(format, body)
       const stream = format === 'gemini' ? url.pathname.endsWith(':streamGenerateContent') : body.stream
       headers = new Headers({ 'Content-Type': 'application/json', Accept: stream ? 'text/event-stream' : 'application/json' })
       if (format === 'anthropic') {
@@ -216,6 +255,17 @@ export async function proxyRequest(request, options = {}) {
       else headers.set('Authorization', authorization)
     }
     if (url.hostname === 'opencode.ai') headers.set('x-opencode-session', `ses_${crypto.randomUUID()}`)
+    if (payload.headers !== undefined) {
+      if (!isObject(payload.headers)) throw rejection(400, 'invalid_headers')
+      const overrides = headerOverrides(Object.entries(payload.headers))
+      for (const [name, value] of Object.entries(overrides)) headers.set(name, value)
+    }
+    if (options.allowRequest && !await options.allowRequest(url.hostname)) {
+      const limited = failure(429, 'Dubias proxy rate limit reached. Retry in a minute.', origin, 'dubias_rate_limited')
+      limited.headers.set('Retry-After', '60')
+      limited.headers.set('X-Dubias-Rate-Limited', '1')
+      return limited
+    }
 
     const upstream = await fetch(url, listModels
       ? { method: 'GET', headers, signal, redirect: 'manual' }

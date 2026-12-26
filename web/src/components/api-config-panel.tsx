@@ -15,8 +15,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { parseCustomHeaders } from '@/lib/route'
+import { describeError } from '@/lib/errors'
 import { Separator } from '@/components/ui/separator'
 import { SwitchRow } from '@/components/switch-row'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -55,7 +58,7 @@ export function ApiConfigPanel({ open, onOpenChange, config, update, profileMana
   const { t } = useI18n()
   const { reduced, snappy } = useMotionPreset()
   const [showKey, setShowKey] = useState(false)
-  const catalogKey = `${config.id}\0${config.baseUrl}\0${config.format}\0${config.apiKey}`
+  const catalogKey = `${config.id}\0${config.baseUrl}\0${config.format}\0${config.apiKey}\0${config.customHeaders}`
   const [listedModels, setListedModels] = useState<ListedModel[] | null>(null)
   const [listedFor, setListedFor] = useState(catalogKey)
   if (listedFor !== catalogKey) {
@@ -372,6 +375,7 @@ export function ApiConfigPanel({ open, onOpenChange, config, update, profileMana
                   : t(config.format === 'anthropic' ? 'api.serviceTierSpeedHelp' : 'api.serviceTierHelp', { field: serviceTierField(config.format), tier: gemini && config.serviceTier === 'fast' ? 'priority' : config.serviceTier })}
               </FieldDescription>
             </Field>
+            <CustomHeaders key={config.id} value={config.customHeaders} onChange={customHeaders => update({ customHeaders })} />
           </FieldGroup>
           <Separator />
           <FieldGroup className="grid gap-4 md:grid-cols-2">
@@ -387,6 +391,43 @@ export function ApiConfigPanel({ open, onOpenChange, config, update, profileMana
             <ProxySettings disabled={disabled} baseUrl={config.baseUrl} />
           </FieldGroup>
         </FieldSet>
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+function CustomHeaders({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const i18n = useI18n()
+  const { t } = i18n
+  const [open, setOpen] = useState(false)
+  const count = value.split('\n').filter(line => line.trim()).length
+  let error: string | undefined
+  try { parseCustomHeaders(value) } catch (cause) { error = describeError(i18n, cause) }
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="min-w-0 md:col-span-2">
+      <CollapsibleTrigger render={<Button variant="ghost" type="button" size="sm" className="-ml-2 gap-2" />}>
+        <ChevronDown aria-hidden="true" className={cn('size-4 transition-transform motion-reduce:transition-none', !open && '-rotate-90')} />
+        {t('api.customHeaders')}
+        {count > 0 && <span className={cn('fp-mono text-muted-foreground', error && 'text-destructive')}>{count}</span>}
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <Field className="pt-2" data-invalid={!!error || undefined}>
+          <Textarea
+            id="api-custom-headers"
+            className="fp-mono rr-mask min-h-20 max-h-64"
+            aria-label={t('api.customHeaders')}
+            aria-describedby={error ? 'api-headers-error api-headers-help' : 'api-headers-help'}
+            aria-invalid={!!error}
+            value={value}
+            placeholder={'User-Agent: my-client/1.0\nX-Client-Version: 2.3.1'}
+            spellCheck={false}
+            autoComplete="off"
+            autoCapitalize="none"
+            onChange={event => onChange(event.target.value)}
+          />
+          {error && <FieldError id="api-headers-error">{error}</FieldError>}
+          <FieldDescription id="api-headers-help">{t('api.customHeadersHelp')}</FieldDescription>
+        </Field>
       </CollapsibleContent>
     </Collapsible>
   )

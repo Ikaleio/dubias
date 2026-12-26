@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { coded } from '@lmfpd/shared/detection'
 import type { TokenizerBank } from '@lmfpd/shared/tokenizer-bank'
 import type { TokenizerRun } from '@lmfpd/shared/tokenizer-probe'
-import type { ApiConfig, CodedError } from '@lmfpd/shared/types'
+import type { CodedError } from '@lmfpd/shared/types'
 import * as client from '@/lib/client'
 import type { WebApiConfig } from '@/lib/config'
 
@@ -20,7 +20,7 @@ export interface TokenizerSession {
   error: CodedError | null
 }
 
-const probeSignature = (config: ApiConfig) => [config.format, config.baseUrl.trim(), config.model.trim(), config.apiKey, config.stream ?? true].join('\n')
+const probeSignature = (config: WebApiConfig) => [config.format, config.baseUrl.trim(), config.model.trim(), config.apiKey, config.customHeaders, config.stream ?? true].join('\n')
 const idle: TokenizerSession = { phase: 'idle', bank: null, run: null, config: null, startedAt: 0, finishedAt: 0, error: null }
 
 /** The latest probe. */
@@ -84,7 +84,7 @@ export function useTokenizerProbe() {
   }, [discard])
 
   /** Whether sampling with this configuration should start a probe: none ran for it, or the last one ended without evidence. */
-  const needed = useCallback((config: ApiConfig) =>
+  const needed = useCallback((config: WebApiConfig) =>
     probe.current?.signature !== probeSignature(config) || !probe.current.reusable, [])
 
   useEffect(() => discard, [discard])

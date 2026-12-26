@@ -1,3 +1,4 @@
+import { redactRequestValues } from './privacy'
 import type { ApiConfig, CodedError, ErrorCode } from './types'
 import { geminiContent } from './completion'
 
@@ -36,14 +37,14 @@ function parse(payload: string): JsonObject {
  * The HTTP status is the error; a body that is not JSON is kept as plain text instead of masking the status. The
  * proxy marks an upstream that answered with a web page instead of an API reply.
  */
-function httpError(status: number, body: string): CodedError {
+function httpError(status: number, body: string, config: ApiConfig): CodedError {
   const trimmed = body.trim()
   let data: JsonObject = {}
   if (trimmed.startsWith('{')) {
     try { data = object(JSON.parse(trimmed) as Json) } catch { data = {} }
   }
   const error = object(data.error)
-  const detail = text(error.message) || text(data.message) || trimmed.slice(0, 300)
+  const detail = text(error.message) || text(data.message) || redactRequestValues(trimmed, config).slice(0, 300)
   return coded(`HTTP ${status}${detail ? `: ${detail}` : ''}`, error.code === 'upstream_not_api' ? 'upstream_not_api' : 'http', { httpStatus: status })
 }
 
@@ -51,8 +52,9 @@ function httpError(status: number, body: string): CodedError {
  * Reads the usage report of a JSON or SSE response. The generated text is ignored. A stream ends at the protocol's
  * terminal event once usage is known, since some upstreams keep the connection open after it.
  */
-export async function readUsage(response: Response, format: ApiConfig['format']): Promise<ProbeUsage> {
-  if (!response.ok) throw httpError(response.status, await response.text())
+export async function readUsage(response: Response, config: ApiConfig): Promise<ProbeUsage> {
+  const { format } = config
+  if (!response.ok) throw httpError(response.status, await response.text(), config)
   const usage: JsonObject = {}
   let responseModel: string | undefined, terminal = false
   // Later events may repeat a field as null, such as Messages `message_delta`; only counts replace earlier values.
