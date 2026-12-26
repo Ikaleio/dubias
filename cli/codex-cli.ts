@@ -21,6 +21,7 @@ function record(value: unknown): Record<string, unknown> {
 
 export async function requestCodexCliSample(
   executable: string,
+  strictConfig: boolean,
   options: Pick<DetectionOptions, 'config' | 'strict' | 'timeoutMs'>,
   challenge: Challenge,
   signal: AbortSignal,
@@ -37,7 +38,7 @@ export async function requestCodexCliSample(
     signal.throwIfAborted()
     directory = await mkdtemp(join(tmpdir(), 'fpd-codex-cli-'))
     const args = [
-      'exec', '--strict-config', '--json', '--skip-git-repo-check',
+      'exec', ...(strictConfig ? ['--strict-config'] : []), '--json', '--skip-git-repo-check',
       '--sandbox', 'read-only', '--color', 'never', '--cd', directory,
       '--model', options.config.model, '-c', 'tools.web_search=false',
     ]

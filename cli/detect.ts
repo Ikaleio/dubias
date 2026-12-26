@@ -17,8 +17,8 @@ import type { DetectionDisplay } from './detect-ui'
 import { printHelp } from './detect-help'
 
 /** Keep retries inside the same round worker, with a fresh timeout for each attempt. */
-function createSampleRequest({ codexCli, codexCliPath, retries }: DetectOptions): typeof requestSample {
-  const request = codexCli ? requestCodexCliSample.bind(null, codexCliPath) : requestSample
+function createSampleRequest({ codexCli, codexCliPath, codexStrictConfig, retries }: DetectOptions): typeof requestSample {
+  const request = codexCli ? requestCodexCliSample.bind(null, codexCliPath, codexStrictConfig) : requestSample
   if (!retries) return request
   return async (options, challenge, signal, update) => {
     // The renderer randomizes both the image and the instruction. Reuse them for this challenge only.

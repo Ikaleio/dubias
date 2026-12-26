@@ -9,6 +9,7 @@ const sections = [
     ['-m, --model MODEL', 'Model to request. Comma-separated or repeated for sequential multi-model detection. Env: MODEL.'],
     ['--codex-cli', 'Sample through independent local codex exec processes instead of an HTTP API.'],
     ['--codex-cli-path PATH', 'Codex executable. Env: CODEX_CLI. Default: codex. Implies --codex-cli. Windows requires an explicit native codex.exe; .cmd shims are unsupported.'],
+    ['--no-codex-strict-config', 'Omit --strict-config when invoking codex exec. Useful when ~/.codex/config.toml contains fields unrecognized by Codex CLI. Requires --codex-cli.'],
     ['-k, --apikey KEY', 'API key. Env: API_KEY. Flags override environment variables.'],
     ['-a, --api TYPE', 'responses (default), chatcompletion, message, or gemini; any prefix or cc.'],
     ['-e, --effort LEVEL', 'Omitted by default. none/minimal/low/medium/high/xhigh/max, or any provider value. Tokenizer probes omit it for Messages.'],

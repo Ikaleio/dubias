@@ -45,6 +45,7 @@ Explicit flags override environment variables. Credentials do not appear in the 
 | `-m`, `--model` | Requested model. Accepts a comma-separated list or repeated flags for sequential multi-model detection. Reads `MODEL` if omitted. |
 | `--codex-cli` | Use independent local `codex exec` processes instead of an HTTP API. |
 | `--codex-cli-path` | Codex executable. Reads `CODEX_CLI`, defaults to `codex`, and implies `--codex-cli`. |
+| `--no-codex-strict-config` | Omit `--strict-config` when invoking `codex exec`. Use only with `--codex-cli`. |
 | `-k`, `--apikey` | API key. Reads `API_KEY` if omitted. |
 | `-b`, `--baseurl` | HTTP or HTTPS base URL, or the complete endpoint. Reads `BASE_URL` if omitted. |
 | `-a`, `--api` | `responses` (default), `chatcompletion`, `message`, or `gemini`. Any prefix works (for example `resp` or `chat`); `cc` also selects `chatcompletion`. |
@@ -75,7 +76,7 @@ For the Gemini API, use `--api gemini --baseurl https://generativelanguage.googl
 
 Detection requests omit the optional output token limit for Responses and Chat Completions. Messages requests keep `max_tokens: 8192`, which that API requires.
 
-With `--codex-cli`, every challenge uses a fresh `codex exec --json` process in an empty temporary directory. The collector uses the existing Codex login, passes the prompt over stdin, disables web search, and applies `--effort` as `model_reasoning_effort`. API connection, service tier, streaming, image, and tokenizer flags are rejected in this mode.
+With `--codex-cli`, every challenge uses a fresh `codex exec --json` process in an empty temporary directory. The collector uses the existing Codex login, passes `--strict-config` by default (omit with `--no-codex-strict-config`), passes the prompt over stdin, disables web search, and applies `--effort` as `model_reasoning_effort`. API connection, service tier, streaming, image, and tokenizer flags are rejected in this mode.
 
 On Windows, `--codex-cli` requires an explicit path to the native `codex.exe`; npm `.cmd` shims and bare `codex` command resolution are not supported.
 
