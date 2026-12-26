@@ -1,12 +1,12 @@
 ---
 title: SDK
-description: Score replies, generate challenges, or check an API channel from TypeScript, Rust, Go, and Python programs.
+description: Score replies, generate challenges, or check an API channel from TypeScript, Rust, Go, Python, and .NET programs.
 icon: Package
 ---
 
 import { CloudDownload, SquareFunction } from 'lucide-react'
 
-The SDKs put the detector inside your own programs. You can score replies you have already collected, generate random challenges, or send one round of challenges to an API channel and score the replies. All four languages offer the same features:
+The SDKs put the detector inside your own programs. You can score replies you have already collected, generate random challenges, or send one round of challenges to an API channel and score the replies. Each SDK supports these operations.
 
 - **Offline scoring** of one to three replies, with the same result as `fpd --input FILE --json`.
 - **Challenge generation** with the generator the website and command line use. Each challenge picks its language and wording at random and asks for 292–332 integers.
@@ -41,7 +41,21 @@ pip install lmfpd
 
 The TypeScript SDK runs on Node.js 22+ and Bun 1.5.0+ and has no dependencies once built. Every Rust call is blocking. The Go SDK needs Go 1.23+. When upgrading from Go SDK 0.2.1 or earlier, change the import path from `github.com/Ikaleio/lm-detector/sdk/go` to `github.com/Ikaleio/dubias/sdk/go`. The Python SDK requires Python 3.10+, `httpx` and NumPy. It uses the standard library’s `compression.zstd` when available. Python versions before 3.14 install `zstandard` automatically. On a Python 3.14+ build without that optional module, install `zstandard` to download data.
 
-No package contains reference data. On the first load the SDK downloads about 7.5 MB of compressed data and caches it. The reference data updates automatically. New scoring features require a compatible SDK. See [Reference data](./data.mdx).
+No package contains reference data. On the first load the TypeScript, Rust, Go and Python SDKs download about 7.5 MB of compressed data and cache it. The reference data updates automatically. New scoring features require a compatible SDK. See [Reference data](./data.mdx).
+
+### .NET 10
+
+Add a project reference to `sdk/dotnet/Lmfpd.csproj` in a checkout of the repository. The project embeds the challenge templates and WebAssembly reranker. Wasmtime runs the reranker. Load the [reference files](./data.mdx) locally. The .NET SDK does not download or cache them.
+
+```csharp
+using Lmfpd;
+
+var detector = Detector.Load("data");
+var result = detector.Analyze([
+    new Output(reply1, 300), new Output(reply2, 311), new Output(reply3, 296)
+]);
+Console.WriteLine($"{result.Decision} {result.Prediction} {result.Probability}");
+```
 
 ## Score replies
 
@@ -182,4 +196,4 @@ The Go and Python SDKs rerank candidates in Go and NumPy respectively. The TypeS
 
 ## Consistent results
 
-All four implementations are checked against the same test data: number parsing, request construction, 13 kinds of streaming and JSON responses, and 14 scoring cases. Scores must agree within a relative error of 10⁻⁹, and text and states must match exactly. In the repository, `bun run sdk:check` checks the four languages in turn.
+The SDKs share fixtures for number parsing, request construction, 13 kinds of streaming and JSON responses, and 14 scoring cases. Scores must agree within a relative error of 10⁻⁹, and text and states must match exactly. From the repository root, run `bun run sdk:check` for TypeScript, Rust, Go and Python. Run `dotnet run --project sdk/dotnet/Conformance -c Release -- sdk/conformance data` for .NET 10.

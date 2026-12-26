@@ -4,7 +4,9 @@ description: SDK 在运行时下载检测参数：数据来源、本地目录、
 icon: CloudDownload
 ---
 
-SDK 安装包里不带参考数据。评分要用的检测参数 `shared_detector.bin` 在运行时下载，2026 年 12 月 19 日这版压缩后约 7.5 MB，解压后约 12.5 MB。参考库数据随缓存自动更新。评分算法随 SDK 发布。四种 SDK 从 0.4.0 起使用新版[前四候选重排](../principles/ranking.mdx)，按候选等权计算，并比较隔位数字对、连续三元组和跳幅变化。请同时更新 SDK 和参考数据。0.3.0 读取这版数据时仍使用原来的重排，0.2.x 只做初排。各版本使用对应的校准温度。
+SDK 安装包里不带参考数据。TypeScript、Rust、Go 和 Python 评分要用的检测参数 `shared_detector.bin` 在运行时下载，2026 年 12 月 19 日这版压缩后约 7.5 MB，解压后约 12.5 MB。参考库数据随缓存自动更新。评分算法随 SDK 发布。这四种 SDK 从 0.4.0 起使用新版[前四候选重排](../principles/ranking.mdx)，按候选等权计算，并比较隔位数字对、连续三元组和跳幅变化。请同时更新 SDK 和参考数据。0.3.0 读取这版数据时仍使用原来的重排，0.2.x 只做初排。各版本使用对应的校准温度。
+
+**.NET 10** 通过 `Detector.Load("data")` 加载本地目录，或用 `Detector.Load(bankStream, detectorStream)` 读取两个流，调用后两个流保持打开。请使用同一次构建的 `unified_bank.json` 和 `shared_detector.bin`，可从 `detector.BuiltAt` 查看时间。下文下载和缓存设置适用于 TypeScript、Rust、Go 和 Python。
 
 加载时可以指定三样东西：数据从哪里来（`source`），下载的数据缓存在哪里（`cache`），缓存多久检查一次更新（`ttl`）。
 

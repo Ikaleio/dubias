@@ -1,10 +1,10 @@
 ---
 title: API
-description: Functions in the four languages side by side, detection settings, sampling rules, result fields, and error handling.
+description: SDK functions, detection settings, sampling rules, result fields, and error handling.
 icon: SquareFunction
 ---
 
-The functions match one to one across the four languages, and so do the result fields. TypeScript, Rust, and Python use the same snake_case field names as the JSON. Go struct fields follow Go naming and marshal to the same JSON as the other languages.
+The SDKs share the same result fields. TypeScript, Rust, and Python use the same snake_case field names as the JSON. Go struct fields follow Go naming and marshal to the same JSON as the other languages.
 
 ## Functions [#functions]
 
@@ -212,3 +212,18 @@ Each sample in a `detect` result, and the return value of `request_sample`:
 ## Cancellation
 
 TypeScript's `detect` cancels through `options.signal`, and Go's `Detect` and `RequestSample` follow `ctx`. Cancelling stops requests in flight at once and sends no further challenges. Samples become `cancelled`, and the round is not scored. Rust's and Python's `detect` cannot be cancelled midway; only `timeout` ends a stuck request. With `timeout` set to 0 in these two languages, a request that connects but never receives data blocks `detect` and `request_sample` forever.
+
+## .NET 10
+
+Use `Lmfpd.Detector` for the operations below. Public records use PascalCase. Set `JsonSerializerOptions.PropertyNamingPolicy` to `JsonNamingPolicy.SnakeCaseLower` for the shared JSON format.
+
+| Method | Behavior |
+| --- | --- |
+| `detector.Analyze(Output[] outputs, bool strict = false)` | Pass one to three `new Output(text, expectedCount)` records. Invalid input throws `ArgumentException`. |
+| `Detector.ParseNumbers(text)` | Extract the longest valid sequence. |
+| `Detector.GenerateChallenges(count)` | Generate one to three prompts. Use `Detector.GenerateChallenge(300)` to specify a length from 292 to 332. |
+| `Detector.BuildRequest(config, prompt)` | Prepare the authenticated request without sending it. Keep headers private. |
+| `Detector.RequestSampleAsync(config, challenge)` | Send one prompt and return a `Sample`. Check `Sample.Error`. |
+| `detector.DetectAsync(config, onSample, cancellationToken)` | Sample and score a round. Progress callbacks run serially. Cancellation stops sampling and skips scoring. |
+
+Create `new DetectConfig(baseUrl, apiKey, model)` to use streaming Responses with three concurrent samples. Only the last two methods make HTTP requests. The default timeout is 120 seconds for the first SSE byte or parsed JSON response. Use a cancellation token for a total deadline.

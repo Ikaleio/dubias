@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Conformance/**/*.cs" />
+    <EmbeddedResource Include="../conformance/templates.json" LogicalName="Lmfpd.templates.json" />
+    <EmbeddedResource Include="../go/rerank.wasm" LogicalName="Lmfpd.rerank.wasm" />
+    <PackageReference Include="Wasmtime" Version="50.0.1" />
+  </ItemGroup>
+</Project>
