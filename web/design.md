@@ -64,7 +64,7 @@ version: 2026-12-21
 - [SHOULD] 768px 以下候选行改为序号、名称、百分比三列，置信度条移到第二行，隐藏次要标签列。
 - [MUST] 置信度不可用时显示破折号或“不可用”，不显示 0%，也不画空置信度条（该行加 `data-unscored`）。
 - [SHOULD] 结果区操作：主操作在右，次要操作在左，低频操作收进更多菜单。
-- [SHOULD] 需要警示的卡片和它的详情使用 `fp-card[data-warning]`，卡片标题旁加警告图标；结果区同时用 `Alert variant="warning"` 说明原因，并排在其他警告之前。
+- [SHOULD] 需要警示的卡片和它的详情使用 `fp-card[data-warning]`：只换 warning 描边，不铺底色，卡片标题旁加警告图标；结果区同时用 `Alert variant="warning"` 说明原因，并排在其他警告之前。
 - [SHOULD] 可折叠配置卡片 `ApiConfigPanel`：收起时为一行 48px 等宽摘要 `fp-api-summary`，长值单行省略，完整值放在 `title`，不显示密钥；展开后为表单，桌面两列，窄屏一列。展开和收起用 220ms 高度与透明度过渡，摘要位置不动。
 - [SHOULD] 表单中的开关组之后用分隔线开始下一组。`Segmented` 下方用一行 `text-meta` muted 文字，只说明当前选中的选项。
 - [SHOULD] `Segmented` 选项可以在文字前放 16px 图标（`icon`），在文字后放推荐标记 `RecommendMark`（`recommended`，传字符串时作为标记文字）。（来源：2026-10-06 用户要求为推荐选项加标记。）
@@ -184,7 +184,7 @@ version: 2026-12-21
 - [SHOULD] 等待与载入：计算状态行用 `scan` 加 `PixelSpinner`；列表载入用 `blocks`；尚无内容的输入区用 `rain`；等待开始的区域背景用 `dither`。
 - [SHOULD] 已知总量的下载进度用 `ProgressCells`：6×6px 方格，间隔 2px，格数随宿主宽度变化，两端与宿主对齐。已下载的格用 muted-foreground，未下载的格用 22% muted-foreground，下载中的下一格按 1 秒两步闪烁到 foreground。不用 primary。它是承载数据的进度条，带 `role="progressbar"`，不属于像素装饰。（决策：方格与品牌指纹的像素颗粒一致，灰阶保持中性工具感。来源：2026-10-11 实现检测器下载进度时确定。）
 - [SHOULD] 空状态、未找到、无法评分：`Empty` 加 `static` 像素效果；载入失败时改用 destructive/35，并给出重试按钮。
-- [SHOULD] 错误：字段错误用 `FieldError`；区块级错误用 `Alert variant="destructive"`；需要注意的整行提示用 `Alert variant="warning"`；原始错误详情放在用户主动打开的 `Dialog` 里。
+- [SHOULD] 错误：字段错误用 `FieldError`；区块级错误用 `Alert variant="destructive"`；需要注意的整行提示用 `Alert variant="warning"`，它和 `Callout` 一样是 12px 圆角的普通卡片，只有图标用 warning 色；原始错误详情放在用户主动打开的 `Dialog` 里。
 - [SHOULD] 禁用：50% 不透明度、`not-allowed` 光标；运行中被锁定的区域整体禁用，不隐藏。
 - [SHOULD] 样本提示词复制成功时，原按钮短暂显示 `Check` 和“已复制”，用 `success` 色。两种文案共用网格位置，按钮宽度保持不变。复制失败和其他即时操作用 `Sonner` toast 反馈。（来源：2026-12-21 提示词复制反馈要求。）
 - [SHOULD] 请求读者行动的 toast 用 `toastWithStar` 的 `fp-star-toast`：外观与 Sonner 默认 toast 相同（`popover` 表面、1px 边框、`--radius`、13px 文字，成功时标题前加 `CircleCheck`）；文字下方右对齐一行操作，依次为 muted ghost `sm` 的拒绝、ghost `sm` 的忽略，最右为 `fp-star-link[data-size="sm"]`。拒绝和忽略的文案写明各自的隐藏时长（一周、一次）。读者点过 Star 入口后，同一操作只显示普通 toast；拒绝后一周内也是如此。（来源：2026-10-06 用户要求 Star 请求带忽略和拒绝按钮，并给出两者的文案。）

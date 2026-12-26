@@ -149,7 +149,7 @@ html[data-page-direction]::view-transition-new(root) { animation-name: fp-page-i
 }
 
 .fp-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card); }
-.fp-card[data-warning] { background: color-mix(in oklab, var(--warning) 10%, var(--card)); border-color: color-mix(in oklab, var(--warning) 60%, transparent); }
+.fp-card[data-warning] { border-color: color-mix(in oklab, var(--warning) 60%, transparent); }
 /* Paint the 1px rim with two solid backgrounds. WebKit can fill part of the list with the rounded border color on scroll. */
 @media not (forced-colors: active) {
   .fp-card.fp-custom-result-list { border: 0; padding: 1px; background: var(--border); }
