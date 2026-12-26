@@ -129,6 +129,7 @@ export function ApiConfigPanel({ open, onOpenChange, config, update, profileMana
                 profileManager.isActiveDirty ? 'w-8' : 'gap-1.5 px-2.5 max-w-[140px] sm:max-w-[200px]',
               )}
               disabled={disabled}
+              data-rybbit-event=""
               aria-label={t(profileManager.isActiveDirty ? 'api.selectProfileDirty' : 'api.selectProfile')}
               title={profileManager.isActiveDirty ? t('api.selectProfileDirty') : undefined}
             >
@@ -207,7 +208,9 @@ export function ApiConfigPanel({ open, onOpenChange, config, update, profileMana
           </DropdownMenuContent>
         </DropdownMenu>
 
+        {/* Analytics records the text of clicked buttons; an empty `data-rybbit-event` keeps user content out of it. */}
         <CollapsibleTrigger
+          data-rybbit-event=""
           className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3 py-1.5 px-2 fp-mono text-sm rounded-md hover:bg-muted transition-colors cursor-pointer text-left"
           aria-label={`${t(open ? 'api.collapse' : 'api.expand')}: ${baseUrl}, ${model}`}
         >
