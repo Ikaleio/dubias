@@ -21,6 +21,7 @@ function record(value: unknown): Record<string, unknown> {
 
 export async function requestCodexCliSample(
   executable: string,
+  strictConfig: boolean,
   options: Pick<DetectionOptions, 'config' | 'strict' | 'timeoutMs'>,
   challenge: Challenge,
   signal: AbortSignal,
@@ -37,7 +38,7 @@ export async function requestCodexCliSample(
     signal.throwIfAborted()
     directory = await mkdtemp(join(tmpdir(), 'fpd-codex-cli-'))
     const args = [
-      'exec', '--strict-config', '--json', '--skip-git-repo-check',
+      'exec', ...(strictConfig ? ['--strict-config'] : []), '--json', '--skip-git-repo-check',
       '--sandbox', 'read-only', '--color', 'never', '--cd', directory,
       '--model', options.config.model, '-c', 'tools.web_search=false',
     ]
@@ -105,7 +106,12 @@ export async function requestCodexCliSample(
     sample.count = numbers.length
     if (signal.aborted) throw new Error('Cancelled.')
     if (result.timedOut) throw new Error(`Timed out after ${options.timeoutMs / 1000}s waiting for codex exec.`)
-    if (result.code !== 0) errors.unshift(`codex exec exited with status ${result.code ?? result.signal ?? 'unknown'}.`)
+    if (result.code !== 0) {
+      errors.unshift(`codex exec exited with status ${result.code ?? result.signal ?? 'unknown'}.`)
+      if (strictConfig && /unknown configuration field/i.test(result.stderr)) {
+        errors.unshift('Unknown Codex config field. Try --no-codex-strict-config.')
+      }
+    }
     if (!turnCompleted) errors.push('Codex CLI did not complete its turn.')
     if (!finalText) errors.push('Codex CLI returned no final agent message.')
     if (errors.length && result.stderr.trim()) errors.push(result.stderr.trim())

@@ -159,6 +159,8 @@ npx lmfpd@latest --codex-cli -m gpt-6.2-sol -e low
 
 每道题会启动一次 `codex exec`，用掉的是你的订阅额度，不需要 Key 和接口地址。它在临时的空目录里以只读方式运行，不会改动你的文件。
 
+默认会给 `codex exec` 加上 `--strict-config`。如果 Codex 桌面端在 `config.toml` 里写入了 CLI 不认识的字段，导致启动时报 `unknown configuration field`，给原命令加上 `--no-codex-strict-config` 再试。仍然可以用 `-s` 要求三份回答都完整。
+
 `--timeout` 在这里限制整个 `codex exec` 的时间，默认 120 秒。用 `high` 以上的推理强度时，建议加到 `--timeout 600`。
 
 Windows 上要写明 `codex.exe` 的位置，npm 装出来的 `codex.cmd` 不能用：
@@ -209,7 +211,7 @@ npx lmfpd@latest tokenizer --input tokenizer.json -m gpt-5
 
 ### 连接
 
-检测和 `fpd tokenizer` 都能用，两个 Codex 参数除外。
+Codex 相关参数只用于检测，其余参数也能用于 `fpd tokenizer`。
 
 | 参数 | 默认值 | 作用 |
 | --- | --- | --- |
@@ -222,6 +224,7 @@ npx lmfpd@latest tokenizer --input tokenizer.json -m gpt-5
 | `-ns`, `--no-stream` | 关 | 不用流式输出，等整个回答写完再返回。 |
 | `--codex-cli` | 关 | 用本机的 Codex CLI 取样。 |
 | `--codex-cli-path` | 环境变量 `CODEX_CLI`，否则为 `codex` | Codex 可执行文件的位置，写了它就等于开启 `--codex-cli`。 |
+| `--no-codex-strict-config` | 关 | 调用 `codex exec` 时省略 `--strict-config`。需搭配 `--codex-cli` 或 `--codex-cli-path`。 |
 
 ### 检测
 

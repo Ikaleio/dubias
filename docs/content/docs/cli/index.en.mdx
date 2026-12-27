@@ -159,6 +159,8 @@ npx lmfpd@latest --codex-cli -m gpt-6.2-sol -e low
 
 Each question starts one `codex exec` process and uses your subscription quota. You do not need a key or a base URL. The process runs read-only in an empty temporary directory, so it does not change your files.
 
+By default, `codex exec` runs with `--strict-config`. If it reports `unknown configuration field` for a setting Codex Desktop added to `config.toml`, add `--no-codex-strict-config` to your command and try again. You can still use `-s` to require three complete replies.
+
 Here `--timeout` limits the whole `codex exec` run, 120 seconds by default. For reasoning effort `high` and above, `--timeout 600` is a better choice.
 
 On Windows, give the path to `codex.exe`. The `codex.cmd` that npm installs does not work:
@@ -209,7 +211,7 @@ Options on the command line override environment variables. If you use the tool 
 
 ### Connection
 
-These work for detection and for `fpd tokenizer`, except the two Codex options.
+The Codex options apply only to detection. All other options here also work with `fpd tokenizer`.
 
 | Option | Default | What it does |
 | --- | --- | --- |
@@ -222,6 +224,7 @@ These work for detection and for `fpd tokenizer`, except the two Codex options.
 | `-ns`, `--no-stream` | off | Return each answer in one piece instead of streaming it. |
 | `--codex-cli` | off | Get the answers through your local Codex CLI. |
 | `--codex-cli-path` | `CODEX_CLI` environment variable, otherwise `codex` | Path to the Codex executable. Setting it also turns on `--codex-cli`. |
+| `--no-codex-strict-config` | off | Omit `--strict-config` when running `codex exec`. Requires `--codex-cli` or `--codex-cli-path`. |
 
 ### Detection
 
