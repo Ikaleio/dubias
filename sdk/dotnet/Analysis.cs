@@ -7,7 +7,7 @@ public sealed record Output(string Text, int ExpectedCount);
 public sealed record Candidate(string Model, string DisplayName, string Family, string FamilyName, double Score, double? Probability);
 public sealed record Diagnostic(int Index, int ParsedNumbers, int MinimumNumbers, bool Accepted, int RawOutOfRangeCount);
 public sealed record Calibration(string Method, string Run, double Tau, string? Sha256);
-public sealed record Sequence(double Autocorrelation, double SmallStepShare, bool ModelLike);
+public sealed record Sequence(double Autocorrelation, double? SmallStepShare, bool ModelLike);
 public sealed record ModelVersion(string BaseSha256);
 public sealed record Evidence(string Label, string Reason, string Method, bool Insufficient = true, double? Threshold = null);
 public sealed record Analysis(string Decision, string Prediction, string PredictionName, string FamilyPrediction,
@@ -35,6 +35,7 @@ public sealed partial class Detector
         return (current.Count > best.Count ? current : best).ToArray();
     }
 
+    private const string ScoringFailed = "Scoring failed. Check that the reference bank and detector files are valid.";
     private static int MinimumNumbers(int expected) => Math.Max(80, (int)Math.Ceiling(expected * .55));
 
     private Sequence Shape(int[][] samples)
@@ -45,12 +46,14 @@ public sealed partial class Detector
             double variance = x.Average(v => (v - mean) * (v - mean));
             var indices = Enumerable.Range(1, x.Length - 1);
             double correlation = variance == 0 ? 1 : indices.Average(i => (x[i] - mean) * (x[i - 1] - mean)) / variance;
-            double Close(int d) => Enumerable.Range(d, x.Length - d).Count(i => Math.Abs(x[i] - x[i - d]) <= 20);
+            int Pairs(int d) => Math.Max(0, x.Length - d);
+            double Close(int d) => Enumerable.Range(d, Pairs(d)).Count(i => Math.Abs(x[i] - x[i - d]) <= 20);
             double adjacent = Close(1);
-            return (correlation, steps: adjacent / (x.Length - 1), pairs: (adjacent + Close(2) + Close(3)) / (3 * x.Length - 6));
+            return (correlation, steps: adjacent / Pairs(1), pairs: (adjacent + Close(2) + Close(3)) / (Pairs(1) + Pairs(2) + Pairs(3)));
         }).ToArray();
         double a = Median(shapes.Select(s => s.correlation)), b = Median(shapes.Select(s => s.steps));
-        return new(a, b, a <= -.23 || b <= .05 || Median(shapes.Select(s => s.pairs)) <= (data.Rerank == null ? .07 : .08));
+        bool modelLike = a <= -.23 || b <= .05 || Median(shapes.Select(s => s.pairs)) <= (data.Rerank == null ? .07 : .08);
+        return new(a, double.IsNaN(b) ? null : b, modelLike);
     }
 
     /// <summary>Score one to three saved outputs. Only complete triples may receive calibrated probabilities.</summary>

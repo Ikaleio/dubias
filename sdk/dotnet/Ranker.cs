@@ -83,7 +83,8 @@ public sealed partial class Detector
             return Standardize(head.Weights.Select((row, j) => Dot(row, x, head.Bias[j])).ToArray());
         }).ToArray());
         var scores = frequency.Select((v, i) => ranker.Blend.Frequency * v + ranker.Blend.Positional * positional[i]).ToArray();
-        if (samples.Length == 3 && data.Rerank != null) Rerank(scores, samples, data.Rerank);
+        if (samples.Length == 3 && data.Rerank != null && samples.All(s => s.Length >= 80))
+            Rerank(scores, samples, data.Rerank);
         if (!scores.All(double.IsFinite)) throw new InvalidDataException("Non-finite ranking.");
         double[]? probabilities = null;
         if (samples.Length == 3 && calibration != null)

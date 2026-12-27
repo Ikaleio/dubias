@@ -179,7 +179,7 @@ var result = await detector.DetectAsync(config, (index, sample) =>
 
 回调不会同时执行两个。在 Rust、Go、Python 和 C# 里，回调跑得慢会拖慢取样，耗时的事放到别处做。
 
-回调出错时，TypeScript 抛出未捕获的异常，检测继续。Python 的 `detect` 和 C# 的 `DetectAsync` 会抛出原异常。Rust 的 panic 会从 `detect_with` 传出来。Go 的 panic 会让程序退出。
+回调出错时，TypeScript 抛出未捕获的异常，检测继续。Python 的 `detect` 会抛出原异常。C# 的 `DetectAsync` 会取消同一轮中尚未完成的请求，再抛出原异常。Rust 的 panic 会从 `detect_with` 传出来。Go 的 panic 会让程序退出。
 
 ## 返回字段
 
@@ -223,7 +223,7 @@ var result = await detector.DetectAsync(config, (index, sample) =>
 | `calibration` | 置信度校准的编号和参数，记录版本时用 |
 | `used_outputs` | 用了几条有效回答 |
 | `diagnostics` | 每条回答读出多少个数、至少要多少、有没有采用、有多少个数超出范围 |
-| `sequence` | 判断数字像不像模型写的用到的几个数，见[排名怎么算](../principles/ranking.mdx#sequence-check) |
+| `sequence` | 判断数字像不像模型写的用到的几个数，见[排名怎么算](../principles/ranking.mdx#sequence-check)。C# 中没有相邻数字可比较时，`SmallStepShare` 为空 |
 | `method` | 打分方法的名称 |
 | `model_version` | 检测器的 SHA-256，记录版本时用 |
 | `evidence` | 一句英文说明，写着为什么是这个 `decision` |
@@ -237,7 +237,7 @@ var result = await detector.DetectAsync(config, (index, sample) =>
 | 函数 | 什么时候报错 |
 | --- | --- |
 | `loadDetector` | 数据下载不到、读不出来，或者 SDK 版本太旧 |
-| `detect` | 只有参数不对时；请求失败写在样本的 `error` 里 |
+| `detect` | 参数不对时会报错。请求失败写在样本的 `error` 里。回调抛出异常时，见[显示进度](#progress) |
 | `analyze` | 回答不是一到三条，或 `expected_count` 不是正整数 |
 | `generateChallenges` | `count` 不在 1 到 3 之间 |
 | `requestSample` | TypeScript 和 Python 在参数不对时报错，Rust、Go 和 C# 写进样本的 `error` |

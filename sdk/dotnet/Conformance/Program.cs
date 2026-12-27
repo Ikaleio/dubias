@@ -118,6 +118,24 @@ foreach (var item in cases)
     Compare($"analyze.json:{item["name"]}", item["expected"], JsonSerializer.SerializeToNode(result, json));
 }
 
+// Strict mode accepts all three replies but the 64-number prefix rules out reranking.
+var full = new Output(string.Join(", ", Enumerable.Repeat("1, 355", 40)), 80);
+var shortPrefix = detector.Analyze([full, full with { ExpectedCount = 64 }, full], strict: true);
+Compare("strict short prefix", "scored", shortPrefix.Decision);
+
+// One request waits for cancellation while the other triggers a callback exception.
+using var blocked = new BlockedRequestHandler();
+var callbackError = new InvalidOperationException("Progress callback failed.");
+try
+{
+    await detector.DetectAsync(new("https://example.invalid", "test-key", "test-model", Count: 2), (_, sample) =>
+    {
+        if (sample.State == "failed") throw callbackError;
+    }, handler: blocked).WaitAsync(TimeSpan.FromSeconds(5));
+    throw new InvalidOperationException("FAIL DetectAsync swallowed the callback exception.");
+}
+catch (InvalidOperationException ex) when (ex == callbackError) { }
+
 if (failures > 0) return 1;
 Console.WriteLine($"ok analyze={cases.Count} parse={parse.Count} requests={requests.Count} streams={streams.Count}");
 return 0;
@@ -130,5 +148,16 @@ sealed class FixtureHandler(JsonNode response) : HttpMessageHandler
         var content = new StringContent((string)response["body"]!);
         content.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse((string)response["content_type"]!);
         return Task.FromResult(new HttpResponseMessage((HttpStatusCode)(int)response["status"]!) { Content = content });
+    }
+}
+
+sealed class BlockedRequestHandler : HttpMessageHandler
+{
+    private int sent;
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (Interlocked.Increment(ref sent) == 1)
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        return new HttpResponseMessage(HttpStatusCode.BadRequest);
     }
 }

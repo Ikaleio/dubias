@@ -67,6 +67,7 @@ public sealed partial class Detector
         foreach (int lag in new[] { 1, 2, 3, 5, 8, 13, 21, 34 })
         {
             int count = n - lag;
+            if (count <= 0) throw new InvalidDataException(ScoringFailed);
             int Delta(int i) => x[i + lag] - x[i];
             result.AddRange([
                 Enumerable.Range(0, count).Average(i => z[i + lag] * z[i]),

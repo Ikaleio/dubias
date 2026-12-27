@@ -179,7 +179,7 @@ Each sample starts as `queued`, becomes `waiting` when the request goes out and 
 
 Two calls never run at the same time. In Rust, Go, Python and C# a slow callback slows down sampling, so do heavy work elsewhere.
 
-If the callback itself fails, the languages behave differently. TypeScript raises an uncaught exception and the detection carries on. Python’s `detect` and C#’s `DetectAsync` propagate the exception. In Rust, the panic comes out of `detect_with`. In Go, the panic ends the program.
+If the callback fails, TypeScript raises an uncaught exception and detection continues. Python’s `detect` propagates the exception. In C#, `DetectAsync` cancels outstanding requests in the round and rethrows the original exception. In Rust, the panic comes out of `detect_with`. In Go, the panic ends the program.
 
 ## Returned fields
 
@@ -223,7 +223,7 @@ These are the field names in TypeScript, Rust and Python. Go and C# use names li
 | `calibration` | ID and parameters of the confidence calibration, for recording versions |
 | `used_outputs` | How many valid replies were used |
 | `diagnostics` | For each reply: numbers found, minimum needed, whether it was used, and how many numbers were out of range |
-| `sequence` | The values behind the check that a model wrote the numbers. See [How the ranking works](../principles/ranking.mdx#sequence-check) |
+| `sequence` | The values behind the check that a model wrote the numbers. See [How the ranking works](../principles/ranking.mdx#sequence-check). In C#, `SmallStepShare` is null when there are no adjacent numbers to compare |
 | `method` | Name of the ranking method |
 | `model_version` | SHA-256 of the detector, for recording versions |
 | `evidence` | A sentence in English that explains the `decision` |
@@ -237,7 +237,7 @@ Use `decision` to tell whether you have a result. `evidence.insufficient` is `tr
 | Function | When it fails |
 | --- | --- |
 | `loadDetector` | The data can't be downloaded or read, or the SDK is too old for it |
-| `detect` | Only for invalid settings. Failed requests are reported in the `error` of the sample |
+| `detect` | Invalid settings. Failed requests are reported in the sample’s `error`. For callback exceptions, see [Show progress](#progress) |
 | `analyze` | There are not one to three replies, or `expected_count` is not a positive integer |
 | `generateChallenges` | `count` is not between 1 and 3 |
 | `requestSample` | TypeScript and Python fail on invalid settings. Rust, Go and C# put them in the `error` of the sample |

@@ -39,7 +39,7 @@ public sealed partial class Detector
 
         for (int i = 0; i < samples.Length; i++) Report(i, samples[i]);
         await Parallel.ForEachAsync(Enumerable.Range(0, config.Count),
-            new ParallelOptions { MaxDegreeOfParallelism = config.Parallel }, async (i, _) =>
+            new ParallelOptions { MaxDegreeOfParallelism = config.Parallel }, async (i, loopToken) =>
         {
             if (cancellationToken.IsCancellationRequested)
             {
@@ -48,7 +48,7 @@ public sealed partial class Detector
                 return;
             }
             var sampler = new Sampler(config, challenges[i], sample => Report(i, sample));
-            samples[i] = await sampler.Run(handler ?? SampleHandler, cancellationToken).ConfigureAwait(false);
+            samples[i] = await sampler.Run(handler ?? SampleHandler, cancellationToken, loopToken).ConfigureAwait(false);
         }).ConfigureAwait(false);
 
         if (cancellationToken.IsCancellationRequested)
@@ -66,7 +66,7 @@ public sealed partial class Detector
         }
         catch (Exception)
         {
-            return new(challenges, samples, null, "Scoring failed. Check that the reference bank and detector files are valid.");
+            return new(challenges, samples, null, ScoringFailed);
         }
     }
 
@@ -94,13 +94,14 @@ public sealed partial class Detector
             return message.Length <= 500 ? message : message[..(char.IsHighSurrogate(message[499]) ? 499 : 500)];
         }
 
-        public async Task<Sample> Run(HttpMessageHandler handler, CancellationToken ct)
+        public async Task<Sample> Run(HttpMessageHandler handler, CancellationToken ct, CancellationToken loopToken = default)
         {
             Report();
-            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            // A throwing progress callback cancels the loop, even after an SSE stream has started.
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct, loopToken);
             try
             {
-                ct.ThrowIfCancellationRequested();
+                deadline.Token.ThrowIfCancellationRequested();
                 var request = BuildRequest(config, challenge.Prompt);
                 if (challenge.ExpectedCount < 1) throw new ArgumentException("expected_count must be a positive integer.");
                 if (config.Timeout > 0) deadline.CancelAfter((int)Math.Floor(config.Timeout * 1000 + .5));
@@ -149,7 +150,7 @@ public sealed partial class Detector
                     throw new InvalidDataException($"Too few valid numbers: {sample.Count}; need at least {minimum}.");
                 sample = sample with { State = truncated ? "truncated" : "complete" };
             }
-            catch (Exception ex) when (!reporting)
+            catch (Exception ex) when (!reporting && !loopToken.IsCancellationRequested)
             {
                 if (ct.IsCancellationRequested)
                     sample = sample with { State = "cancelled", Error = "Cancelled." };

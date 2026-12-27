@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { redactPrivateMetadata } from '../../shared/privacy'
+import rerankWasm from '../../shared/rerank-wasm'
 import { buildRequest, loadDetector, parseNumbers, requestSample, type Api, type Output } from '../ts/src/index'
 import { STREAM_CASES, serveStreamCases } from './stream-cases'
 
@@ -35,6 +36,7 @@ for (const target of ['sdk/rust/src/templates.json', 'sdk/go/templates.json', 's
   await mkdir(dirname(target), { recursive: true })
   await copyFile(join(out, 'templates.json'), target)
 }
+await writeFile('sdk/dotnet/rerank.wasm', Buffer.from(rerankWasm, 'base64'))
 
 const parseTexts = [
   '12, 13, 14', 'abc 12, 13 def 9', '-5, 007, 3.5, 99999, 400, 355, 0, 1', '1、2、3。４５ 6', '中12，13文14 15',

@@ -63,7 +63,7 @@ bun run dev
 
 改了读数字、打分或请求的规则，要同步检查 Rust、Go、Python 和 C# 的实现，再用下面的 `sdk:check` 核对结果是否一致。
 
-改 `rerank-kernel.rs` 之后运行 `bun sdk/scripts/build-rerank.ts` 重新生成 `shared/rerank-wasm.ts` 和 `sdk/dotnet/rerank.wasm`，需要 Rust 和 `wasm32-unknown-unknown` 目标。
+改 `rerank-kernel.rs` 后，先用 `bun sdk/scripts/build-rerank.ts` 重新生成 `shared/rerank-wasm.ts`，再用 `bun run sdk:generate` 将同一份内核写入 `sdk/dotnet/rerank.wasm`。第一步需要 Rust 和 `wasm32-unknown-unknown` 目标。
 
 ## 提交前检查
 

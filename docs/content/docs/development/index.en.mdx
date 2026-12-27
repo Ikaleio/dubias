@@ -63,7 +63,7 @@ A change in `shared/` affects the website, the command line and the TypeScript S
 
 If you change number parsing, ranking or request construction, check the Rust, Go, Python and C# implementations too. Then use `sdk:check`, described below, to compare the results.
 
-After changing `rerank-kernel.rs`, run `bun sdk/scripts/build-rerank.ts` to regenerate `shared/rerank-wasm.ts` and `sdk/dotnet/rerank.wasm`. It needs Rust with the `wasm32-unknown-unknown` target.
+After changing `rerank-kernel.rs`, run `bun sdk/scripts/build-rerank.ts` to regenerate `shared/rerank-wasm.ts`. Then run `bun run sdk:generate` to write the same kernel to `sdk/dotnet/rerank.wasm`. The first step needs Rust with the `wasm32-unknown-unknown` target.
 
 ## Before you commit
 

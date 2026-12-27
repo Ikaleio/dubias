@@ -2,14 +2,18 @@ name: Check .NET SDK
 
 on:
   pull_request:
-    paths:
+    paths: &dotnet_paths
       - 'sdk/dotnet/**'
       - 'sdk/conformance/**'
       - 'sdk/scripts/build-rerank.ts'
+      - 'sdk/scripts/generate.ts'
       - 'shared/rerank-wasm.ts'
       - 'data/shared_detector.bin'
       - 'data/unified_bank.json'
       - '.github/workflows/dotnet.yml'
+  push:
+    branches: [main]
+    paths: *dotnet_paths
 
 permissions:
   contents: read
