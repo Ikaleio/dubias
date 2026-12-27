@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isServiceTier, type ServiceTier } from '@lmfpd/shared/completion-request'
 import { isApiFormat, type ApiConfig } from '@lmfpd/shared/types'
 
@@ -18,14 +18,9 @@ export interface ApiProfile extends WebApiConfig {
   name: string
 }
 
-interface ProfileSnapshot extends WebApiConfig {
-  name: string
-}
-
-export interface StoredApiProfiles {
+interface StoredApiProfiles {
   activeId: string
   profiles: ApiProfile[]
-  savedProfiles: Record<string, ProfileSnapshot>
 }
 
 export interface ApiProfileManager {
@@ -33,11 +28,11 @@ export interface ApiProfileManager {
   activeId: string
   isActiveDirty: boolean
   select: (id: string) => void
-  create: (name?: string, template?: Partial<WebApiConfig>) => string
-  duplicate: (id: string, suffix?: string) => string
-  remove: (id: string) => void
-  rename: (id: string, name: string) => void
-  markSaved: (profile: ApiProfile) => void
+  create: (name?: string, template?: Partial<WebApiConfig>) => void
+  duplicate: (suffix: string) => void
+  remove: () => boolean
+  rename: (name: string) => void
+  save: () => boolean
 }
 
 const PROFILES_STORAGE_KEY = 'fingerpoint-detect-profiles-v1'
@@ -60,46 +55,8 @@ export const defaultConfig: WebApiConfig = {
 
 const configFields = ['baseUrl', 'apiKey', 'customHeaders', 'model', 'effort', 'format', 'serviceTier', 'stream', 'parallel', 'relaxed', 'autoVerify', 'tokenizerProbe', 'image'] as const
 
-function snapshot(profile: ApiProfile): ProfileSnapshot {
-  const { name, baseUrl, apiKey, customHeaders, model, effort, format, serviceTier, stream, parallel, relaxed, autoVerify, tokenizerProbe, image } = profile
-  return { name, baseUrl, apiKey, customHeaders, model, effort, format, serviceTier, stream, parallel, relaxed, autoVerify, tokenizerProbe, image }
-}
-
-function readSnapshot(raw: unknown): ProfileSnapshot | null {
-  if (!raw || typeof raw !== 'object') return null
-  const value = raw as Record<string, unknown>
-  if (typeof value.name !== 'string') return null
-  for (const field of ['baseUrl', 'apiKey', 'model', 'effort']) {
-    if (typeof value[field] !== 'string') return null
-  }
-  if (!isApiFormat(value.format)) return null
-  if (value.serviceTier !== undefined && !isServiceTier(value.serviceTier)) return null
-  for (const field of ['stream', 'parallel', 'autoVerify']) {
-    if (typeof value[field] !== 'boolean') return null
-  }
-  for (const field of ['relaxed', 'tokenizerProbe', 'image']) {
-    if (value[field] !== undefined && typeof value[field] !== 'boolean') return null
-  }
-  return {
-    name: value.name,
-    baseUrl: value.baseUrl as string,
-    apiKey: value.apiKey as string,
-    customHeaders: typeof value.customHeaders === 'string' ? value.customHeaders : '',
-    model: value.model as string,
-    effort: value.effort as string,
-    format: value.format,
-    serviceTier: value.serviceTier ?? 'default',
-    stream: value.stream as boolean,
-    parallel: value.parallel as boolean,
-    relaxed: typeof value.relaxed === 'boolean' ? value.relaxed : true,
-    autoVerify: value.autoVerify as boolean,
-    tokenizerProbe: typeof value.tokenizerProbe === 'boolean' ? value.tokenizerProbe : false,
-    image: typeof value.image === 'boolean' ? value.image : false,
-  }
-}
-
-function isDirty(profile: ApiProfile, saved: ProfileSnapshot): boolean {
-  return profile.name.trim() !== saved.name.trim() || configFields.some(field => profile[field] !== saved[field])
+function isDirty(profile: ApiProfile, saved: ApiProfile) {
+  return profile.name !== saved.name || configFields.some(field => profile[field] !== saved[field])
 }
 
 function generateId(): string {
@@ -109,231 +66,167 @@ function generateId(): string {
   return 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8)
 }
 
-function sanitizeProfile(raw: unknown, fallbackId: string): ApiProfile {
-  const profile: ApiProfile = {
-    ...defaultConfig,
-    id: fallbackId,
-    name: '',
+function readProfile(id: string, raw: unknown): ApiProfile | null {
+  if (!raw || typeof raw !== 'object') return null
+  const obj = raw as Record<string, unknown>
+  const profile: ApiProfile = { ...defaultConfig, id, name: '' }
+  for (const field of ['name', 'baseUrl', 'apiKey', 'customHeaders', 'model', 'effort'] as const) {
+    if (typeof obj[field] === 'string') profile[field] = obj[field]
   }
-  if (raw && typeof raw === 'object') {
-    const obj = raw as Record<string, unknown>
-    if (typeof obj.id === 'string' && obj.id.trim()) profile.id = obj.id.trim()
-    if (typeof obj.name === 'string') profile.name = obj.name
-    for (const field of ['baseUrl', 'apiKey', 'customHeaders', 'model', 'effort'] as const) {
-      if (typeof obj[field] === 'string') profile[field] = obj[field] as string
-    }
-    if (isApiFormat(obj.format)) {
-      profile.format = obj.format
-    }
-    if (isServiceTier(obj.serviceTier)) profile.serviceTier = obj.serviceTier
-    for (const field of ['stream', 'parallel', 'relaxed', 'autoVerify', 'tokenizerProbe', 'image'] as const) {
-      if (typeof obj[field] === 'boolean') profile[field] = obj[field] as boolean
-    }
+  if (isApiFormat(obj.format)) profile.format = obj.format
+  if (isServiceTier(obj.serviceTier)) profile.serviceTier = obj.serviceTier
+  for (const field of ['stream', 'parallel', 'relaxed', 'autoVerify', 'tokenizerProbe', 'image'] as const) {
+    if (typeof obj[field] === 'boolean') profile[field] = obj[field]
   }
   return profile
 }
 
-function readProfiles(): StoredApiProfiles | null {
-  try {
-    const rawProfiles = localStorage.getItem(PROFILES_STORAGE_KEY)
-    if (rawProfiles) {
-      const parsed = JSON.parse(rawProfiles)
-      if (parsed && typeof parsed === 'object' && Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
-        const sanitizedList = parsed.profiles.map((p: unknown, i: number) =>
-          sanitizeProfile(p, `p_${i}_${Date.now()}`)
-        )
-        const activeId = typeof parsed.activeId === 'string' && sanitizedList.some((p: ApiProfile) => p.id === parsed.activeId)
-          ? parsed.activeId
-          : sanitizedList[0].id
-        const rawSnapshots = parsed.savedProfiles && typeof parsed.savedProfiles === 'object'
-          ? parsed.savedProfiles as Record<string, unknown>
-          : {}
-        const savedProfiles = Object.fromEntries(sanitizedList.map((profile: ApiProfile) => [
-          profile.id,
-          readSnapshot(rawSnapshots[profile.id]) ?? snapshot(profile),
-        ]))
-        return { activeId, profiles: sanitizedList, savedProfiles }
-      }
-    }
-  } catch { /* No usable profiles in storage */ }
-  return null
+function persist({ activeId, profiles }: StoredApiProfiles) {
+  if (profiles.length === 0) localStorage.removeItem(PROFILES_STORAGE_KEY)
+  else localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify({ activeId, profiles }))
+}
+
+function readProfiles(cleanupLegacy = false): StoredApiProfiles {
+  const raw = localStorage.getItem(PROFILES_STORAGE_KEY)
+  const parsed = raw ? JSON.parse(raw) : null
+  if (!Array.isArray(parsed?.profiles)) return { activeId: '', profiles: [] }
+
+  // Older builds wrote live edits to profiles and kept the saved values separately.
+  // Use only the IDs and ordering from that list, never a draft's fields.
+  const legacy = parsed.savedProfiles !== undefined
+  const profiles: ApiProfile[] = []
+  for (const entry of parsed.profiles) {
+    if (typeof entry?.id !== 'string' || !entry.id.trim()) continue
+    const id = entry.id.trim()
+    const profile = readProfile(id, legacy ? parsed.savedProfiles?.[id] : entry)
+    if (profile) profiles.push(profile)
+  }
+  const activeId = profiles.some(p => p.id === parsed.activeId) ? parsed.activeId : profiles[0]?.id ?? ''
+  const saved = { activeId, profiles }
+  if (legacy && cleanupLegacy) persist(saved)
+  return saved
 }
 
 function restore(): StoredApiProfiles {
-  const stored = readProfiles()
-  if (stored) return stored
-  const initialId = generateId()
-  const initialProfile = { ...defaultConfig, id: initialId, name: 'OpenRouter' }
-  return {
-    activeId: initialId,
-    profiles: [initialProfile],
-    savedProfiles: { [initialId]: snapshot(initialProfile) },
-  }
-}
-
-function persist(state: StoredApiProfiles) {
-  localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(state))
+  try { return readProfiles() } catch { return { activeId: '', profiles: [] } }
 }
 
 export function useApiConfig(onPersistError?: () => void) {
-  const [state, setState] = useState<StoredApiProfiles>(restore)
-  const current = useRef(state)
-  const warned = useRef(false)
-  const persistenceFailed = useRef(false)
+  const [saved, setSaved] = useState(restore)
+  const [initial] = useState<ApiProfile>(() => ({ ...defaultConfig, id: generateId(), name: 'OpenRouter' }))
+  const [selectedId, select] = useState(saved.activeId || initial.id)
+  const [drafts, setDrafts] = useState(() => new Map<string, ApiProfile>())
   const onError = useRef(onPersistError)
   onError.current = onPersistError
 
   useEffect(() => {
-    try {
-      const stored = readProfiles()
-      if (stored) {
-        current.current = stored
-        setState(stored)
-      } else {
-        persist(current.current)
+    function sync(event?: StorageEvent) {
+      if (event && event.key !== null && event.key !== PROFILES_STORAGE_KEY) return
+      try {
+        setSaved(readProfiles(true))
+      } catch {
+        onError.current?.()
       }
-    } catch {
-      if (!warned.current) onError.current?.()
-      warned.current = true
-      persistenceFailed.current = true
     }
-
-    const syncProfiles = (event: StorageEvent) => {
-      if (event.key !== PROFILES_STORAGE_KEY) return
-      const stored = readProfiles()
-      if (!stored) return
-      current.current = stored
-      persistenceFailed.current = false
-      setState(stored)
-    }
-    window.addEventListener('storage', syncProfiles)
-    return () => window.removeEventListener('storage', syncProfiles)
+    sync()
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
   }, [])
 
-  const commit = useCallback((change: (previous: StoredApiProfiles) => StoredApiProfiles) => {
-    const previous = (persistenceFailed.current ? null : readProfiles()) ?? current.current
-    const next = change(previous)
-    current.current = next
-    setState(next)
-    if (next === previous) return
-    try {
-      persist(next)
-      persistenceFailed.current = false
-    } catch {
-      if (!warned.current) onError.current?.()
-      warned.current = true
-      persistenceFailed.current = true
-    }
-  }, [])
+  // Each tab overlays its own edits on the saved profiles, even when another tab saves.
+  const byId = new Map(saved.profiles.map(p => [p.id, p]))
+  for (const [id, draft] of drafts) byId.set(id, draft)
+  if (!byId.size) byId.set(initial.id, initial)
+  const profiles = [...byId.values()]
+  const active = byId.get(selectedId) ?? byId.get(saved.activeId) ?? profiles[0]
+  const stored = saved.profiles.find(p => p.id === active.id)
+  const baseline = stored ?? (active.id === initial.id ? initial : undefined)
 
-  const activeProfile = state.profiles.find(p => p.id === state.activeId) ?? state.profiles[0]
-
-  const update = useCallback((patch: Partial<WebApiConfig>) => {
-    const activeId = state.activeId
-    commit(prev => ({
-      ...prev,
-      profiles: prev.profiles.map(p => (p.id === activeId ? { ...p, ...patch } : p)),
-    }))
-  }, [commit, state.activeId])
-
-  const select = useCallback((id: string) => {
-    commit(prev => {
-      if (prev.activeId === id) return prev
-      if (!prev.profiles.some(p => p.id === id)) return prev
-      return { ...prev, activeId: id }
+  function update(patch: Partial<WebApiConfig> & { name?: string }) {
+    setDrafts(previous => {
+      const profile = { ...(previous.get(active.id) ?? active), ...patch }
+      const next = new Map(previous)
+      if (stored && !isDirty(profile, stored)) next.delete(active.id)
+      else next.set(active.id, profile)
+      return next
     })
-  }, [commit])
-
-  const create = useCallback((name?: string, template?: Partial<WebApiConfig>) => {
-    const id = generateId()
-    const newProfile: ApiProfile = {
-      ...defaultConfig,
-      ...template,
-      id,
-      name: name ?? '',
-    }
-    commit(prev => ({
-      activeId: id,
-      profiles: [...prev.profiles, newProfile],
-      savedProfiles: { ...prev.savedProfiles, [id]: snapshot(newProfile) },
-    }))
-    return id
-  }, [commit])
-
-  const duplicate = useCallback((id: string, suffix = ' (copy)') => {
-    const newId = generateId()
-    commit(prev => {
-      const source = prev.profiles.find(p => p.id === id) ?? prev.profiles[0]
-      if (!source) return prev
-      const newProfile: ApiProfile = {
-        ...source,
-        id: newId,
-        name: source.name ? `${source.name}${suffix}` : (source.model ? `${source.model}${suffix}` : ''),
-      }
-      const idx = prev.profiles.findIndex(p => p.id === id)
-      const nextProfiles = [...prev.profiles]
-      if (idx >= 0) {
-        nextProfiles.splice(idx + 1, 0, newProfile)
-      } else {
-        nextProfiles.push(newProfile)
-      }
-      return {
-        activeId: newId,
-        profiles: nextProfiles,
-        savedProfiles: { ...prev.savedProfiles, [newId]: snapshot(newProfile) },
-      }
-    })
-    return newId
-  }, [commit])
-
-  const remove = useCallback((id: string) => {
-    commit(prev => {
-      if (prev.profiles.length <= 1) return prev
-      const nextProfiles = prev.profiles.filter(p => p.id !== id)
-      let nextActiveId = prev.activeId
-      if (prev.activeId === id) {
-        nextActiveId = nextProfiles[0].id
-      }
-      const savedProfiles = { ...prev.savedProfiles }
-      delete savedProfiles[id]
-      return {
-        activeId: nextActiveId,
-        profiles: nextProfiles,
-        savedProfiles,
-      }
-    })
-  }, [commit])
-
-  const rename = useCallback((id: string, name: string) => {
-    commit(prev => ({
-      ...prev,
-      profiles: prev.profiles.map(p => (p.id === id ? { ...p, name } : p)),
-    }))
-  }, [commit])
-
-  const markSaved = useCallback((profile: ApiProfile) => {
-    commit(prev => {
-      if (!prev.profiles.some(p => p.id === profile.id)) return prev
-      return {
-        ...prev,
-        savedProfiles: { ...prev.savedProfiles, [profile.id]: snapshot(profile) },
-      }
-    })
-  }, [commit])
-
-  const manager: ApiProfileManager = {
-    profiles: state.profiles,
-    activeId: state.activeId,
-    isActiveDirty: isDirty(activeProfile, state.savedProfiles[activeProfile.id]),
-    select,
-    create,
-    duplicate,
-    remove,
-    rename,
-    markSaved,
   }
 
-  return [activeProfile, update, manager] as const
+  function create(name = '', template?: Partial<WebApiConfig>) {
+    const profile = { ...defaultConfig, ...template, id: generateId(), name }
+    setDrafts(previous => {
+      const next = new Map(previous)
+      // Keep the starter profile selectable without saving it alongside the new one.
+      if (active === initial) next.set(initial.id, initial)
+      return next.set(profile.id, profile)
+    })
+    select(profile.id)
+  }
+
+  function commit(change: (current: StoredApiProfiles) => StoredApiProfiles) {
+    try {
+      // Read the other profiles from storage so neither this tab's drafts nor stale copies get written.
+      const next = change(readProfiles())
+      persist(next)
+      setSaved(next)
+      return true
+    } catch {
+      onError.current?.()
+      return false
+    }
+  }
+
+  function discardDraft() {
+    setDrafts(previous => {
+      const next = new Map(previous)
+      next.delete(active.id)
+      return next
+    })
+  }
+
+  function save() {
+    const ok = commit(({ profiles }) => {
+      const index = profiles.findIndex(p => p.id === active.id)
+      if (index < 0) profiles.push(active)
+      else profiles[index] = active
+      return { activeId: active.id, profiles }
+    })
+    if (ok) discardDraft()
+    return ok
+  }
+
+  function remove() {
+    const other = profiles.find(p => p.id !== active.id)
+    if (!other) return false
+    if (stored) {
+      const ok = commit(current => {
+        const remaining = current.profiles.filter(p => p.id !== active.id)
+        const activeId = current.activeId === active.id ? remaining[0]?.id ?? '' : current.activeId
+        return { activeId, profiles: remaining }
+      })
+      if (!ok) return false
+    }
+    discardDraft()
+    select(other.id)
+    return true
+  }
+
+  const manager: ApiProfileManager = {
+    profiles,
+    activeId: active.id,
+    isActiveDirty: !baseline || isDirty(active, baseline),
+    select,
+    create,
+    duplicate: suffix => {
+      const name = active.name || active.model
+      create(name ? name + suffix : '', active)
+    },
+    remove,
+    rename: name => update({ name }),
+    save,
+  }
+
+  return [active, update, manager] as const
 }
 
 export const configComplete = (c: WebApiConfig) => Boolean(c.baseUrl.trim() && c.apiKey.trim() && c.model.trim())

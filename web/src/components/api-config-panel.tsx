@@ -86,8 +86,7 @@ export function ApiConfigPanel({ open, onOpenChange, config, update, profileMana
   }
 
   function saveProfile() {
-    profileManager.markSaved(config)
-    toast.success(t('api.profileSaved'))
+    if (profileManager.save()) toast.success(t('api.profileSaved'))
   }
 
   async function exportProfile() {
@@ -242,8 +241,8 @@ export function ApiConfigPanel({ open, onOpenChange, config, update, profileMana
                   disabled={disabled}
                   autoComplete="off"
                   spellCheck={false}
-                  onChange={e => profileManager.rename(config.id, e.target.value)}
-                  onBlur={() => profileManager.rename(config.id, config.name.trim())}
+                  onChange={e => profileManager.rename(e.target.value)}
+                  onBlur={() => profileManager.rename(config.name.trim())}
                 />
               </div>
               <p className="text-xs text-muted-foreground">{t('api.profileStorageHelp')}</p>
@@ -280,7 +279,7 @@ export function ApiConfigPanel({ open, onOpenChange, config, update, profileMana
                     disabled={disabled}
                     onClick={() => {
                       setShowKey(false)
-                      profileManager.duplicate(config.id, t('api.duplicateSuffix'))
+                      profileManager.duplicate(t('api.duplicateSuffix'))
                       toast.success(t('api.profileDuplicated'))
                     }}
                   >
@@ -318,8 +317,7 @@ export function ApiConfigPanel({ open, onOpenChange, config, update, profileMana
                     disabled={disabled || profileManager.profiles.length <= 1}
                     onClick={() => {
                       setShowKey(false)
-                      profileManager.remove(config.id)
-                      toast.success(t('api.profileDeleted'))
+                      if (profileManager.remove()) toast.success(t('api.profileDeleted'))
                     }}
                     aria-label={t('api.deleteProfile')}
                   >

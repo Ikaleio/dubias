@@ -111,11 +111,11 @@ With the Messages protocol, a reply is limited to 8192 tokens, including thinkin
 
 ## Where your settings are stored [#profiles]
 
-Everything you enter, including the key, is saved in this browser right away, even if you never click "Save". If you test on someone else's computer, clear the key and the custom headers when you are done.
+Only "Save" stores the current profile in this browser, including your key and custom headers in plain text. On someone else's computer, close the tab after testing without clicking "Save". To remove a previously saved key and headers, clear both fields and click "Save" again.
 
-If you test several APIs regularly, create a profile for each one in the menu on the left of "API configuration". Switching profiles clears the current replies and result.
+Switch profiles from the menu on the left of "API configuration". Switching clears the current replies and result but keeps your edits in this tab. Reloading restores the last saved version. New, duplicated and imported profiles disappear on reload unless you save them.
 
-"Export" saves the current profile as a JSON file. On another computer, "Load" reads it back.
+"Export" writes the current settings, including unsaved edits, to a JSON file without updating the saved profile in your browser. On another computer, "Load" reads it back.
 
 <Callout type="warn" title="The exported file contains your key">
 The key and custom headers are stored in plain text. Before you send the file to anyone, open it and remove them.

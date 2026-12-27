@@ -85,7 +85,7 @@ export default function DetectRoute() {
   /** Turns the rotate icon half a turn per rotation. */
   const [rotations, setRotations] = useState(0)
   const askedStar = useRef(false)
-  const [config, update, profileManager] = useApiConfig(() => toast.error(t('errors.unknown')))
+  const [config, update, profileManager] = useApiConfig(() => toast.error(t('api.profileStorageFailed')))
   const previousProfileId = useRef(profileManager.activeId)
   const [apiConfigOpen, setApiConfigOpen] = useState(() => !configComplete(config))
   const apiConfigRef = useRef<HTMLDivElement>(null)
