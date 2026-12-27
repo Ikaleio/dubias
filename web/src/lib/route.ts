@@ -1,3 +1,5 @@
+import { coded } from '@lmfpd/shared/detection'
+import { headerOverrides } from '../../../worker/main.js'
 import { completionHeaders, isOpenCodeUrl, openCodeSessionId } from '@lmfpd/shared/completion-request'
 import type { ApiConfig } from '@lmfpd/shared/types'
 
@@ -8,17 +10,42 @@ const PROXY_SERVICES: unknown[] = ['dubias-api-proxy', 'fingerpoint-api-proxy']
 /** A dummy credential with the real header names: preflights carry names only, and a 401 without a model run is the expected answer. */
 const CHECK_KEY = 'sk-cors-check'
 
-type HeaderConfig = Pick<ApiConfig, 'format' | 'serviceTier'>
+type HeaderConfig = Pick<ApiConfig, 'format' | 'serviceTier' | 'headers'>
+
+export function parseCustomHeaders(text: string) {
+  const lines = text.split(/\r?\n/).filter(line => line.trim())
+  if (!lines.length) return
+  try {
+    return headerOverrides(lines.map(line => {
+      const colon = line.indexOf(':')
+      return [colon < 1 ? '' : line.slice(0, colon).trim(), line.slice(colon + 1).trim()]
+    }))
+  } catch (error) {
+    const reason = (error as Error).message
+    throw coded(reason, reason === 'protected_header' || reason === 'header_limit' ? reason : 'invalid_headers')
+  }
+}
+
+/** The relay strips upstream headers, so only its own 429 can carry this marker. */
+export function checkProxyResponse(response: Response) {
+  if (response.status === 429 && response.headers.get('X-Dubias-Rate-Limited') === '1') {
+    void response.body?.cancel()
+    throw coded('Dubias proxy rate limit reached. Retry in a minute.', 'dubias_rate_limited', { httpStatus: 429 })
+  }
+  return response
+}
 
 /** Headers of a direct request. The auto check and the real call share this function, so their header names always match. */
-export function directHeaders(config: HeaderConfig, apiKey: string, stream: boolean, url?: string): Record<string, string> {
+export function directHeaders(config: HeaderConfig, apiKey: string, stream: boolean, url?: string): Headers {
   const headers = completionHeaders(config, apiKey, stream)
   if (config.format === 'anthropic') {
     // Anthropic answers browser requests only when the client opts in with this header.
     headers['anthropic-dangerous-direct-browser-access'] = 'true'
   }
   if (url && isOpenCodeUrl(url)) headers['x-opencode-session'] = openCodeSessionId()
-  return headers
+  const result = new Headers(headers)
+  for (const [name, value] of Object.entries(config.headers ?? {})) result.set(name, value)
+  return result
 }
 
 /** Fetch options shared by the auto check and direct calls. `redirect: 'error'` keeps x-api-key from following a redirect. */
@@ -30,7 +57,8 @@ export const directInit: RequestInit = { mode: 'cors', credentials: 'omit', redi
  */
 export async function allowsDirect(url: string, config: HeaderConfig): Promise<boolean> {
   try {
-    await fetch(url, { ...directInit, method: 'POST', headers: directHeaders(config, CHECK_KEY, false, url), body: '{}', signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) })
+    const headers = Object.fromEntries(Object.keys(config.headers ?? {}).map(name => [name, 'check']))
+    await fetch(url, { ...directInit, method: 'POST', headers: directHeaders({ ...config, headers }, CHECK_KEY, false, url), body: '{}', signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) })
     return true
   } catch { return false }
 }
@@ -81,7 +109,7 @@ export type ProxyHealth = 'ok' | 'forbidden' | 'invalid' | 'unreachable'
  * Worker whose ALLOWED_ORIGINS leaves out this site, or from a host that is no proxy at all; the no-cors GET tells
  * both apart from an unreachable host.
  */
-export async function checkProxy(endpoint: string): Promise<ProxyHealth> {
+export async function checkProxy(endpoint: string, requireHeaders = false): Promise<ProxyHealth> {
   const init: RequestInit = { method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) }
   let response: Response
   try { response = await fetch(endpoint, init) } catch {
@@ -92,5 +120,9 @@ export async function checkProxy(endpoint: string): Promise<ProxyHealth> {
   }
   const body: unknown = await response.json().catch(() => null)
   const service = typeof body === 'object' && body !== null && 'service' in body ? body.service : null
-  return response.ok && PROXY_SERVICES.includes(service) ? 'ok' : 'invalid'
+  if (!response.ok || !PROXY_SERVICES.includes(service)) return 'invalid'
+  if (requireHeaders && (body as { custom_headers?: boolean }).custom_headers !== true) {
+    throw coded('Update the Worker to use custom headers.', 'proxy_headers_unsupported')
+  }
+  return 'ok'
 }

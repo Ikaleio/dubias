@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Dubias API proxy",
-    "version": "1.0.0",
-    "description": "A transparent HTTPS relay for LLM API requests from browsers, implemented by `worker/main.js`. The site proxy at `/api/proxy` accepts same-origin calls only; a self-deployed Worker also accepts the origins listed in `ALLOWED_ORIGINS` and answers on any path.",
+    "version": "1.2.0",
+    "description": "An HTTPS relay for LLM API requests from browsers, implemented by `worker/main.js`. The site proxy at `/api/proxy` accepts same-origin calls only; a self-deployed Worker also accepts the origins listed in `ALLOWED_ORIGINS` and answers on any path.",
     "license": { "name": "MIT", "url": "https://github.com/Ikaleio/dubias/blob/main/LICENSE" }
   },
   "servers": [
@@ -31,7 +31,7 @@
         "operationId": "relayRequest",
         "tags": ["proxy"],
         "summary": "Relay an API request",
-        "description": "Sends `body` to the upstream endpoint `url` and relays the JSON or SSE response, including its status. Set `method` to `GET` and point `url` at a `/models` endpoint to list models instead of a completion; `after_id` is an optional pagination cursor; `after_param` may be `after_id` (the default), `starting_after`, `page_token`, `pageToken`, or `cursor`. The proxy sends the caller's key as `x-goog-api-key` for Gemini and `x-api-key` for Messages. Messages also receives `anthropic-version: 2023-06-01` and, when `body` contains `speed`, `anthropic-beta: fast-mode-2026-02-01`. Chat Completions and Responses receive `Authorization`. The proxy blocks redirects, omits cookies and applies a 250-second timeout. Cancelling the call cancels the upstream request.",
+        "description": "Forwards detection and tokenizer requests. The site proxy accepts one user turn and rejects tool fields in requests. The standalone Worker does not enforce these additional site restrictions. Set `method` to `GET` and point `url` at a `/models` endpoint to list models instead of a completion; `after_id` is an optional pagination cursor; `after_param` may be `after_id` (the default), `starting_after`, `page_token`, `pageToken`, or `cursor`. The proxy sends the caller's key as `x-goog-api-key` for Gemini and `x-api-key` for Messages. Messages also receives `anthropic-version: 2023-06-01` and, when `body` contains `speed`, `anthropic-beta: fast-mode-2026-02-01`. Chat Completions and Responses receive `Authorization`. The proxy blocks redirects, omits cookies and applies a 250-second timeout. Cancelling the call cancels the upstream request.",
         "security": [{ "upstreamKey": [] }],
         "requestBody": {
           "required": true,
@@ -39,19 +39,27 @@
         },
         "responses": {
           "200": {
-            "description": "The upstream response, streamed unchanged. Other upstream statuses, such as 401 or 429, are relayed as they are.",
+            "description": "Upstream JSON and SSE bodies stream through unchanged with their original HTTP status, including 401 and 429.",
             "content": {
               "application/json": { "schema": { "type": "object", "description": "The upstream JSON body." } },
               "text/event-stream": { "schema": { "type": "string", "description": "The upstream SSE stream." } }
             }
           },
-          "400": { "$ref": "#/components/responses/Error", "description": "The protocol, body, or public HTTPS endpoint is invalid for the selected format (or not a `/models` endpoint when `method` is `GET`)." },
+          "400": { "$ref": "#/components/responses/Error", "description": "Invalid protocol, endpoint, message structure, modality, or field. Site proxy requests cannot include tools." },
           "401": { "$ref": "#/components/responses/Error", "description": "The `Authorization: Bearer` header is missing." },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "413": { "$ref": "#/components/responses/Error", "description": "The request body exceeds 128 KiB." },
+          "413": { "$ref": "#/components/responses/Error", "description": "The request body exceeds 128 KiB or a field exceeds the site length limit." },
           "415": { "$ref": "#/components/responses/Error", "description": "The request is not `application/json`." },
+          "429": {
+            "$ref": "#/components/responses/Error",
+            "description": "Site proxy limit reached (dubias_rate_limited). Upstream 429 responses retain their original body and never carry the Dubias marker.",
+            "headers": {
+              "Retry-After": { "schema": { "type": "integer", "example": 60 } },
+              "X-Dubias-Rate-Limited": { "schema": { "type": "string", "const": "1" } }
+            }
+          },
           "499": { "$ref": "#/components/responses/Error", "description": "The caller cancelled the request." },
-          "502": { "$ref": "#/components/responses/Error", "description": "The upstream redirected, returned an unsupported content type with a success status, or could not be reached." },
+          "502": { "$ref": "#/components/responses/Error", "description": "The upstream was unreachable, redirected, or returned an unsupported content type with a success status." },
           "504": { "$ref": "#/components/responses/Error", "description": "The upstream did not answer within 250 seconds." }
         }
       },
@@ -90,6 +98,14 @@
           },
           "format": { "type": "string", "enum": ["openai", "responses", "anthropic", "gemini"], "description": "Chat Completions, Responses, Messages or Gemini API." },
           "method": { "type": "string", "enum": ["GET", "POST"], "description": "GET lists models at an upstream `/models` endpoint. POST (the default) relays a completion request and requires `body`." },
+          "headers": {
+            "type": "object",
+            "maxProperties": 16,
+            "propertyNames": { "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*$" },
+            "additionalProperties": { "type": "string", "minLength": 1, "pattern": "^[ -~]+$" },
+            "description": "Optional overrides for upstream headers. Names must be unique ignoring case. Use nonblank printable ASCII values, at most 8 KiB in total including separators and CRLF. Authentication, transport, origin, proxy identity and browser-reserved headers are protected.",
+            "examples": [{ "User-Agent": "my-client/1.0", "X-Client-Version": "2.3.1" }]
+          },
           "after_id": { "type": "string", "description": "Optional pagination cursor for `method: GET`. The proxy adds it as a query parameter named by `after_param` (defaults to `after_id`)." },
           "after_param": { "type": "string", "enum": ["after_id", "starting_after", "page_token", "pageToken", "cursor"], "description": "Query parameter name for `after_id` when `method` is `GET`. Defaults to `after_id`." },
           "body": {
@@ -97,10 +113,12 @@
             "properties": {
               "model": { "type": "string", "minLength": 1 },
               "stream": { "type": "boolean", "description": "Selects SSE for Chat Completions, Responses and Messages." },
-              "contents": { "type": "array", "minItems": 1, "items": { "type": "object" }, "description": "Gemini conversation turns." }
+              "messages": { "type": "array", "items": { "type": "object" }, "description": "Chat Completions or Messages user turn." },
+              "input": { "description": "Responses input text or a single user turn." },
+              "contents": { "type": "array", "minItems": 1, "items": { "type": "object" }, "description": "Gemini user turn." }
             },
             "additionalProperties": true,
-            "description": "The upstream request body, forwarded as supplied. Gemini requires `contents` and selects the model and streaming mode from the endpoint URL. The other formats require `model`."
+            "description": "Gemini uses contents and selects the model and streaming mode from the URL. Other formats require model. The site proxy accepts only detection fields and one user message of up to 2,048 UTF-16 code units, or one inline image (PNG, JPEG, WebP, GIF, or AVIF) up to 2,048 pixels per side followed by up to 256 UTF-16 code units of text. Model and effort strings are limited to 512 and 128 UTF-16 code units respectively."
           }
         },
         "if": { "properties": { "format": { "const": "gemini" } } },
@@ -113,13 +131,14 @@
         "properties": {
           "service": { "type": "string", "const": "dubias-api-proxy" },
           "formats": { "type": "array", "items": { "type": "string", "enum": ["openai", "responses", "anthropic", "gemini"] } },
+          "custom_headers": { "type": "boolean", "description": "Present and true when the proxy accepts custom upstream headers." },
           "list_models": { "type": "boolean", "description": "Present and true when the proxy can relay GET /models." }
         }
       },
       "Error": {
         "type": "object",
         "required": ["error"],
-        "properties": { "error": { "type": "object", "required": ["message"], "properties": { "message": { "type": "string" } } } }
+        "properties": { "error": { "type": "object", "required": ["message"], "properties": { "message": { "type": "string" }, "code": { "type": "string" } } } }
       }
     },
     "responses": {

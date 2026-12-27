@@ -1,102 +1,126 @@
 ---
-title: 连接方式
-description: 请求由浏览器直连接口，还是经本站代理或你自己部署的 Worker 转发，由“连接方式”决定。默认经本站代理转发；“自动”先检查接口是否允许网页直接访问，不允许时改经本站代理。
-icon: ShieldCheck
+title: Key 会经过谁
+description: 四种连接方式里 API Key 分别经过谁，怎么换，本地接口连不上怎么办，以及网页会统计什么。
 ---
 
-浏览器的跨域限制（CORS）决定网页能否读取某个接口的响应。很多中转站和第三方 API 不允许网页直接访问，这时请求要经一台服务器转发，这台服务器就是转发代理。直连时 API Key 不经过任何第三方；经代理时，API Key、挑战和模型回答会经过这台服务器，再送到接口。
+默认情况下，你的 Key 会先发到本站的代理，再由代理转给你填的接口。代理转发时能看到 Key，但不会保存，[代码是公开的](https://github.com/Ikaleio/dubias/blob/main/worker/main.js)。不想让 Key 经过我们，可以在「API 配置」最下面的「连接方式」里换一种。
 
-## 本地和内网接口
+| 连接方式 | Key 会经过谁 | 什么时候选 |
+| --- | --- | --- |
+| 本站代理（默认） | 本站的代理，然后是接口 | 想填完就测。只要是公网上的 HTTPS 接口，基本都能连上。 |
+| 直连 | 只有接口 | 不想让 Key 经过别人，而且接口允许网页直接访问。 |
+| 自建 Worker | 你自己部署的 Worker，然后是接口 | 不想让 Key 经过本站，但接口又不能直连。 |
+| 自动 | 能直连就只有接口，不能就和「本站代理」一样 | 能直连时想少绕一段路，也接受连不上时走本站代理。 |
 
-网页接受本地回环和内网接口的 HTTP 地址，也支持自定义端口。例如 `http://127.0.0.1:3065/v1/`、`http://localhost:3065/v1/`、`http://192.168.1.10:8080/v1/` 和 `http://[::1]:3065/v1/`。
+选「自动」时，网页会先用一个假 Key 向接口试探一次，你的真 Key 不会参与试探。接口后台里可能因此多出一条失败记录。
 
-这些地址始终由浏览器直连，不受下方连接方式设置影响。云端代理无法访问用户设备的本地网络，所以直连失败后不会改走代理。接口需要允许网页跨域访问（CORS）。如果浏览器要求本地网络访问权限，需要允许该权限。浏览器也可能限制 HTTPS 页面访问 HTTP 内网接口；遇到这种情况，可在本地部署网页或使用 CLI。
+<Callout type="warn" title="用一个随时能删的 Key">
+无论选哪种，都建议在卖家后台新建一个小额度的 Key，测完就删。Key 会以明文存在你的浏览器里，在公用电脑上测完记得清空。
+</Callout>
 
-填写本地地址时，“连接方式”显示为“直连”，其他连接选项不可操作，自建 Worker 的配置区也不显示。之前保存的公网连接设置不会改变；改回公网接口地址后会恢复显示。
+## 怎么换连接方式 [#switch]
 
-支持的本地地址包括 `127.0.0.0/8`、`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`、`169.254.0.0/16`、IPv6 回环、唯一本地地址和链路本地地址。也接受单标签主机名，以及 `localhost`、`.localhost`、`.local`、`.internal`、`.lan` 和 `.home.arpa` 名称。其他地址仍须使用 HTTPS。自定义域名即使解析到内网 IP，也需要使用 HTTPS。
+先试「直连」，点一下就换好了。取样时如果提示「浏览器无法直接调用接口」，说明这个接口多半不能直连，看[下一节](#cors)。
 
-### OPTIONS 预检返回 401
+选「自建 Worker」后，页面上会出现「部署到 Cloudflare」和「在 Playground 中打开」两个按钮，后一个不需要 GitHub 账号。部署好以后把地址填进「Worker 地址」，点「检查代理」，看到「Worker 可用」就能开始测了。详细步骤见[部署自己的 Worker](../deployment/worker.mdx)。
 
-浏览器发送带 API Key 的跨域 `POST` 前，会先自动发送 `OPTIONS` 预检。预检通过 `Access-Control-Request-Headers` 声明正式请求需要的请求头名称，但不携带 API Key。Chat Completions 和 Responses 的正式请求携带 `Authorization: Bearer <API Key>`，Messages 携带 `x-api-key`，Gemini API 携带 `x-goog-api-key`。
+用[命令行](../cli/index.mdx)也可以，它从你的电脑直接连接口，不经过本站，也没有浏览器的跨域限制。
 
-如果服务端要求预检也携带 Key，`OPTIONS` 就会返回 401，浏览器不会发送正式 `POST`。这不代表网页漏传了 Key。网页脚本无法给浏览器的预检添加 Key，也无法绕过失败的预检。
+## 浏览器无法直接调用接口 [#cors]
 
-在本地 API 服务或它前面的反向代理中配置 CORS：
+浏览器只有在接口明确同意时，才允许网页读它的回答，这就是跨域限制（CORS）。很多接口没有打开这个许可，所以同一个 Key 在你的程序里能用，在网页上选「直连」却报错。
 
-1. 在 API Key 鉴权之前处理 `OPTIONS`，对允许的来源返回 200 或 204。
-2. 用 `Access-Control-Allow-Origin` 允许实际网页来源，例如 `https://lm.ikale.io`。本地部署时填写网页实际的协议、主机和端口。
-3. 用 `Access-Control-Allow-Methods` 允许 `POST`，用 `Access-Control-Allow-Headers` 允许预检声明的请求头。Chat Completions 和 Responses 需要 `authorization, content-type`。Gemini API 需要 `x-goog-api-key, content-type`。Messages 还需要 `x-api-key, anthropic-version, anthropic-dangerous-direct-browser-access`；启用快速服务等级时还需要 `anthropic-beta`。
-4. 对正式 `POST` 继续校验 API Key，并在成功和错误响应中都返回允许该网页来源的 CORS 响应头。
+接口是别人的，就换成「本站代理」或「自建 Worker」。接口是你自己的，可以按[下面的方法](#preflight)打开许可。
 
-如果不能调整本地服务，可使用 [CLI](../cli/detect.mdx)。CLI 请求不受浏览器 CORS 限制。仅将网页部署到本地不一定解决预检问题：网页与 API 的端口不同，仍然属于跨域请求。
+用两种代理时，接口地址必须是公网域名，而且只能用 HTTPS 的 443 端口。像 `https://api.example.com:8443` 或者 `https://203.0.113.10` 这样的地址，请用「直连」或命令行。
 
-## 四种连接方式
+## 测本地或内网的接口 [#local]
 
-以下连接方式适用于上述本地地址以外的接口。
+直接把地址填进「接口地址」就行，例如 `http://localhost:8000/v1`。网页认出这是本地地址后会固定用「直连」，Key 不会发到本站。服务本身不需要 Key 时，随便填几个字符，因为留空不能开始取样。
 
-API 配置底部的“连接方式”有四个选项，选中的选项下方有一句说明。它是浏览器级设置，对所有预设生效，不写入导出的配置文件。
+下面这些地址会当作本地地址：
 
-| 选项 | 请求去向 |
-| --- | --- |
-| 自动 | 每次取样或探测开始前检查一次接口：允许网页直接访问时直连，否则经本站代理转发 |
-| 直连 | 总是由浏览器直接请求接口，不经过代理。接口不允许网页跨域访问时，请求会失败 |
-| 本站代理（默认） | 总是经本站代理 `/api/proxy` 转发 |
-| 自建 Worker | 总是经你自己部署的 Worker 转发 |
+- `localhost`、`127.x.x.x`、`10.x.x.x`、`172.16.x.x` 到 `172.31.x.x`、`192.168.x.x`、`169.254.x.x`，以及 IPv6 的本机和内网地址
+- 不带点的主机名，例如 `http://nas:8000`
+- 以 `.local`、`.lan`、`.internal`、`.home.arpa` 结尾的域名
 
-每次运行开始时确定请求去向，运行中修改连接方式不影响正在进行的请求。
+连不上时，按这个顺序查：
 
-## 自动模式的检查
+1. 服务有没有启动，地址和端口对不对。
+2. 浏览器有没有弹出访问本地网络的请求。弹出就点允许；以前拒绝过的，到这个网站的权限设置里改回来。
+3. 服务有没有允许跨域，按[下一节](#preflight)检查。
+4. 都没问题还是连不上，可能是浏览器不让 HTTPS 网页访问内网的 HTTP 地址。
 
-“自动”在每次取样或探测开始前检查一次，检查期间主按钮显示“检查连接…”，配置暂时锁定。检查最长约 8 秒；接口没有响应时按不允许处理，改经本站代理。检查结果不保存，下一次运行重新检查。
+嫌麻烦就改用命令行，它不受这些限制：
 
-检查不会消耗额度。它发出的请求带的是假 API Key（`sk-cors-check`），请求体是空的 `{}`，接口会在运行模型之前拒绝它，所以不运行模型，也不产生 token 费用。
-
-检查也不会泄露你的真 API Key，真 Key 只出现在之后的正式请求里。检查请求和直连请求都不带 Cookie 和来源页面（Referer），也不跟随重定向，API Key 不会随重定向发往别处。
-
-只要读到接口返回的任何 HTTP 状态（哪怕是拒绝），就说明网页可以直连。读不到时，原因可能是接口不允许网页访问，也可能是地址或网络有问题；这两种情况浏览器无法区分，“自动”都会改经本站代理。
-
-```mermaid
-flowchart TD
-    A["开始取样或探测"] --> B{"连接方式"}
-    B -->|直连| C["直连，不经过代理"]
-    B -->|本站代理| D["经本站代理转发"]
-    B -->|自建 Worker| E{"Worker 地址有效？"}
-    E -->|是| F["经自建 Worker 转发"]
-    E -->|否| G["不发送任何请求，提示填写地址"]
-    B -->|自动| H["检查接口是否允许网页直接访问"]
-    H -->|允许| C
-    H -->|不允许或连不上| D
+```sh
+npx lmfpd@latest -b http://192.168.1.20:8000/v1 -k none \
+  -m 你的模型名 -a chatcompletion
 ```
 
-## 直连失败时
+### OPTIONS 预检返回 401 [#preflight]
 
-直连请求在网络层失败时，浏览器无法确定是地址、网络、浏览器权限还是 CORS 配置导致的。对于本地接口，页面提示检查服务状态、本地网络权限和 CORS，并解释 `OPTIONS` 不携带 Key；切换云端代理无法解决本地接口的问题。对于公网接口，先检查地址和网络，确认无误后可以把连接方式改为“本站代理”或“自建 Worker”。失败的直连请求不会自动改走代理。
+浏览器发正式请求之前，会先发一个 `OPTIONS` 请求问服务是否允许跨域，这叫预检。预检从来不带 Key。服务如果对所有请求都先查 Key，就会对预检返回 401，浏览器便不再发正式请求。
 
-## 本站代理与自建 Worker
+先用这条命令模拟一次预检：
 
-<Tabs items={['本站代理', '自建 Worker']}>
-  <Tab value="本站代理">
-    本站提供的代理，地址是 `/api/proxy`，由 Cloudflare Pages 的服务器函数实现，不保存 API Key，也不记录请求内容。你自己部署的网页如果放在 GitHub Pages 这类没有服务器函数的静态站点上，就没有这个代理，需要选择“自建 Worker”；“自动”在接口不允许直连时也会用到这个代理。
-  </Tab>
-  <Tab value="自建 Worker">
-    填写你部署的 Worker 地址，例如 `https://dubias-api-proxy.<subdomain>.workers.dev`。只接受 HTTPS，本机调试时也可以用 `http://localhost` 或 `http://127.0.0.1`。地址随输入自动保存，清空或改成无效地址时，已保存的地址也会清除。这时请求不会发送，页面提示并聚焦地址输入框，也不会改走本站代理。
+```sh
+curl -i -X OPTIONS http://localhost:8000/v1/chat/completions \
+  -H "Origin: https://lm.ikale.io" \
+  -H "Access-Control-Request-Method: POST" \
+  -H "Access-Control-Request-Headers: authorization, content-type"
+```
 
-    选择“自建 Worker”后，下方出现“检查代理”按钮和“部署自己的 Worker”区，有“部署到 Cloudflare”和“在 Playground 中打开”两个入口，区别和步骤见[自建 Worker 代理](../deployment/worker.mdx)。你的 Worker 怎么处理 API Key，取决于你部署的代码，本站无法确认。
+正常的回答是 200 或 204，并且带有 `Access-Control-Allow-Origin`、`Access-Control-Allow-Methods` 和 `Access-Control-Allow-Headers`。
 
-    在 lm.ikale.io 上使用自己的 Worker，不需要改任何设置。页面不在 lm.ikale.io 上时（例如你自己部署的站点），要把页面的来源加入 Worker 的 `ALLOWED_ORIGINS`，“部署自己的 Worker”区会在需要时给出提示。来源指网址里协议、域名和端口的部分，例如 `https://example.com`。托管在 GitHub Pages 上的网页，来源是 `https://<用户名>.github.io`，不带仓库名。设置方法见[自建 Worker 代理](../deployment/worker.mdx)。
-  </Tab>
-</Tabs>
+能改服务代码的话，把处理跨域的中间件放到检查 Key 的前面，让 `OPTIONS` 直接返回，正式请求照常查 Key。不能改代码，就在服务前面加一层 Nginx：
 
-“检查代理”向填写的 Worker 地址发一次 GET 健康检查，不携带 API Key，结果只对应这个地址：
+```nginx
+server {
+    listen 8081;
 
-| 结果 | 可能的原因 | 怎么办 |
-| --- | --- | --- |
-| Worker 可用 | 收到了 `{"service":"dubias-api-proxy"}`；改名前部署的 Worker 返回 `fingerpoint-api-proxy`，同样可用 | 无需处理 |
-| 该地址有响应，但不允许本页面读取 | 填写的不是 Dubias 代理，或者 Worker 的 `ALLOWED_ORIGINS` 没有包含当前页面的来源 | 先确认地址是你部署的 Worker，再把当前页面的来源加入 `ALLOWED_ORIGINS` |
-| 该地址有响应，但不是 Dubias 代理 | 地址指向了别的服务 | 确认填写的是 Worker 的地址 |
-| 无法连接该地址 | DNS、证书或网络有问题 | 检查地址和网络 |
+    location / {
+        if ($request_method = OPTIONS) {
+            add_header Access-Control-Allow-Origin "https://lm.ikale.io";
+            add_header Access-Control-Allow-Methods "GET, POST, OPTIONS";
+            add_header Access-Control-Allow-Headers "authorization, content-type, x-api-key, anthropic-version, anthropic-beta, anthropic-dangerous-direct-browser-access, x-goog-api-key";
+            return 204;
+        }
 
-## 保存在浏览器里的内容
+        proxy_hide_header Access-Control-Allow-Origin;
+        add_header Access-Control-Allow-Origin "https://lm.ikale.io" always;
+        proxy_pass http://127.0.0.1:8000;
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+    }
+}
+```
 
-连接方式和 Worker 地址保存在浏览器本地，API 配置和 API Key 也保存在浏览器本地。这些内容不会上传到本站；API Key 只在发送请求时，按所选的连接方式发给接口或转发代理。清除本站的浏览器数据就会全部删除，连接方式恢复为“自动”。
+重新加载 Nginx 后，把接口地址改成 `http://localhost:8081/v1`。你在网页上填了自定义请求头时，把它们的名字也加进 `Access-Control-Allow-Headers`。如果你用的是自己部署的 Dubias，把 `https://lm.ikale.io` 换成你的网址。
+
+## 网页会统计什么 [#statistics]
+
+提示词、模型回答和 Key 都不会进入统计。会发出去的有下面几类。
+
+**检测结果。** 用 API 模式测公网接口，而且回答是经本站代理拿到的，算完结果后会发出这些内容：
+
+- 接口主域名的哈希值，例如 `api.example.com` 只取 `example.com` 来算
+- 你填的模型名和推理强度
+- 前四名的名字、分数和置信度，以及结果是否和你填的模型一致
+- 有效回答的条数，检测器和网页的版本
+
+域名的哈希值可以拿常见域名逐个比对出来，所以不想让人知道你在测哪家时，应该关掉统计。用「直连」、「自建 Worker」或者测本地接口时，这一类不会发送。
+
+**手动模式的小问卷。** 复制第三道提示词后，有时会问你这次用的是哪个应用、预期是什么模型。问卷出现时会记录一次；你回答了，答案会和检测结果一起发送。不想答就关掉它，或者点「不再显示」。
+
+**访问记录。** 包括打开的页面、从哪个网址过来、浏览器语言、屏幕大小、点过的外部链接和按钮，以及赞助链接的展示和点击。
+
+### 怎么关 [#opt-out]
+
+只关检测结果和小问卷：在「API 配置」里关掉「帮助改善模型指纹统计」。用「直连」、「自建 Worker」或本地接口时这个开关是灰的，要先填一个公网地址，并切到「本站代理」或「自动」，才能改。
+
+全部关掉：在 lm.ikale.io 打开浏览器的开发者工具，在控制台里运行下面这行，然后刷新页面。以后用这个浏览器打开网站都不会再发送统计，清除网站数据后要重新设置。
+
+```js
+localStorage.setItem('disable-rybbit', '1')
+```

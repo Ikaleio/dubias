@@ -1,0 +1,111 @@
+---
+title: How to read a result
+description: Use a detection result to judge whether your provider swapped the model, and find out what to check next.
+---
+
+Look at two things first: whether the top name is the model you paid for, and whether its confidence is at least 75%.
+
+| Top name | Confidence | What it means | What to do next |
+| --- | --- | --- | --- |
+| The model you paid for | 75% or higher | These three replies fit the model you bought. There is no sign of a swap. | Usually nothing. There are [two exceptions](#same-name). |
+| Another model | 75% or higher | This is suspicious, but one result is not enough. | [Rule out the common explanations](#different-name), then [check again](#recheck). |
+| Any model | Below 75% | The model was not recognized this time. Ignore the top name. | Click "Start over" and test with new prompts. |
+| No ranking | None | Something is wrong with the replies, so they could not be compared. | See [why there is no ranking](#not-a-model). |
+
+## What confidence means [#confidence]
+
+Dubias compares the three replies with every model in the reference library and divides 100% among them. If the top model gets 92%, it means this: provided the model behind the API is in the library, there is a 92% chance that it is this one.
+
+Below 75%, the page shows a "Low confidence" warning. Look at the first two or three names. If they are neighboring versions from one vendor, such as `deepseek-v4-pro` and `deepseek-v4-pro-0813`, the family is probably right and only the version is unclear. If they come from several vendors, this result tells you nothing.
+
+Confidence needs three valid replies. With one or two, the result shows "Unavailable". Complete the missing replies first.
+
+### How accurate 75% is
+
+We tested the reference library of December 22, 2026 with replies from known sources, in 178 groups of three. In 166 groups the confidence was 75% or higher. Of those, 158 were right and 8 were wrong.
+
+Five of the 8 mistakes confused two similar versions from the same vendor. The other three named a different vendor's model. In one case, `gpt-5.4` was identified as `kimi-k3.2-flash` with 80% confidence. All three of those models were identified correctly with another set of prompts. So if you see an unexpected name, test again with new prompts, and contact the seller only if the same name keeps coming up.
+
+The [evaluation report](https://github.com/Ikaleio/dubias/blob/main/holdout/report/latest.md) lists every group (in Chinese).
+
+## The name matches: when to keep checking [#same-name]
+
+**You suspect the seller swaps only some requests.** One test covers only its three requests and cannot show where the others went. Test again every few hours, or [run several rounds from the command line](#recheck).
+
+**The model you bought has a very similar, cheaper version.** For example, `deepseek-v4-flash-0731` is often identified as `deepseek-v4-flash`. If one is swapped for the other, the name alone won't show it. [Compare with the official API](#recheck), and also consider price, speed, and answer quality.
+
+## The name is different: rule these out first [#different-name]
+
+**The model you bought is not in the library.** Dubias can only pick the closest model it has, so a missing model always shows up under another name, sometimes with high confidence. Search for it in the [library](https://lm.ikale.io/#/library). If it isn't there, Dubias cannot check it.
+
+**The two names share one library entry.** `gpt-6.1-sol` and `gpt-6-astra` use the same base model, and their number habits cannot be told apart. The library lists only `gpt-6-astra`. If you bought `gpt-6.1-sol` and the result is `gpt-6-astra`, that is a match.
+
+**The two models are very similar.** Open the model you bought in the library and look at "Closest fingerprints". The closer a value is to 1.00, the harder the two models are to tell apart. If the name you got is near the top of that list, the two were probably confused, as happens with `glm-5.3-flash` and `glm-5.3-flashx`.
+
+If none of these applies, check further.
+
+## How to check again [#recheck]
+
+<Steps>
+<Step>
+
+### Test twice more with new prompts
+
+Click "Start over" to get three new prompts. Counting the first test, at least two of the three results should point to the same other model with high confidence before you treat it as more than chance.
+
+</Step>
+<Step>
+
+### Compare with the official API
+
+Run the same test on the official API with the same model name, protocol, and reasoning effort. This check tells you the most:
+
+- The official API gives the right name and the relay keeps giving another one: the relay is very likely serving a different model.
+- The official API gives that other name too: Dubias misidentifies this model, and the relay is not the cause.
+
+Some relays resell ChatGPT subscription quota. In that case, compare with your own Codex subscription, because the subscription service may change models itself. The command line can [test through Codex directly](./cli/index.mdx#codex-cli).
+
+</Step>
+<Step>
+
+### Look for occasional swaps
+
+Some sellers swap the model for only part of the traffic, and a single test can miss it. Test every few hours, or run several rounds from the command line. This command runs 3 rounds, which is 9 requests plus retries for invalid replies:
+
+```sh
+export API_KEY="your key"
+npx lmfpd@latest -b https://api.example.com/v1 -m gpt-6-sol \
+  -a chatcompletion --repeat 3 --output report.json
+```
+
+If some rounds match and others don't, look at the ones that don't on their own. Don't average them.
+
+</Step>
+<Step>
+
+### Check the tokenizer
+
+Turn on "Tokenizer probe" and sample again. If the API's tokenizer does not fit the model you bought and the ranking doesn't match either, a swap is more likely. If the two disagree, see [tokenizer probe](./principles/tokenizer.mdx).
+
+</Step>
+</Steps>
+
+Before you contact the seller, collect the time of each test, the results of several rounds, and the comparison with the official API. The image and JSON exported from the website do not contain the model's replies, and you cannot get them back after you close the page. The `report.json` from the command above contains the replies but not your key, so it makes a better record.
+
+## Abnormal distribution [#abnormal]
+
+If every number in a reply is 200 or higher, the page shows "Sample 2: abnormal distribution. This result is unreliable." The prompt causes this, and testing with the same prompt will repeat it.
+
+Click "New prompt and resample" below the message. Only the affected samples are tested again. In manual mode, click "New prompt" and send the new prompt to the model. Ignore the ranking until you have done this.
+
+## No ranking [#not-a-model]
+
+"Not like a language model reply" means the numbers rise and fall differently from what models write by instinct. They look more like random numbers from a program, or numbers that were sorted or shuffled. The usual causes are:
+
+- The model used a code tool to generate the numbers. Turn the tool off and ask again in a new conversation.
+- The pasted text was edited. Copy the model's original reply again.
+- The page also reports an abnormal distribution. Replace those prompts first, as described above.
+
+"A valid numeric reply is required" means that none of the replies reached 55% of the numbers requested. Read what the model wrote. If it refused, resample. If it was cut off, lower the reasoning effort.
+
+Neither message tells you whether the model was swapped.

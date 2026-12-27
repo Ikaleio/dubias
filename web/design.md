@@ -1,7 +1,7 @@
 ---
 name: dubias-design
 description: 用于 Dubias 的网页工具界面（多卡片工作台、数据长列表、主从浏览）、文档站长文页、浏览器导出的结果图片和链接预览图。读者是逐条核对数字、标识符和百分比的技术用户；目标是中性灰阶表面、单一蓝色强调、像素指纹装饰和无回弹弹簧动效，中英文混排，浅色与深色主题。
-version: 2026-12-16
+version: 2026-12-26
 ---
 
 ## 1. 范围与优先级
@@ -51,6 +51,8 @@ version: 2026-12-16
 - [SHOULD] 命令片段用 `fp-cli-command`，可执行名和参数为 primary 600 字重。点击命令复制全文并用 toast 反馈。`fp-cli-links` 依次放 CLI 用法和 SDK 文档两个 primary 文字链接，间隔 12px。
 - [SHOULD] 卡片网格 1024px 起为三列等宽，1024px 以下为一列。
 - [SHOULD] 输入卡片 `SampleCard` 自上而下：标题行（`text-card-title` 编号标题、状态徽标、更多菜单）、参考原文（默认显示四行，可展开全文）、输入区、底部 `text-meta` 计数。
+- [SHOULD] 卡内可跳过的选择区与参考原文共用一个网格位置。原文保留占位，切换时先淡出再淡入，短按钮按内容换行。关闭入口靠右，长期隐藏入口在末行。选择区不覆盖输入区，不自动聚焦，不改变结果摘要。（来源：2026-12-21 手动检测交互要求。）
+- [SHOULD] 选择区内的长列表用 `PollModelPicker`。浮层在触发按钮上方，搜索栏固定在顶部，下面的候选列表独立滚动。过滤后保持搜索栏原位。当前项使用 `accent` 表面和 `accent-foreground` 文字。
 - [SHOULD] 输入区 `fp-reply` 固定 12rem 高，保留原始换行，内容超出时在区内滚动，不随内容增高，不可拖拽改变大小；空白等待区保持同一高度。流式追加文本时滚到底部，手动编辑时跟随光标。
 - [SHOULD] 操作行左侧是次要链接 `fp-star-link`，右侧是操作栏 `fp-actionbar`，两端与网格左右边缘对齐，同高 36px。
 - [SHOULD] 768px 以下操作栏固定在视口底部（最小高 64px，避开 safe-area-inset-bottom），页面底部留出同样的空间；次要链接留在内容流末尾。
@@ -62,7 +64,7 @@ version: 2026-12-16
 - [SHOULD] 768px 以下候选行改为序号、名称、百分比三列，置信度条移到第二行，隐藏次要标签列。
 - [MUST] 置信度不可用时显示破折号或“不可用”，不显示 0%，也不画空置信度条（该行加 `data-unscored`）。
 - [SHOULD] 结果区操作：主操作在右，次要操作在左，低频操作收进更多菜单。
-- [SHOULD] 需要警示的卡片和它的详情使用 `fp-card[data-warning]`，卡片标题旁加警告图标；结果区同时用 `Alert variant="warning"` 说明原因，并排在其他警告之前。
+- [SHOULD] 需要警示的卡片和它的详情使用 `fp-card[data-warning]`：只换 warning 描边，不铺底色，卡片标题旁加警告图标；结果区同时用 `Alert variant="warning"` 说明原因，并排在其他警告之前。
 - [SHOULD] 可折叠配置卡片 `ApiConfigPanel`：收起时为一行 48px 等宽摘要 `fp-api-summary`，长值单行省略，完整值放在 `title`，不显示密钥；展开后为表单，桌面两列，窄屏一列。展开和收起用 220ms 高度与透明度过渡，摘要位置不动。
 - [SHOULD] 表单中的开关组之后用分隔线开始下一组。`Segmented` 下方用一行 `text-meta` muted 文字，只说明当前选中的选项。
 - [SHOULD] `Segmented` 选项可以在文字前放 16px 图标（`icon`），在文字后放推荐标记 `RecommendMark`（`recommended`，传字符串时作为标记文字）。（来源：2026-10-06 用户要求为推荐选项加标记。）
@@ -105,9 +107,15 @@ version: 2026-12-16
 ### 长文文档
 
 - [SHOULD] 顶栏下为 1440px 框架：1024px 起左侧为页面树侧栏（顶部是搜索框），中间为正文，1280px 起右侧为本页目录。1024px 以下页面树改为抽屉，顶栏下方 44px 的 `DocsBar` 放目录和搜索按钮，本页目录收为可展开的条。
-- [SHOULD] 页面标题用 `text-h1`；描述、侧栏、目录用 `text-body`；h2 用 `text-section-title`，h3 用 `text-card-title`；正文段落 14px、行高 1.75，颜色为 90% 前景色；行内代码和代码块 13px 等宽。（决策：长文行高高于工具页的 1.5，只用于文档正文。来源：2026-10-01 文档站按本文件实现时确定。）
-- [SHOULD] `Card` 为 12px 圆角、1px 边框、16px 内边距、无阴影，卡片间隔 16px；图标用 muted-foreground 放在标题左侧，不放图标底板。
-- [SHOULD] `Callout` 沿用 `Alert` 的外观：8px 圆角；info 与 idea 用 primary 图标；warn 用 warning 底色和边框；error 用 destructive；success 用 success 图标。
+- [SHOULD] 页面标题用 `text-doc-title`（28px、600 字重），下面一行 16px muted 描述；标题右侧放两个 `text-meta` 大小的 ghost 页面操作（复制 Markdown、打开），窄屏换到标题下一行。标题与正文之间不加分隔线。
+- [SHOULD] 正文 15px、行高 1.8，栏宽最多 832px（含左右内边距）；h2 为 20px，h3 为 16px，均为 600 字重，h2 上方留 44px；表格 14px；行内代码和代码块 13px 等宽。（决策：中文长文在 14px 下过密，读者反馈难读。来源：2026-12-26 用户要求重做文档。）
+- [SHOULD] 正文链接为 primary 色加 1px 半透明下划线，悬停时下划线变实。
+- [SHOULD] 步骤的 32px 圆形序号与右侧标题的首行居中对齐。
+- [SHOULD] 页面树平铺，不放图标：分组名为 `text-meta` muted，条目为 80% 前景色，当前页用 `accent` 表面加 500 字重。只有一组内的页面离开彼此就没有意义时（SDK、代理 API）才收成可折叠的文件夹。
+- [SHOULD] 首页不显示本页目录和页面操作，依次为标题、一段说明、`DetectButton`、`NumberHabits` 数据图和 `Choices` 列表。`Choices` 每行左侧写读者的处境，右侧写去处，整行可点；640px 以下左右改为上下。
+- [SHOULD] `NumberHabits` 每个模型一行，共用 1–355 横轴：柱为 60% muted-foreground，标记的数用 3px primary 竖条，平均线为 1px 虚线。模型名是按钮，打开 320px 宽的浮层：顶部搜索框，下面是虚拟滚动列表，每行 36px，左侧为勾选标记和模型名，右侧为 muted 厂商名；打开时滚到当前模型。悬停时右上角文字改为所指数字的倍数。
+- [SHOULD] `Batches` 为一张 12px 圆角卡片：顶部筛选框，下面是 32rem 高、可键盘聚焦的滚动列表，每项两行，第二行为日期、大小和可复制的 SHA-256。
+- [SHOULD] `Callout` 是和表格同样的卡片：`card` 底色、普通边框、12px 圆角、16px 左右内边距；只有 18px 图标用状态色（info 与 idea 为 primary，另有 warning、destructive、success）；标题 14px、600 字重，正文 14px、80% 前景色。不用状态色铺底或描边。（决策：有色底在深色主题下发浑，读者反馈难看。来源：2026-12-26 用户要求。）
 - [SHOULD] 代码块为 8px 圆角、细边框；Tabs 的标签栏和面板是同一张 12px 圆角卡片，面板内不再嵌套卡片。
 - [SHOULD] 表格撑满正文宽度，表头为 600 字重、muted 底色；列宽之和超过正文时，表格在外层容器内横向滚动，字号不变；同一列的 th 与 td 对齐方式相同。（决策：表格保持表格布局，宽表交给外层容器滚动。来源：2026-10-02 用户指出文档表格没有撑满外框。）
 - [SHOULD] 表头不换行；某列所有正文单元格都不超过 8 个汉字或 16 个拉丁字符时，整列 `whitespace-nowrap`。（决策：自动表格布局把剩余宽度分给最长的列，中文可在任意两字之间断行，短表头会被挤成一字一行。来源：2026-10-02 用户指出“位置”表头竖排。）
@@ -121,8 +129,9 @@ version: 2026-12-16
 
 ### 链接预览图
 
-- [MUST] 1200×630，深色主题。顶部一行：左侧品牌，右侧主机名（22px，muted-foreground）。中间垂直居中依次为分组行、标题、描述。底部为 128px 高的数字雨像素带，上边 2px border 分隔：`rain` 效果，每格 8px，muted-foreground/30，`mask-image: linear-gradient(90deg, transparent 25%, #000 70%)` 向左渐隐。
-- [SHOULD] 字号只用于预览图：品牌为顶栏尺寸的 1.5 倍（指纹 48px、标题 21px、署名 18px）；分组行 24px、行高 1.4、muted；标题 68px、行高 1.12、600 字重、`text-balance`，最多 2 行；描述 30px、行高 1.5、muted、`text-pretty`，最多 2 行。（决策：预览图在链接卡片里约缩小到 0.4 倍，字号需要放大。来源：2026-10-02 预览图改版时确定。）
+- [MUST] 检测站首页分享图使用 1200×630 深色画布。左上角为网站头像与两行品牌署名，左侧中部为两行标题和两行说明，左下角为主机名。右边的 PixelFingerprint 按 32×32 网格绘制，每格 14px。标题 94px，说明 32px，主机名 26px。（来源：2026-12-21 用户要求首页头像与像素指纹。）
+- [MUST] 文档页预览图为 1200×630，深色主题。顶部一行：左侧品牌，右侧主机名（22px，muted-foreground）。中间垂直居中依次为分组行、标题、描述。底部为 128px 高的数字雨像素带，上边 2px border 分隔：`rain` 效果，每格 8px，muted-foreground/30，`mask-image: linear-gradient(90deg, transparent 25%, #000 70%)` 向左渐隐。
+- [SHOULD] 文档页预览图的字号：品牌为顶栏尺寸的 1.5 倍（指纹 48px、标题 21px、署名 18px）；分组行 24px、行高 1.4、muted；标题 68px、行高 1.12、600 字重、`text-balance`，最多 2 行；描述 30px、行高 1.5、muted、`text-pretty`，最多 2 行。（决策：预览图在链接卡片里约缩小到 0.4 倍，字号需要放大。来源：2026-10-02 预览图改版时确定。）
 - [MUST] 限制行数的文字同时使用 `line-clamp-*` 和 `text-ellipsis`，截断处显示省略号。
 - [MUST] 文字框离左右边缘至少 48px、离上下边缘至少 20px，文字框之间不重叠，装饰不压在文字上。检查方法：对全部预览图用 Takumi `measure()` 比较文字框与装饰框。
 - [SHOULD] 分组行显示页面所在的上级分组，用“ / ”连接；末级分组与标题相同时不显示它；没有分组或没有描述时，不输出对应的行。
@@ -141,8 +150,8 @@ version: 2026-12-16
 | `text-display` | 结论中的主名称、不可评分时的结论 |
 | `text-display-number` | 结论中的主百分比 |
 | `text-h1` | 页面标题，每页一个 |
-| `text-section-title` | 区块标题、证据块的主值、文档 h2 |
-| `text-card-title` | 卡片标题、折叠项标题、文档 h3 |
+| `text-section-title` | 区块标题、证据块的主值 |
+| `text-card-title` | 卡片标题、折叠项标题 |
 | `text-body` | 正文、控件、表格、列表行 |
 | `text-meta` | 计数、日期、标签、次要说明 |
 
@@ -181,9 +190,9 @@ version: 2026-12-16
 - [SHOULD] 等待与载入：计算状态行用 `scan` 加 `PixelSpinner`；列表载入用 `blocks`；尚无内容的输入区用 `rain`；等待开始的区域背景用 `dither`。
 - [SHOULD] 已知总量的下载进度用 `ProgressCells`：6×6px 方格，间隔 2px，格数随宿主宽度变化，两端与宿主对齐。已下载的格用 muted-foreground，未下载的格用 22% muted-foreground，下载中的下一格按 1 秒两步闪烁到 foreground。不用 primary。它是承载数据的进度条，带 `role="progressbar"`，不属于像素装饰。（决策：方格与品牌指纹的像素颗粒一致，灰阶保持中性工具感。来源：2026-10-11 实现检测器下载进度时确定。）
 - [SHOULD] 空状态、未找到、无法评分：`Empty` 加 `static` 像素效果；载入失败时改用 destructive/35，并给出重试按钮。
-- [SHOULD] 错误：字段错误用 `FieldError`；区块级错误用 `Alert variant="destructive"`；需要注意的整行提示用 `Alert variant="warning"`；原始错误详情放在用户主动打开的 `Dialog` 里。
+- [SHOULD] 错误：字段错误用 `FieldError`；区块级错误用 `Alert variant="destructive"`；需要注意的整行提示用 `Alert variant="warning"`，它和 `Callout` 一样是 12px 圆角的普通卡片，只有图标用 warning 色；原始错误详情放在用户主动打开的 `Dialog` 里。
 - [SHOULD] 禁用：50% 不透明度、`not-allowed` 光标；运行中被锁定的区域整体禁用，不隐藏。
-- [SHOULD] 复制、保存等即时操作用 `Sonner` toast 反馈结果。
+- [SHOULD] 样本提示词复制成功时，原按钮短暂显示 `Check` 和“已复制”，用 `success` 色。两种文案共用网格位置，按钮宽度保持不变。复制失败和其他即时操作用 `Sonner` toast 反馈。（来源：2026-12-21 提示词复制反馈要求。）
 - [SHOULD] 请求读者行动的 toast 用 `toastWithStar` 的 `fp-star-toast`：外观与 Sonner 默认 toast 相同（`popover` 表面、1px 边框、`--radius`、13px 文字，成功时标题前加 `CircleCheck`）；文字下方右对齐一行操作，依次为 muted ghost `sm` 的拒绝、ghost `sm` 的忽略，最右为 `fp-star-link[data-size="sm"]`。拒绝和忽略的文案写明各自的隐藏时长（一周、一次）。读者点过 Star 入口后，同一操作只显示普通 toast；拒绝后一周内也是如此。（来源：2026-10-06 用户要求 Star 请求带忽略和拒绝按钮，并给出两者的文案。）
 - [SHOULD] 须知弹窗用 `DisclaimerDialog`：短说明宽 `sm:max-w-md`，带确认题的长表单宽 `sm:max-w-xl`，不显示右上角关闭按钮。标题下一句 muted 说明，正文为前景色 `text-body` 要点列表。弹窗高度最多为视口动态高度减 32px，正文独立滚动，标题和底部操作区保持可见。`DialogFooter` 的次要操作用 `outline` 链接，primary 确认按钮在最右；短说明初始焦点放确认按钮，长表单放标题。（来源：2026-11-02 用户要求首次访问免责提示和简体中文加强阅读确认。）
 - [SHOULD] 确认题使用原生 `fieldset`、`legend` 和单选框，按一列排列；选项整行可点击，点击区域至少高 44px，单选框使用 primary 强调色。错误提示在对应题目下方用 destructive 正文，进度放在底部操作区上方，用 `text-meta` muted 文字和可访问的状态提示。（来源：2026-11-02 确认表单实现决策，兼顾鼠标、触屏和键盘操作。）
@@ -251,15 +260,15 @@ version: 2026-12-16
 | 网站标识 | 透明插画、`fp-brand-mark` | `web/public/branding/logo.png`、`web/src/assets/branding/` | 网站图标、工具页和文档页顶栏 | 已实现 |
 | 浮层 | `Dialog` `DropdownMenu` `Tooltip` `Sonner` `toastWithStar`（`fp-star-toast`） `DisclaimerDialog` | `web/src/components/ui/`、`web/src/components/star-prompt.tsx`、`web/src/components/disclaimer-dialog.tsx` | 详情、菜单、提示、toast、首次访问须知 | 已实现 |
 | 数据反馈 | `Table` `Badge` `Empty` `Skeleton` `Alert`（`default` `warning` `destructive`） `Separator` | `web/src/components/ui/` | 表格、状态、空状态、警告 | 已实现 |
-| 工作台组件 | `SampleCard` `SampleStrip` `StateBadge` `toneClass` `ResultPanel` `ConfidenceBar` `AnimatedPercent` `ApiConfigPanel` `ProxySettings` `RecentModels` | `web/src/components/` | 多卡片工作台 | 已实现 |
+| 工作台组件 | `SampleCard` `SampleStrip` `StateBadge` `toneClass` `ResultPanel` `ConfidenceBar` `AnimatedPercent` `ApiConfigPanel` `ProxySettings` `RecentModels` `ManualPoll` `PollModelPicker` | `web/src/components/` | 多卡片工作台 | 已实现 |
 | 证据详情 | `TokenizerCard` `TokenizerStripButton` `TokenizerDetails` `ModelCheck`；`fp-custom-tokenizer-candidates` | `web/src/components/tokenizer-panel.tsx`、`web/src/components/tokenizer-claim.tsx`、`web/src/index.css` | 两列证据详情 | 已实现 |
 | 动效 | `spring` `useMotionPreset` `listStagger` `listItem` | `web/src/lib/motion.ts` | 所有动画 | 已实现 |
 | 赞助文字 | `SponsorLink`（`fp-highlight-link`） | `web/src/components/sponsor-link.tsx`、`web/src/index.css` | 提示条文档链接左侧、结果区说明行尾 | 已实现 |
 | 推荐标记 | `RecommendMark`（`fp-recommend`） | `web/src/components/recommend-mark.tsx`、`web/src/index.css` | 推荐选项、推荐设置、推荐取值 | 已实现 |
 | 下载进度 | `DetectorProgress` `ProgressCells`（`value` `active` `label`） `downloadFraction` `downloadBytes`；`fp-progress-cells` `fp-detector-progress` | `web/src/components/detector-progress.tsx`、`web/src/index.css` | 顶栏检测器下载、计算等待下载 | 已实现 |
 | 像素装饰 | `PixelShader`（`effect` `cell` `image`） `PixelSpinner` `fp-pixel` | `web/src/components/pixel-shader.tsx`、`web/src/lib/pixel-effects.ts`、`web/src/lib/pixel-renderer.ts`、`web/src/shell.css` | 链接预览图、加载、等待、空状态 | 已实现 |
-| 文档组件 | `SiteHeader` `DocsBar` `Card` `Callout` `Mermaid` `TokenizerClasses` | `docs/app/components/` | 文档站 | 已实现 |
-| 预览图 | `OgImage` `ogResponse` `ogRenderer` `ogFontFamilies` | `docs/app/lib/og-image.tsx`、`docs/app/lib/og-response.ts`、`docs/app/lib/og.server.ts` | 链接预览图 | 已实现 |
+| 文档组件 | `SiteHeader` `DocsBar` `DetectButton` `Choices` `Choice` `NumberHabits` `Batches` `Callout` `Mermaid` `TokenizerClasses`；`text-doc-title` | `docs/app/components/` | 文档站 | 已实现 |
+| 预览图 | `DetectorCard` `OgImage` `ogResponse` `ogRenderer` `ogFontFamilies` | `docs/app/lib/og-image.tsx`、`docs/app/lib/og-response.ts`、`docs/app/lib/og.server.ts` | 链接预览图 | 已实现 |
 | 图标 | lucide-react | `web/package.json`、`docs/package.json` | 所有图标 | 已实现 |
 
 - [MUST] 公开原语是本表列出的 token、类、组件和 prop；页面只使用这些名称，使用前确认 API 存在，不猜测未列出的名称。
@@ -312,7 +321,7 @@ version: 2026-12-16
 
 ## 8. 实现与接入
 
-- [MUST] 颜色 token、字号角色和品牌字体只在 `web/src/tokens.css` 定义；顶栏外壳类和像素装饰宿主 `.fp-pixel` 只在 `web/src/shell.css` 定义。检测站由 `web/src/index.css` 在 `@import "tailwindcss"` 之后导入两者；文档站由 `docs/app/app.css` 直接导入两者，再由 Fumadocs 的 `shadcn.css` 把颜色映射为 `fd-*`。修改 token 或外壳类时同时检查两处和预览图。
+- [MUST] 颜色 token、字号角色和品牌字体只在 `web/src/tokens.css` 定义，文档站专用的 `text-doc-title` 除外，它在 `docs/app/app.css`；顶栏外壳类和像素装饰宿主 `.fp-pixel` 只在 `web/src/shell.css` 定义。检测站由 `web/src/index.css` 在 `@import "tailwindcss"` 之后导入两者；文档站由 `docs/app/app.css` 直接导入两者，再由 Fumadocs 的 `shadcn.css` 把颜色映射为 `fd-*`。修改 token 或外壳类时同时检查两处和预览图。
 - [SHOULD] 预览图由 `docs/app/lib/og-response.ts` 把 `web/src/tokens.css` 和 Fumadocs 的 `shadcn.css` 原文交给 Takumi；`docs/app/lib/og.server.ts` 用 tokens.css 中的族名注册 Geist Variable、Noto Sans SC Variable 和 Noto Serif SC Variable 的 Latin 子集，没有指定字体的文字按 Geist、Noto Sans SC 回退（Takumi 不读系统字体）。
 - [SHOULD] 字体加载：Geist 来自 `@fontsource-variable/geist`；品牌字体在 `web/src/tokens.css` 用 `@font-face` 引用 `@fontsource-variable/noto-serif-sc` 与 `@fontsource-variable/noto-sans-sc` 的 Latin WOFF2，随站点构建加载。
 - [SHOULD] 国旗字体优先从 jsDelivr 加载 `country-flag-emoji-polyfill@0.1.10` 的 `TwemojiCountryFlags.woff2`，加载失败时回退到 `web/src/assets/fonts/twemoji-country-flags.woff2`。通过 `unicode-range` 限定地区指示符和地区旗帜序列，按需加载。各语言的 `--font-sans` 都优先放入 Twemoji Country Flags。

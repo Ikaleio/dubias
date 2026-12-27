@@ -4,7 +4,7 @@ import { parseNumbers } from '../shared/fingerprint-core.js'
 import { analyzeSharedOutputs, rankingTemperature, supportsSharedDetector } from '../shared/shared-detector'
 import { decodeDetector } from '../shared/detector-codec'
 import type { SharedDetector } from '../shared/shared-detector'
-import { root, manifestPath, samplesPath, json, hash, save, sampleId, samplePrompt } from './shared'
+import { root, manifestPath, samplesPath, json, hash, save, sampleId, samplePrompt, requestEffort } from './shared'
 import type { Manifest } from './shared'
 import { matchesOpenRouterProvider, parseReference, referenceSamples } from '../shared/reference'
 
@@ -92,8 +92,7 @@ for (const model of bank.models) {
           const source = r.attempt < fromAttempt ? target?.previous_source ?? target : target
           if (r.status === 'accepted' && (![source?.api_model, source?.canonical_slug].includes(r.response_model) || r.provenance?.api_model !== source?.api_model)) throw new Error(`Holdout response model mismatch: ${id}`)
           if (r.status === 'accepted' && source?.source_kind === 'original-channel') {
-            // Chat Completions carries `reasoning_effort`; Responses carries `reasoning.effort`.
-            if (r.provenance?.kind !== source.source_kind || r.provenance?.endpoint !== source.endpoint || r.provenance?.source_channel !== source.source_channel || r.provenance?.trust_basis !== source.trust_basis || (r.request?.reasoning_effort ?? r.request?.reasoning?.effort) !== source.reasoning_override?.effort || r.request?.provider !== undefined) throw new Error(`Original-channel source or reasoning mismatch: ${id}`)
+            if (r.provenance?.kind !== source.source_kind || r.provenance?.endpoint !== source.endpoint || r.provenance?.source_channel !== source.source_channel || r.provenance?.trust_basis !== source.trust_basis || requestEffort(r.request) !== source.reasoning_override?.effort || r.request?.provider !== undefined) throw new Error(`Original-channel source or reasoning mismatch: ${id}`)
           }
           if (r.status === 'accepted' && parseNumbers(r.text).length < Math.max(80, Math.ceil(challenge.expected_count * .55))) throw new Error(`Invalid accepted sample: ${id}`)
           if (manifest.resample_from_attempt?.[id] && r.attempt >= fromAttempt && r.status === 'accepted') {

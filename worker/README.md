@@ -16,7 +16,7 @@ This fits anyone with a GitHub or GitLab account. The button above copies this d
 
 ### Workers Playground
 
-This fits anyone without a GitHub or GitLab account, or anyone who wants a one-off deployment with nothing to install. In the web app, open the API configuration, choose Connection → Own Worker, then select Open in the Playground. The page downloads the current `main.js` from this repository and opens it in the Workers Playground, Cloudflare's in-browser editor. After you sign in to Cloudflare, the Playground's Deploy button creates the Worker in your account. No repository is created, and the Worker keeps the code it was deployed with; to update it, open the Playground again and redeploy.
+This fits anyone without a GitHub or GitLab account, or anyone who wants a one-off deployment with nothing to install. In the web app, open the API configuration, choose Connection → Own Worker, then select Open in the Playground. The page loads the matching `main.js` from the web build and opens it in the Workers Playground, Cloudflare's in-browser editor. After you sign in to Cloudflare, the Playground's Deploy button creates the Worker in your account. No repository is created, and the Worker keeps the code it was deployed with; to update it, open the Playground again and redeploy.
 
 ### Wrangler
 
@@ -24,7 +24,7 @@ This fits anyone who already has a checkout of this repository, or who wants to 
 
 ## After deploying
 
-Open the Worker address in a browser. A working Worker answers `{"service":"dubias-api-proxy","formats":["openai","responses","anthropic","gemini"],"list_models":true}`. Choose Connection → Own Worker in the web app, enter the address, and select Check proxy. Sampling, the tokenizer probe, and fetching the model list then go through that Worker.
+Open the Worker address in a browser. A working Worker answers `{"service":"dubias-api-proxy","formats":["openai","responses","anthropic","gemini"],"list_models":true,"custom_headers":true}`. Choose Connection → Own Worker in the web app, enter the address, and select Check proxy. Sampling, the tokenizer probe, and fetching the model list then go through that Worker.
 
 ## Configuration
 
@@ -57,6 +57,8 @@ The Worker forwards no cookies and stores no keys, and cancelling a request in t
 
 Clients other than the web app can call the Worker too. `GET` returns the health check shown above, `OPTIONS` answers the browser's CORS preflight (204 for an allowed origin, 403 otherwise), and `POST` forwards an API request. A `POST` carries `Authorization: Bearer <API key>` and the JSON body `{ "url", "format", "body" }`, where `url` is the complete API endpoint. To list models, send the same `POST` with `"method": "GET"` and a `url` that ends in `/models`; `after_id` is an optional pagination cursor that the Worker adds as a query parameter, named `after_id` by default or one of `starting_after`, `page_token`, `pageToken`, or `cursor` when `after_param` is set to that name. JSON and streamed (SSE) responses come back unchanged. When the API answers with a success status but sends something else, usually a web page because the address has a wrong path, the Worker returns 502 with `"code": "upstream_not_api"` in its error object. For Messages requests, the Worker sends the key as `x-api-key` with `anthropic-version: 2023-06-01`, and adds `anthropic-beta: fast-mode-2026-02-01` when `body` contains `speed`. The full schema is in the [proxy API reference](https://lm.ikale.io/docs/en/reference/proxy-api).
 
+The optional `headers` object, for example `{"User-Agent":"my-client/1.0","anthropic-beta":"my-beta"}`, overrides upstream defaults for all three operations. Use up to 16 unique names and 8 KiB in total. Authentication, transport, origin, cookie, and proxy identity headers are protected. When custom headers are configured, the web app checks for `custom_headers: true` before it sends credentials to a self-deployed Worker. Update older Workers to use this feature.
+
 | Protocol | `format` | `url` ends in | Command line `-a` |
 | --- | --- | --- | --- |
 | Chat Completions | `openai` | `/chat/completions` | `chatcompletion` (or `cc`) |
@@ -68,4 +70,4 @@ For Gemini, send the native request with `contents`. The Worker sends the key in
 
 ## For maintainers
 
-The shared site entry point `api/proxy.ts` runs on Vercel, Cloudflare Pages, and the proxy Worker. It imports `main.js`, as does the Vite dev server, so every deployment runs the same proxy code. `bun run dev:worker` serves the Worker locally at `http://127.0.0.1:8787` and allows the local web app (`http://127.0.0.1:5173` and `http://127.0.0.1:4173`) besides `https://lm.ikale.io`.
+The shared site entry point `api/proxy.ts` runs on Vercel, Cloudflare Pages, and the proxy Worker. The Vite dev server uses this entry point too. It adds [detection limits](https://lm.ikale.io/docs/en/reference/proxy-api#limits) to the relay in `main.js`, allowing one user message containing text and optionally one inline PNG, JPEG, WebP, GIF, or AVIF image and rejecting tool fields in requests. JSON and SSE responses stream through unchanged. Deploying this directory on its own keeps the standalone relay behavior. `bun run dev:worker` serves the Worker locally at `http://127.0.0.1:8787` and allows the local web app (`http://127.0.0.1:5173` and `http://127.0.0.1:4173`) besides `https://lm.ikale.io`.

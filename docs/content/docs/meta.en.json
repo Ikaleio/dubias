@@ -1,4 +1,28 @@
 {
   "title": "Docs",
-  "pages": ["index", "quick-start", "disclaimer", "---Usage---", "web", "cli", "sdk", "---How it works---", "principles", "---Deployment and reference---", "deployment", "reference", "---Development---", "development"]
+  "pages": [
+    "index",
+    "---Check a model---",
+    "web/index",
+    "cli/index",
+    "results",
+    "web/connection",
+    "---How it works---",
+    "principles/index",
+    "principles/ranking",
+    "principles/tokenizer",
+    "---Build and deploy---",
+    "sdk",
+    "deployment/index",
+    "deployment/worker",
+    "reference/proxy-api",
+    "---Reference library---",
+    "cli/attested-sampling",
+    "cli/sampling",
+    "reference/data",
+    "cli/attested-review",
+    "---Project---",
+    "development/index",
+    "disclaimer"
+  ]
 }

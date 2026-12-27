@@ -86,7 +86,7 @@ export function ModelPicker({ config, update, disabled, models, onModelsChange }
     setDetailsOpen(false)
     setOpen(false)
     setLoading(false)
-  }, [config.id, config.baseUrl, config.format, config.apiKey])
+  }, [config.id, config.baseUrl, config.format, config.apiKey, config.customHeaders])
 
   function openList() {
     setHighlight(0)
@@ -337,43 +337,17 @@ export function EffortSuggestions({
   onChange: (effort: string) => void
 }) {
   const { t } = useI18n()
-  const gemini = format === 'gemini'
   const id = model.trim()
-  const listed = models?.find(entry => entry.id === id)
-  const resolved = listed ?? (id ? { id, ...toListed(id, format) } : null)
-  const efforts = resolved?.efforts ?? []
-  const defaultEfforts = gemini
-    ? ['minimal', 'low', 'medium', 'high', 'xhigh']
-    : ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
-  if (!efforts.length || !resolved) {
-    return (
-      <Field>
-        <FieldLabel htmlFor="api-effort">{t('api.effort')}</FieldLabel>
-        <Input
-          id="api-effort"
-          list="api-efforts"
-          className="h-9"
-          value={effort}
-          placeholder={t('api.effortDefault')}
-          autoComplete="off"
-          spellCheck={false}
-          disabled={disabled}
-          onChange={e => onChange(e.target.value)}
-          onBlur={() => onChange(effort.trim())}
-          aria-describedby="api-effort-help"
-        />
-        <datalist id="api-efforts">{defaultEfforts.map(value => <option key={value} value={value} />)}</datalist>
-        <FieldDescription id="api-effort-help">{t(gemini ? 'api.geminiEffortHelp' : 'api.effortHelp')}</FieldDescription>
-      </Field>
-    )
-  }
+  const { efforts, effortSource } = models?.find(entry => entry.id === id) ?? resolveReasoningEfforts(format)
+  const help = effortSource === 'api' ? 'api.effortFromApi'
+    : effortSource === 'fallback' ? 'api.effortFallback' : 'api.effortHelp'
 
   return (
     <Field>
       <FieldLabel htmlFor="api-effort">{t('api.effort')}</FieldLabel>
       <Input
         id="api-effort"
-        list="api-efforts-suggested"
+        list={efforts.length ? 'api-efforts' : undefined}
         className="h-9"
         value={effort}
         placeholder={t('api.effortDefault')}
@@ -384,31 +358,28 @@ export function EffortSuggestions({
         onBlur={() => onChange(effort.trim())}
         aria-describedby="api-effort-help"
       />
-      <datalist id="api-efforts-suggested">{efforts.map(value => <option key={value} value={value} />)}</datalist>
-      <div className="flex flex-wrap gap-1.5">
-        {efforts.map(value => (
-          <Button
-            key={value}
-            type="button"
-            variant="outline"
-            size="xs"
-            disabled={disabled}
-            aria-pressed={effort.trim() === value}
-            className={cn(effort.trim() === value && 'border-primary bg-primary/10 text-foreground')}
-            onClick={() => onChange(value)}
-          >
-            {value}
-          </Button>
-        ))}
-      </div>
+      {efforts.length > 0 && <>
+        <datalist id="api-efforts">{efforts.map(value => <option key={value} value={value} />)}</datalist>
+        <div className="flex flex-wrap gap-1.5">
+          {efforts.map(value => (
+            <Button
+              key={value}
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={disabled}
+              aria-pressed={effort.trim() === value}
+              className={cn(effort.trim() === value && 'border-primary bg-primary/10 text-foreground')}
+              onClick={() => onChange(value)}
+            >
+              {value}
+            </Button>
+          ))}
+        </div>
+      </>}
       <FieldDescription id="api-effort-help">
-        {t('api.effortSuggested')} {t(resolved.effortSource === 'api' ? 'api.effortFromApi' : 'api.effortFromTable')}
+        {t(help)} {format === 'gemini' && t('api.geminiEffortHelp')}
       </FieldDescription>
     </Field>
   )
-}
-
-function toListed(id: string, format: WebApiConfig['format']): Pick<ListedModel, 'efforts' | 'effortSource'> {
-  const { efforts, source } = resolveReasoningEfforts(id, undefined, format)
-  return { efforts, effortSource: source }
 }

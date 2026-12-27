@@ -7,6 +7,9 @@ import workerConfig from '../../../worker/wrangler.json'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel, FieldTitle } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { SwitchRow } from '@/components/switch-row'
+import { allowsApiStats, apiHostname, useDetectionStats } from '@/lib/detection-stats'
+import { REPOSITORY_URL } from '@/lib/star'
 import { Segmented } from '@/components/segmented'
 import { useI18n } from '@/i18n'
 import { checkProxy, connectionSetting, parseProxyEndpoint, setConnectionSetting, type ConnectionSetting, type ProxyHealth } from '@/lib/route'
@@ -21,6 +24,8 @@ export function ProxySettings({ disabled, baseUrl }: { disabled: boolean; baseUr
   const { t } = useI18n()
   const [setting, setSetting] = useState(connectionSetting)
   const { mode, endpoint } = setting
+  const [detectionStats, setDetectionStats] = useDetectionStats()
+  const eligible = allowsApiStats(mode) && (!baseUrl.trim() || !!apiHostname(baseUrl))
   const [draft, setDraft] = useState(() => endpoint ?? '')
   const [touched, setTouched] = useState(false)
   const [health, setHealth] = useState<{ endpoint: string; result: ProxyHealth } | null>(null)
@@ -59,16 +64,32 @@ export function ProxySettings({ disabled, baseUrl }: { disabled: boolean; baseUr
 
   const result = endpoint !== null && health?.endpoint === endpoint ? health.result : null
   return (
-    <Field className="md:col-span-2">
-      <FieldTitle>{t('proxy.setting')}</FieldTitle>
-      <Segmented label={t('proxy.setting')} value={local ? 'direct' : mode} disabled={disabled || local} onChange={next => save({ ...setting, mode: next })} options={[
-        { value: 'auto', label: t('proxy.mode.auto') },
-        { value: 'direct', label: t('proxy.mode.direct') },
-        { value: 'site', label: t('proxy.mode.site') },
-        { value: 'worker', label: t('proxy.mode.worker'), recommended: !local },
-      ]} />
-      <FieldDescription>{t(local ? 'proxy.localHelp' : `proxy.help.${mode}`)}</FieldDescription>
-      {!local && mode === 'worker' && <>
+    <>
+      <Field className="min-w-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+          <FieldTitle>{t('proxy.setting')}</FieldTitle>
+          <Segmented label={t('proxy.setting')} value={local ? 'direct' : mode} disabled={disabled || local} onChange={next => save({ ...setting, mode: next })} options={[
+            { value: 'auto', label: t('proxy.mode.auto') },
+            { value: 'direct', label: t('proxy.mode.direct') },
+            { value: 'site', label: t('proxy.mode.site') },
+            { value: 'worker', label: t('proxy.mode.worker'), recommended: !local },
+          ]} />
+        </div>
+        <FieldDescription>{t(local ? 'proxy.localHelp' : `proxy.help.${mode}`)}</FieldDescription>
+      </Field>
+      <SwitchRow
+        id="detection-stats"
+        label={t('api.detectionStats')}
+        help={eligible ? <>
+          {t('api.detectionStatsBefore')}
+          <a href={REPOSITORY_URL} target="_blank" rel="noopener noreferrer">{t('api.detectionStatsLink')}</a>
+          {t('api.detectionStatsAfter')}
+        </> : t('api.detectionStatsOff')}
+        checked={eligible && detectionStats}
+        onChange={setDetectionStats}
+        disabled={disabled || !eligible}
+      />
+      {!local && mode === 'worker' && <div className="flex min-w-0 flex-col gap-2 md:col-span-2">
         <Field data-invalid={invalid || undefined}>
           <FieldLabel htmlFor="proxy-worker-url">{t('proxy.workerUrl')}</FieldLabel>
           <div className="flex flex-wrap gap-2">
@@ -110,7 +131,7 @@ export function ProxySettings({ disabled, baseUrl }: { disabled: boolean; baseUr
             {outsideDefault && <li>{t('proxy.originHint', { allowed: allowed.join(', '), origin: location.origin })}</li>}
           </ul>
         </div>
-      </>}
-    </Field>
+      </div>}
+    </>
   )
 }

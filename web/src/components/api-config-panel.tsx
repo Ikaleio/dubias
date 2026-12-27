@@ -15,10 +15,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { parseCustomHeaders } from '@/lib/route'
+import { describeError } from '@/lib/errors'
 import { Separator } from '@/components/ui/separator'
-import { Switch } from '@/components/ui/switch'
+import { SwitchRow } from '@/components/switch-row'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Segmented } from '@/components/segmented'
 import { EffortSuggestions, ModelPicker } from '@/components/model-picker'
@@ -41,18 +44,6 @@ const placeholders: Record<WebApiConfig['format'], string> = {
 }
 const MotionButton = motion.create(Button)
 
-function SwitchRow({ id, label, help, checked, onChange, disabled }: { id: string; label: string; help?: string; checked: boolean; onChange: (v: boolean) => void; disabled: boolean }) {
-  return (
-    <Field orientation="horizontal" data-disabled={disabled}>
-      <FieldContent>
-        <FieldLabel htmlFor={id}>{label}</FieldLabel>
-        {help && <FieldDescription id={`${id}-help`}>{help}</FieldDescription>}
-      </FieldContent>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} disabled={disabled} aria-describedby={help ? `${id}-help` : undefined} />
-    </Field>
-  )
-}
-
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -67,7 +58,7 @@ export function ApiConfigPanel({ open, onOpenChange, config, update, profileMana
   const { t } = useI18n()
   const { reduced, snappy } = useMotionPreset()
   const [showKey, setShowKey] = useState(false)
-  const catalogKey = `${config.id}\0${config.baseUrl}\0${config.format}\0${config.apiKey}`
+  const catalogKey = `${config.id}\0${config.baseUrl}\0${config.format}\0${config.apiKey}\0${config.customHeaders}`
   const [listedModels, setListedModels] = useState<ListedModel[] | null>(null)
   const [listedFor, setListedFor] = useState(catalogKey)
   if (listedFor !== catalogKey) {
@@ -141,6 +132,7 @@ export function ApiConfigPanel({ open, onOpenChange, config, update, profileMana
                 profileManager.isActiveDirty ? 'w-8' : 'gap-1.5 px-2.5 max-w-[140px] sm:max-w-[200px]',
               )}
               disabled={disabled}
+              data-rybbit-event=""
               aria-label={t(profileManager.isActiveDirty ? 'api.selectProfileDirty' : 'api.selectProfile')}
               title={profileManager.isActiveDirty ? t('api.selectProfileDirty') : undefined}
             >
@@ -219,7 +211,9 @@ export function ApiConfigPanel({ open, onOpenChange, config, update, profileMana
           </DropdownMenuContent>
         </DropdownMenu>
 
+        {/* Analytics records the text of clicked buttons; an empty `data-rybbit-event` keeps user content out of it. */}
         <CollapsibleTrigger
+          data-rybbit-event=""
           className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3 py-1.5 px-2 fp-mono text-sm rounded-md hover:bg-muted transition-colors cursor-pointer text-left"
           aria-label={`${t(open ? 'api.collapse' : 'api.expand')}: ${baseUrl}, ${model}`}
         >
@@ -381,6 +375,7 @@ export function ApiConfigPanel({ open, onOpenChange, config, update, profileMana
                   : t(config.format === 'anthropic' ? 'api.serviceTierSpeedHelp' : 'api.serviceTierHelp', { field: serviceTierField(config.format), tier: gemini && config.serviceTier === 'fast' ? 'priority' : config.serviceTier })}
               </FieldDescription>
             </Field>
+            <CustomHeaders key={config.id} value={config.customHeaders} onChange={customHeaders => update({ customHeaders })} />
           </FieldGroup>
           <Separator />
           <FieldGroup className="grid gap-4 md:grid-cols-2">
@@ -396,6 +391,43 @@ export function ApiConfigPanel({ open, onOpenChange, config, update, profileMana
             <ProxySettings disabled={disabled} baseUrl={config.baseUrl} />
           </FieldGroup>
         </FieldSet>
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+function CustomHeaders({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const i18n = useI18n()
+  const { t } = i18n
+  const [open, setOpen] = useState(false)
+  const count = value.split('\n').filter(line => line.trim()).length
+  let error: string | undefined
+  try { parseCustomHeaders(value) } catch (cause) { error = describeError(i18n, cause) }
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="min-w-0 md:col-span-2">
+      <CollapsibleTrigger render={<Button variant="ghost" type="button" size="sm" className="-ml-2 gap-2" />}>
+        <ChevronDown aria-hidden="true" className={cn('size-4 transition-transform motion-reduce:transition-none', !open && '-rotate-90')} />
+        {t('api.customHeaders')}
+        {count > 0 && <span className={cn('fp-mono text-muted-foreground', error && 'text-destructive')}>{count}</span>}
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <Field className="pt-2" data-invalid={!!error || undefined}>
+          <Textarea
+            id="api-custom-headers"
+            className="fp-mono rr-mask min-h-20 max-h-64"
+            aria-label={t('api.customHeaders')}
+            aria-describedby={error ? 'api-headers-error api-headers-help' : 'api-headers-help'}
+            aria-invalid={!!error}
+            value={value}
+            placeholder={'User-Agent: my-client/1.0\nX-Client-Version: 2.3.1'}
+            spellCheck={false}
+            autoComplete="off"
+            autoCapitalize="none"
+            onChange={event => onChange(event.target.value)}
+          />
+          {error && <FieldError id="api-headers-error">{error}</FieldError>}
+          <FieldDescription id="api-headers-help">{t('api.customHeadersHelp')}</FieldDescription>
+        </Field>
       </CollapsibleContent>
     </Collapsible>
   )

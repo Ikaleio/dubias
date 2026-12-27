@@ -137,6 +137,7 @@ export function TokenizerStripButton({ session, expanded, onToggle }: { session:
     <button
       type="button"
       id="tokenizer-trigger"
+      data-rybbit-event="" // Keeps the verdict out of analytics, which records the text of clicked buttons.
       className={cn('fp-card flex h-11 min-w-0 items-center justify-between gap-2 px-3 text-left text-body hover:bg-muted', expanded && 'bg-muted')}
       aria-expanded={expanded}
       aria-controls={expanded ? 'tokenizer-panel' : undefined}

@@ -1,81 +1,160 @@
 ---
-title: Ranking and calibration
-description: First-pass ranking, a comparison of the four leading candidates and confidence calibration within the reference bank.
-icon: ListOrdered
+title: How the ranking and confidence are calculated
+description: The formulas, parameters and source files for every step from three replies to a ranking and a confidence value.
 ---
 
-## Language-model reply check [#sequence-check]
+A test runs five steps in order. It reads the numbers from the replies, checks that they look like a language model wrote them, scores every model, reranks the top four, and turns the scores into confidence. This page gives the formulas and parameters in that order. The values come from the detector trained on December 22, 2026, whose reference library has 4,285 replies from 89 models.
 
-Before ranking, the detector checks how consecutive numbers change. Language-model replies in the reference bank usually jump between distant values: lag-1 autocorrelation is clearly negative, and steps of 20 or less are rare. Program-generated random numbers, sorted numbers and shuffled replies usually lack both features.
+To check the steps against real data, save a report with `--output report.json` when you run a test, then recalculate it offline:
 
-For each valid answer, the detector measures lag-1 autocorrelation and the share of adjacent pairs that differ by at most 20. Some model replies avoid similar values over several positions, so the detector also counts all pairs one, two or three positions apart and measures the share that differ by at most 20. Each pair counts once. The detector takes the median of each measure across valid answers. It withholds the ranking only if all three medians exceed their limits: −0.23, 5% and 8%, respectively. The first two limits come from the 99.5% quantiles over the reference bank’s three-answer groups.
+```sh
+npx lmfpd@latest --input report.json --json \
+  | jq '.rounds[0].analysis | {sequence, calibration, results}'
+```
 
-This check filters sequence shapes. It cannot prove where the numbers came from, and passing it does not confirm that a language model generated the reply.
+`sequence` is the outcome of the second step. `results` has the `score` and `probability` of every model, and `calibration.tau` is the parameter of the last step.
 
-## Ranker
+## Reading the numbers
 
-The ranker calculates two scores for each model in the reference bank: the frequency ranking $f$ and the position/order discriminant $q$. It standardizes each score across the candidates and adds them with equal weights:
+A reply may contain an introduction, item numbers or comments. This step keeps only the answer.
 
-$$
-s = 0.5\, z(f) + 0.5\, z(q), \qquad f = 0.5\, z_{\text{LDA}} + 0.25\, z_{\text{kNN}} + 0.25\, z_{\text{centroid}}
-$$
+It takes every run of digits in the text. If there is a letter of any script between two numbers, the sequence is cut there. Numbers outside 1 to 355 are skipped. The longest piece is the answer.
 
-The frequency ranking $f$ has three parts:
+If the prompt asks for $N$ numbers, that piece needs at least $\max(80, \lceil 0.55N \rceil)$ of them, or the reply is rejected. If the model wrote too many, only the first $N$ are used. In a test, $N$ is between 292 and 332 and differs between the three prompts.
 
-- **LDA**: a linear discriminant projection of the features of the first 128 integers, averaged over the answers.
-- **Nearest neighbors**: the mean of the 7 smallest squared distances to the reference answers of the model, with the median over the answers.
-- **Nuisance-free centroids**: the prompt environment shifts the whole distribution of a model. When the bank is built, SVD estimates a nuisance subspace of at most 2 dimensions from the mean offsets of the environments. At scoring time, the ranker first projects out this subspace, then calculates the cosine similarity to each model centroid. The position-block features are also compared with the model templates of each environment.
+Code: [`shared/fingerprint-core.js`](https://github.com/Ikaleio/dubias/blob/main/shared/fingerprint-core.js)
 
-The position/order discriminant $q$ is an LDA with shrinkage 0.5. It uses four feature blocks with 751 dimensions in total:
+## Checking that a language model wrote them [#sequence-check]
 
-| Block | Dimensions | Weight | Content |
-| --- | ---: | ---: | --- |
-| Value distribution | 355 | 0.6 | The same Hellinger embedding as the frequency ranking |
-| Positions and final digits | 74 | 0.15 | The same block distribution as the frequency ranking |
-| Position kernel | 102 | 0.125 | 24 value RBFs and 10 final-digit indicators, each multiplied by 3 relative-position polynomials and averaged. It shows whether a type of number occurs more often at the start, middle, or end |
-| Sequence | 220 | 0.125 | Correlation, step size, and equality rates at 8 lags; transition matrices of 8 value bins and of final digits, with marginals removed; up/down persistence; bin coverage in short windows |
+This step stops numbers that were generated by a program, sorted or shuffled. A language model writing by instinct avoids numbers close to the ones it just wrote and jumps up and down. Random numbers from a program do not avoid anything.
 
-Each block is standardized and normalized to unit length, then concatenated with its weight. The ranker standardizes the discriminant values of each answer across the candidates, then averages them over the answers.
-
-With fewer references, a model's estimated centroid has higher variance. This inflates the squared centroid norm in the LDA penalty. Both discriminants add $d/(2n)$ to each model's intercept during training, where $d$ is the feature dimension and $n$ counts that model's answers in the current training fold. This correction follows from the variance of the sample mean in whitened coordinates and is approximate under covariance shrinkage. Equal sample counts give all models the same correction and leave the ranking unchanged.
-
-The first pass orders the candidates by $s$. The blend weights and shrinkage come from leave-one-environment-out cross-validation on the reference bank.
-
-## Comparing the four leading candidates
-
-For three complete replies, the detector compares the four leading candidates using their reference triples. Each candidate receives equal total weight regardless of the number of batches. The detector uses the number sequences alone. It keeps different reasoning levels under the same identity and does not use the requested model, effort or provider as a feature.
-
-The comparison combines a linear kernel (75%) for distribution, order, repetition and agreement between replies with a radial basis kernel (25%) for turns, nearby choices, coverage, local variation and overall sequence statistics. A ridge regression fitted to these references adds a correction to each shortlisted score. Other candidates retain their scores. The final scores determine the ranking and enter the softmax below.
-
-The second version of shortlist ranking also gives each candidate equal total weight when computing feature means and standard deviations. The linear kernel adds three sets of statistics for sequence dependence. Each window stays within one answer.
-
-| Statistic | Dimensions | Calculation |
-| --- | ---: | --- |
-| Lagged transitions | 100 | Divide 1 through 355 into five equal bins. Count ordered bin pairs separately at lags 2, 3, 4 and 5 and normalize by the number of pairs at each lag. |
-| Consecutive triples | 125 | Measure the frequency of each ordered triple of bins. This distinguishes different paths to the same middle value. |
-| Step sizes and reversals | 24 | Combine four bins for the first absolute step size, three for the second and two for reversal status. A reversal requires the middle number to be strictly above or below both neighbors. |
-
-Partial rankings stop after the first pass. Legacy detectors retain the 7% limit on pairs one to three positions apart. The detector stores separate temperatures for the first pass and both versions of shortlist ranking. Older clients use the temperature for the algorithm they support.
-
-## Confidence calibration [#calibration]
-
-During retraining, each batch with all three challenges in a reference environment supplies its own calibration group. This keeps different effort levels and request models from being mixed within a group. A per-challenge override stays in its original batch. For older imports with no complete batch for that environment, the first recorded answer for each challenge forms one group. Every fold excludes the held environment across all batches, models and efforts.
-
-The confidence is calculated only when all three answers are valid and the calibration in `data/shared_detector.bin` matches the detector. It is a temperature softmax within the reference bank:
+Call one reply $x_1,\dots,x_n$ with mean $\bar x$, and compute three values:
 
 $$
-p_k = \frac{\exp(\tau s_k)}{\sum_j \exp(\tau s_j)}
+r=\frac{\frac{1}{n-1}\sum_{i=1}^{n-1}(x_i-\bar x)(x_{i+1}-\bar x)}{\frac1n\sum_{i=1}^{n}(x_i-\bar x)^2}
 $$
 
-`fpd retrain` fits the temperature $\tau$ offline. It holds out each of the 12 environments, then each pair of environments, and refits the ranker 78 times. The held-out results give the estimate of $\tau$. The nested held-out binary NLL must be lower than a constant baseline, and the AUC must be greater than 0.75. Otherwise, retraining does not replace the current detector. $p_k$ is distributed only among the models in the reference bank: all candidates add up to 100%, and models outside the bank are not included. It is not the probability that the service really is that model. When the calibration does not match the detector, the result gives the ranking only, without confidence.
+$$
+s=\frac{\#\{i:\lvert x_{i+1}-x_i\rvert\le 20\}}{n-1},\qquad
+q=\frac{\sum_{k=1}^{3}\#\{i:\lvert x_{i+k}-x_i\rvert\le 20\}}{\sum_{k=1}^{3}(n-k)}
+$$
 
-## Reference bank and detector
+$r$ is the autocorrelation of neighboring numbers. $s$ is the share of neighbors that are at most 20 apart. $q$ is the same share over all pairs that are one, two or three positions apart. Each value is the median over the replies. The replies pass if any one of these holds:
 
-| File | Content |
+$$
+r\le-0.23\quad\text{or}\quad s\le0.05\quad\text{or}\quad q\le0.08
+$$
+
+For uniform random numbers, $r$ is near 0 and both $s$ and $q$ are near 0.11, so none of them holds. If the check fails, the calculation stops and the result says "Not like a language model reply". See [no ranking](../results.mdx#not-a-model) for what to do.
+
+Code: `sequenceShape` in [`shared/shared-detector.ts`](https://github.com/Ikaleio/dubias/blob/main/shared/shared-detector.ts)
+
+## Scoring every model
+
+This step measures how close the replies are to each model in the library. Each reply becomes four groups of features:
+
+| Features | Size | Content |
+| --- | --- | --- |
+| Frequency $h$ | 355 | $\sqrt{(c_v+0.5)/(n+177.5)}$, where $c_v$ is how often the number $v$ appears |
+| Blocks $o$ | 74 | The reply is cut into 4 consecutive parts. For each part, the share of numbers in 16 equal ranges, plus the shares of the last digits over the whole reply. Each cell gets 0.5 added, and the share is square-rooted |
+| Position $p$ | 102 | Where in the reply numbers of a certain size gather. 24 Gaussian kernels of width 20 and 10 last digits, each multiplied by the first three Legendre polynomials of the position |
+| Order $t$ | 220 | 48 values for pairs at distances 1, 2, 3, 5, 8, 13, 21 and 34; 64 for transitions between 8 ranges; 100 for transitions between last digits; 8 for neighboring changes and window coverage |
+
+To combine groups, each group is standardized with the mean and standard deviation of the reference library, scaled to unit length, multiplied by the square root of its weight, and joined with the others. Below, $z(\cdot)$ means subtracting the mean over the 89 models and dividing by the standard deviation.
+
+The first ranking score has two halves:
+
+$$
+S=0.5F+0.5P
+$$
+
+### The frequency half $F$
+
+It uses $h$ and $o$ with weights 0.75 and 0.25, 429 values in total:
+
+$$
+F=z\big(0.5\,z(L)+0.25\,z(D)+0.25\,z(B)\big)
+$$
+
+- $L$ is a linear discriminant score on the first 128 numbers of each reply, with shrinkage $\lambda=0.05$. The scores of each reply go through $z$ and are then averaged.
+- $D$ is a distance. It is the mean squared distance from a reply to the 7 nearest reference replies of a model, negated, and then the median over the replies.
+- $B$ is the cosine similarity to a model's average features, half from $h$ and half from $o$. Two directions that capture the effect of the prompt are removed first, so that the prompt's influence is not credited to the model. Half of the $o$ part skips that removal: it compares the reply with the model's overall average and with its averages under 3 prompt conditions, and keeps the largest similarity.
+
+The linear discriminant is as follows, where $\mu_k$ is the average feature vector of model $k$, $n_k$ its number of reference replies, and $d$ the number of features:
+
+$$
+g_k(\phi)=\mu_k^\top\Sigma^{-1}\phi-\tfrac12\Big(\mu_k^\top\Sigma^{-1}\mu_k-\tfrac{d}{n_k}\Big),\qquad
+\Sigma=(1-\lambda)\hat\Sigma+\lambda\,\tfrac{\operatorname{tr}\hat\Sigma}{d}\,I
+$$
+
+$\hat\Sigma$ is the within-model covariance. For $L$ every model counts equally, for $P$ every reply does. The averages of models with few replies are less exact, and the $d/n_k$ term corrects for that, so models with many and few reference replies can be compared.
+
+### The half that adds position and order $P$
+
+It uses all four groups with weights 0.6, 0.15, 0.125 and 0.125, 751 values in total. The linear discriminant is the same, but it reads the whole reply and uses $\lambda=0.5$. The scores of each reply go through $z$, are averaged, and go through $z$ again.
+
+Code: `baseRanking` in [`shared/shared-detector.ts`](https://github.com/Ikaleio/dubias/blob/main/shared/shared-detector.ts) and [`shared/positional.ts`](https://github.com/Ikaleio/dubias/blob/main/shared/positional.ts); training is in [`offline/train.ts`](https://github.com/Ikaleio/dubias/blob/main/offline/train.ts)
+
+## Reranking the top four
+
+Similar models often end up with nearly equal scores. This step takes the top four and compares them again, treating the three replies as one set. With fewer than three valid replies it is skipped, and the first ranking stands.
+
+Reference replies are also grouped in threes, so a full run of 36 prompts gives 12 sets. Every reference set of the four candidates and the set being tested get 20 blocks of features. Each block is standardized over the candidates' reference sets, each row is scaled to unit length, and the rows are averaged within the set, which gives $\varphi_j$. The similarity of two sets is:
+
+$$
+K(a,b)=0.75\sum_{j}\beta_j\,\varphi_j(a)^\top\varphi_j(b)
++0.25\exp\Big(-0.2\sum_{j\in T}\lVert\varphi_j(a)-\varphi_j(b)\rVert^2\Big)
+$$
+
+| Block | Weight $\beta_j$ |
 | --- | --- |
-| `data/unified_reference.jsonl` | Reference batches. Each line holds the model, channel, request parameters, and answers |
-| `data/unified_bank.json` | Statistics derived from the reference batches |
-| `data/shared_detector.bin` | Frozen ranker and calibration parameters (binary), bound to the reference data by SHA-256. The CLI and the website both decode it with `shared/detector-codec.ts` |
-| `data/enrollment-suite.json` | The 36 fixed sampling challenges |
+| Frequency $h$ | 0.288 |
+| Blocks $o$ | 0.072 |
+| Position $p$ and order $t$ | 0.06 each |
+| Repeats: how soon and how often a number returns | 0.12 |
+| Direction changes, rank changes, coverage over time, position of each number, divisibility, overlap between the three replies, spread between the three replies, transitions at distances 2 to 5, transitions over three numbers, step transitions | 0.04 each |
 
-If the reference bank does not match the detector (for example, a custom bank from `--bank`), detection stops with an error; run `fpd retrain --data-dir DIR` first. See [Data files](../reference/data.mdx) for the format and change log of the data files.
+$T$ is five more blocks: size of the turns, distance to the preceding numbers, how fast new numbers appear, variation within windows, and overall statistics.
+
+Kernel ridge regression then gives $\delta_k$, how strongly the replies belong to each candidate. It is added to the first score, $S'_k=S_k+\delta_k$. Scores outside the top four do not change. $G_k$ is the collection of reference sets of candidate $k$:
+
+$$
+\delta_k=\sum_{i\in G_k}\sqrt{w_i}\,\alpha_i,\qquad
+\big(W^{1/2}\tilde KW^{1/2}+\eta I\big)\alpha=W^{1/2}\tilde k,\qquad
+w_i=\frac{1}{\lvert G_k\rvert}
+$$
+
+$\tilde K$ and $\tilde k$ are the similarities centered with the weights $w_i$, and $\eta$ is 0.1 times the mean diagonal value of $W^{1/2}\tilde KW^{1/2}$. The weights of each candidate's sets add up to 1, so a model gains nothing from having more reference replies.
+
+Code: [`sdk/rust/src/rerank/`](https://github.com/Ikaleio/dubias/tree/main/sdk/rust/src/rerank). The website and the command line use a WebAssembly build of it
+
+## Turning scores into confidence [#calibration]
+
+Scores only tell you which model is ahead. This step turns them into confidence values that add up to 100%:
+
+$$
+p_k=\frac{\exp(\tau S'_k)}{\sum_j\exp(\tau S'_j)},\qquad \tau=4.301
+$$
+
+$\tau$ sets how large a lead has to be to count as certain. The method is [temperature scaling](https://arxiv.org/abs/1706.04599). The 36 reference prompts fall into 12 conditions of 3 prompts each. Training leaves out one condition at a time, fits on the rest, and scores the prompts that were left out. This gives 1,405 sets of scores that took no part in training, and $\tau$ is the value with the lowest multiclass log loss on them.
+
+Retraining also holds out a second, nested condition as an acceptance check, which makes 78 fits in total. The log loss must beat always reporting the average accuracy, and the AUC must be above 0.75. Otherwise retraining fails with an error and leaves the existing detector file alone.
+
+$\tau$ was fitted on sets of three replies, so there is no confidence with only one or two valid replies. For how much confidence is enough, see [how to read a result](../results.mdx#confidence).
+
+Code: [`offline/calibrate.ts`](https://github.com/Ikaleio/dubias/blob/main/offline/calibrate.ts)
+
+## Results on the fixed evaluation [#evaluation]
+
+The fixed evaluation uses 6 other prompts in two sets of three, and its replies never enter the reference library. The report of December 22, 2026 planned 180 sets with 540 replies. It has 534 valid replies and 178 complete sets. The two missing sets belong to `kimi-k2.8-preview`, whose subscription quota ran out during collection.
+
+| Metric | 178 complete sets |
+| --- | --- |
+| Top name correct | 166 sets, 93.3% |
+| Correct model in the top three | 97.8% |
+| Model family correct | 97.8% |
+| Binary log loss of the top confidence | 0.1539 |
+| Brier score of the top confidence | 0.0485 |
+| ECE of the top confidence | 0.0533 |
+
+The [evaluation report](https://github.com/Ikaleio/dubias/blob/main/holdout/report/latest.md) lists every set (in Chinese). After you change scoring code, run `bun run holdout:evaluate`. It rebuilds the report and lists the sets whose top name changed. The algorithm was tuned with these scores in view, so the set is good for catching regressions. For an independent accuracy figure, collect new replies.

@@ -18,7 +18,9 @@ export async function traceTransport(directory:string,transport:CompletionTransp
       await writeFile(prefix+'.error.json',JSON.stringify({message})+'\n',{mode:0o600})
       throw new Error(message)
     }
-    await writeFile(prefix+'.response.json',JSON.stringify({status:response.status,content_type:response.headers.get('content-type'),request_id:response.headers.get('x-request-id')},null,2)+'\n',{mode:0o600})
+    // Azure's Responses API names the deployment in the body and the real model in this header.
+    const served=response.headers.get('x-ms-served-model')
+    await writeFile(prefix+'.response.json',JSON.stringify({status:response.status,content_type:response.headers.get('content-type'),request_id:response.headers.get('x-request-id')??response.headers.get('request-id'),...(served?{served_model:served}:{})},null,2)+'\n',{mode:0o600})
     if(!response.body)return response
     await writeFile(prefix+'.body.txt','',{mode:0o600})
     const reader=response.body.getReader()

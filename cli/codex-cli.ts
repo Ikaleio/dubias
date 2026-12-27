@@ -94,6 +94,7 @@ export async function requestCodexCliSample(
         const item = record(event.item)
         if (item.type === 'agent_message' && typeof item.text === 'string') finalText = item.text
         else if (item.type === 'reasoning') continue
+        else if (item.type === 'error' && item.severity === 'warning') continue
         else if (item.type === 'error') errors.push(cleanText(typeof item.message === 'string' ? item.message : 'Codex CLI item failed.'))
         else errors.push(`Unexpected Codex CLI item type: ${String(item.type ?? 'missing')}.`)
       }

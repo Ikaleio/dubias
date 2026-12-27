@@ -1,38 +1,35 @@
 ---
 title: Dubias
-description: 让模型随手写几百个整数，识别 API 背后的大语言模型。
-icon: ScanSearch
+description: 让模型随便写几百个数，和已知模型写的比一比，看 API 背后最像哪一个。
 ---
 
-import { FlaskConical, Globe, Package, Rocket, Terminal } from 'lucide-react'
+# 看看 API 背后是哪个模型
 
-中转站或第三方 API 声称提供某个模型，实际接入的可能是另一个模型。Dubias 用一个与语义无关的任务核对这一点：让模型凭第一反应写出约 300 个 1–355 之间的整数。语言模型写出的“随机数”并不均匀，每个模型偏好的数值、区间和末位数字相对稳定。检测器把这组分布与参考库比对，给出最接近的候选模型。
+让它随便写三百来个 1 到 355 的整数，Dubias 拿这串数和几十个已知模型写的比，告诉你最像哪一个。测一次通常只要三个请求。
 
-<Cards>
-  <Card icon={<Rocket />} title="快速开始" href="./quick-start.mdx">在网页上检测，或用 `npx lmfpd` 在终端运行。</Card>
-  <Card icon={<Globe />} title="网页检测" href="./web/index.mdx">手动与 API 两种模式、分词器探测，以及接口的连接方式。</Card>
-  <Card icon={<Terminal />} title="命令行" href="./cli/index.mdx">`fpd` 的检测（可选分词器探测）、采样与入库。</Card>
-  <Card icon={<Package />} title="SDK" href="./sdk/index.mdx">在 TypeScript、Rust、Go 和 Python 程序里评分和检测。</Card>
-  <Card icon={<FlaskConical />} title="原理" href="./principles/index.mdx">从挑战、特征到排名与置信度校准。</Card>
-</Cards>
+<DetectButton>打开检测页</DetectButton>
 
-## 功能
+## 为什么数字能认出模型
 
-- **三种入口**：[网页](https://lm.ikale.io)支持手动粘贴和直连 API；命令行 `fpd` 提供实时终端界面、多轮检测和 JSON 输出；[SDK](./sdk/index.mdx) 让 TypeScript、Rust、Go 和 Python 程序直接评分和检测。
-- **三种协议**：OpenAI Responses、Chat Completions 和 Anthropic Messages，默认使用 SSE 流式响应。
-- **参考库**：覆盖 GPT、Claude、Gemini、Grok、Qwen、DeepSeek 等常见模型家族。网页的参考库页面可以只读浏览和导出。
-- **分词器探测（可选，默认关闭）**：在 API 配置中打开“分词器探测”，或在命令行加上 `--tokenizer`，检测会多发约 12 个短请求，从接口返回的用量识别上游的分词器（模型把文字切成 token 的规则），并与所填模型核对。结果只作参考：排名和置信度只由数字指纹计算，也不等待探测。很多模型共用同一种分词器，所以分词器一致不能证明模型身份。
-- **连接方式可选**：在 API 配置中选择自动、直连、本站代理（默认）或自建 Worker。自动模式在接口允许网页直接访问（CORS）时由浏览器直接请求，否则经本站代理；需要时可以换成自己部署的 Cloudflare Worker。
-- **可追溯的数据维护**：`fpd sample`、`fpd enroll`、`fpd retrain` 依次完成采样、入库和离线重训。失败记录和旧尝试全部保留。
+模型写「随便想的数」时各有各的习惯。下面三个模型做的是同样的 36 道题。Claude Sonnet 5 特别爱写 199，Qwen3.8 27B 爱写 12 和 14 这样的小数字。Claude Opus 5.6 写得很平均，要连先后顺序一起看才认得准。
 
-<Callout type="warn" title="结果只是参考库内的排序">
-  检测结果是**参考库内的封闭集合排序**。不在库中的模型也会得到一个“最像”的候选，排名分数和置信度都不是身份证明。判断渠道是否可信时，请固定请求参数、重复多轮，并结合其他证据。另见[免责声明](./disclaimer.mdx)。
-</Callout>
+<NumberHabits models={["claude-sonnet-5", "qwen3.8-27b", "claude-opus-5.6"]} />
 
-## 本文档
+[原理](./principles/index.mdx)一页讲了具体怎么比。
 
-本文档随仓库一起构建，发布在检测网站的 `/docs` 下。除了由 `worker/openapi.json` 生成的代理 API 参考页只有一个版本，每页都有中英文两个版本。页面顶部的按钮可以复制该页的 Markdown，或在 GitHub 上查看源文件；文档根目录（`/docs/`）下的 `llms.txt` 与 `llms-full.txt` 提供整站的纯文本版本，供 LLM 工具读取。
+## 从哪里开始
 
-## 致谢
+<Choices>
+  <Choice title="我有 API Key" href="./web/index.mdx">在网页里填地址、Key 和模型名，自动测完</Choice>
+  <Choice title="我只有聊天窗口" href="./web/index.mdx">把题目复制给模型，再把回答贴回来</Choice>
+  <Choice title="要连测多轮或多个模型" href="./cli/index.mdx">在终端运行 `npx lmfpd@latest`</Choice>
+  <Choice title="想放进自己的程序" href="./sdk/index.mdx">TypeScript、Rust、Go 和 Python 都有 SDK</Choice>
+</Choices>
 
-感谢 [xqy2006/ModelTrace](https://github.com/xqy2006/ModelTrace) 提供了算法思路参考和部分原始数据。项目以 [MIT](https://github.com/Ikaleio/dubias/blob/main/LICENSE) 许可证发布。
+## 你可能还想知道
+
+<Choices>
+  <Choice title="结果是别的模型" href="./results.mdx">是不是被换了，以及怎么复查</Choice>
+  <Choice title="我的 Key 会经过谁" href="./web/connection.mdx">直连、本站代理和自建 Worker 怎么选</Choice>
+  <Choice title="库里没有我要测的模型" href="./cli/attested-sampling.mdx">用你自己的权限帮忙采一份样本</Choice>
+</Choices>

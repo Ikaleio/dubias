@@ -3,6 +3,8 @@ import type { ApiConfig } from './types.ts'
 /** Deadline of one upstream request. The proxy in `worker/main.js` must stay self-contained, so it repeats the value. */
 export const COMPLETION_TIMEOUT_MS = 250000
 
+export const GEMINI_THINKING_LEVELS: readonly string[] = ['minimal', 'low', 'medium', 'high', 'xhigh']
+
 /** Service tiers from slowest to fastest. `default` sends no tier field. */
 export const SERVICE_TIERS = ['flex', 'default', 'fast', 'ultrafast'] as const
 export type ServiceTier = typeof SERVICE_TIERS[number]
@@ -60,7 +62,7 @@ export function completionBody(config: Pick<ApiConfig, 'model' | 'format' | 'eff
     const effort = config.effort.trim().toLowerCase()
     if (effort && effort !== 'default') {
       const budget = effort === 'none' ? 0 : /^(-1|\d+)$/.test(effort) ? Number(effort) : undefined
-      if (budget === undefined ? !['minimal', 'low', 'medium', 'high', 'xhigh'].includes(effort) : budget > 2_147_483_647) {
+      if (budget === undefined ? !GEMINI_THINKING_LEVELS.includes(effort) : budget > 2_147_483_647) {
         throw new Error('Use a Gemini thinking level (minimal, low, medium, high, xhigh) or a numeric thinking budget.')
       }
       body.generationConfig = { thinkingConfig: budget === undefined ? { thinkingLevel: effort.toUpperCase() } : { thinkingBudget: budget } }

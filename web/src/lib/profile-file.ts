@@ -32,6 +32,7 @@ export async function readProfileFile(file: File): Promise<{ name: string; confi
   for (const field of ['baseUrl', 'apiKey', 'model', 'effort']) {
     if (typeof value[field] !== 'string') throw new Error('Invalid profile file')
   }
+  if (value.customHeaders !== undefined && typeof value.customHeaders !== 'string') throw new Error('Invalid profile file')
   if (!isApiFormat(value.format)) {
     throw new Error('Invalid profile file')
   }
@@ -47,6 +48,7 @@ export async function readProfileFile(file: File): Promise<{ name: string; confi
     config: {
       baseUrl: value.baseUrl as string,
       apiKey: value.apiKey as string,
+      customHeaders: value.customHeaders ?? '',
       model: value.model as string,
       effort: value.effort as string,
       format: value.format,
@@ -68,6 +70,7 @@ export async function saveProfileFile(profile: ApiProfile, name: string): Promis
     name,
     baseUrl: profile.baseUrl,
     apiKey: profile.apiKey,
+    customHeaders: profile.customHeaders,
     model: profile.model,
     effort: profile.effort,
     format: profile.format,

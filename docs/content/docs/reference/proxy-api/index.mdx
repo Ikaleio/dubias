@@ -1,24 +1,124 @@
 ---
-title: 代理 API
-description: 转发代理的 HTTP 接口：健康检查、转发请求和跨域预检。本站代理与自建 Worker 使用同一套接口。
-icon: Route
+title: 转发代理的规则
+description: 查转发代理能转发哪些地址和请求头、本站代理的限速，以及每个报错怎么处理。
 ---
 
-有些 LLM 接口不允许网页直接访问（浏览器的跨域限制，CORS），连接方式为自动、本站代理或自建 Worker 时，转发代理替网页把请求转发给上游（你填写的接口背后的服务）。它有三个方法，路径都是 `/api/proxy`：`GET` 做健康检查，`POST` 转发 API 请求（也可带 `"method": "GET"` 转发上游的 `GET /models` 以拉取模型列表），`OPTIONS` 回应浏览器的跨域预检。
+网页上选「本站代理」或「自建 Worker」时，请求都由转发代理发给接口。遇到代理报错，先看[状态码](#errors)；想知道自己的接口能不能走代理，看下面的地址要求。
 
-本站代理只处理 `/api/proxy`，发往其他路径的请求不会到达它。自建 Worker 不看路径，对任何路径（包括根路径 `/`）的回答都相同，所以调用时可以直接使用它的域名。
+两种代理用的是同一份代码，差别在本站代理多了几条限制：
 
-两者接受的网页不同。本站代理只接受部署它的那个站点上的网页，其他网站的网页调用会得到 403。自建 Worker 还接受 `ALLOWED_ORIGINS` 里列出的网页，来源（origin）是网址里协议、域名和端口的部分，例如 `https://example.com`。
+| | 本站代理 | 自建 Worker |
+| --- | --- | --- |
+| 哪些网页能用 | 只有本站 | `ALLOWED_ORIGINS` 里的网站 |
+| 请求内容 | 只收检测用的单条提示词 | 不检查内容 |
+| 限速 | 有 | 没有 |
+| 请求大小 | 128 KiB | 128 KiB |
+| 等待时间 | 250 秒 | 250 秒 |
 
-<Cards>
-  <Card title="Health check" href="./checkProxy.mdx">`GET /api/proxy`：确认地址是 Dubias 代理。</Card>
-  <Card title="Relay an API request" href="./relayRequest.mdx">`POST /api/proxy`：用你的密钥转发请求，原样流式返回。</Card>
-</Cards>
+在自己的脚本里不需要代理，直接请求接口就行。代理是给浏览器用的。
 
-浏览器向另一个来源发 `POST` 之前，会自动先发一个 `OPTIONS` 请求（预检）询问是否允许。允许的来源得到 204 和 `Access-Control-Allow-*` 头，其他来源得到不带这些头的 403。
+## 能转发哪些地址
 
-每个接口页都带有 Playground，可以直接发请求试用。请求从你的浏览器发出，你填写的 Key 和请求体会经过 Playground 里选中的服务器（本站代理或你的 Worker）转发给上游，与网页检测经本站代理时一样。
+地址必须是公网域名，用 HTTPS 和默认的 443 端口。IP 地址、`localhost`、`.local`、`.internal` 和带其他端口的地址都会被拒绝，这类接口要用[直连](../../web/connection.mdx#local)。
 
-<Callout type="warn">
-  Playground 发出的是真实请求，会消耗你在上游的额度。不要在不信任的站点上填写 API Key。
-</Callout>
+地址结尾要和协议对应：
+
+| `format` | 协议 | 地址结尾 |
+| --- | --- | --- |
+| `openai` | Chat Completions | `/chat/completions` |
+| `responses` | Responses | `/responses` |
+| `anthropic` | Messages | `/messages` |
+| `gemini` | Gemini | `/models/<型号>:generateContent` 或 `:streamGenerateContent` |
+
+读取模型列表时，地址以 `/models` 结尾，并设 `method` 为 `GET`。
+
+地址里不能带用户名、密码、`#` 片段或查询参数，只有 Gemini 流式地址可以带 `?alt=sse`。代理也不跟随重定向，接口换了域名就填新的。
+
+## 发一个请求试试
+
+下面的命令通过你自己的 Worker 请求一个接口，可以用来确认 Worker 工作正常。这会按你的 API 计费一次：
+
+```sh
+curl https://dubias-api-proxy.example.workers.dev \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://api.example.com/v1/chat/completions",
+    "format": "openai",
+    "body": { "model": "gpt-6.2-sol", "messages": [{ "role": "user", "content": "Hi" }] }
+  }'
+```
+
+Key 一律放在 `Authorization: Bearer` 里，代理会换成接口需要的写法：Messages 用 `x-api-key`，Gemini 用 `x-goog-api-key`，另外两种保持不变。接口返回的 JSON 或流式内容原样传回来。
+
+不带 Key 直接用 `GET` 访问，会返回代理的名称和支持的协议，不会请求任何接口。每个字段的说明见[检查代理](./checkProxy.mdx)和[转发请求](./relayRequest.mdx)。
+
+## 自定义请求头
+
+在网页的「自定义请求头」里填写，或者放进请求的 `headers` 字段。例如有的中转要求特定的 `User-Agent`，就写 `User-Agent: my-client/1.0`。
+
+- 最多 16 个，名称和值加起来不超过 8 KiB。
+- 名称只能用英文字母、数字和连字符，不能重复；值只能用英文和常见符号，不能为空。
+- 不能覆盖下面这些，否则返回 `protected_header`：
+  - 鉴权和 Cookie，如 `Authorization`、`x-api-key`、`x-goog-api-key`、`Cookie`
+  - 来源和客户端地址，如 `Origin`、`Referer`、`X-Real-IP`，以及 `X-Forwarded-` 开头的
+  - 连接和传输，如 `Host`、`Connection`、`Accept-Encoding`，以及 `Content-`、`Proxy-` 开头的
+  - `CF-`、`Sec-`、`X-Envoy-`、`Access-Control-`、`X-Dubias-` 开头的
+
+自定义请求头会随配置以明文保存和导出。里面有密码或令牌时，不要把导出的配置发给别人。
+
+## 本站代理的限制 [#limits]
+
+三种限速都按一分钟计算：
+
+| 按什么算 | 每分钟上限 |
+| --- | --- |
+| 你的 IP | 180 次 |
+| 目标接口的主域名，所有人合计 | 300 次 |
+| `openrouter.ai`、`openai.com`、`anthropic.com`、`generativelanguage.googleapis.com`，每个域名所有人合计 | 1500 次 |
+
+测一次用三个请求，加上分词器探测最多再用 22 个，自己一个人很难碰到上限。提示限流多半是同一个接口有很多人在测，等一分钟再试，或者改用[自建 Worker](../../deployment/worker.mdx)。
+
+请求内容只能是一条用户消息：
+
+- 纯文字最多 2048 个字符。
+- 也可以是一张图片加最多 256 个字符。图片要直接写在请求里，支持 PNG、JPEG、WebP、GIF 和 AVIF，宽高都不超过 2048 像素。
+- 不能有系统提示词、多轮对话、工具，也不能有下表以外的字段。
+
+| 协议 | 可以带的字段 |
+| --- | --- |
+| Chat Completions | `model`、`stream`、`messages`、`stream_options`、`reasoning_effort`、`service_tier`、`chat_template_kwargs` |
+| Responses | `model`、`stream`、`input`、`store`、`reasoning`、`service_tier` |
+| Messages | `model`、`stream`、`messages`、`max_tokens`、`thinking`、`output_config`、`speed` |
+| Gemini | `contents`、`generationConfig`、`service_tier` |
+
+Messages 的 `max_tokens` 必填，最大 8192。Responses 的 `store` 只能是 `false`。
+
+## 状态码 [#errors]
+
+代理自己的报错长这样，有的还带 `code`：
+
+```json
+{ "error": { "message": "Dubias proxy rate limit reached. Retry in a minute.", "code": "dubias_rate_limited" } }
+```
+
+| 状态码 | 原因 | 怎么办 |
+| --- | --- | --- |
+| 400 | 地址、协议或请求内容不符合要求 | 按 `message` 改；最常见的是地址结尾和协议不对应 |
+| 400，`invalid_headers` | 自定义请求头格式不对 | 检查名称、空值和重复项 |
+| 400，`protected_header` | 改了不允许覆盖的请求头 | 删掉那一行 |
+| 400，`header_limit` | 自定义请求头太多或太长 | 减到 16 个、8 KiB 以内 |
+| 401 | 没带 Key | 填上 Key |
+| 403 | 当前网页不在允许的来源里 | 自建 Worker 改 [`ALLOWED_ORIGINS`](../../deployment/worker.mdx#allowed-origins) |
+| 405 | 用了 `GET`、`POST`、`OPTIONS` 以外的方法 | 改用 `POST` |
+| 413 | 请求超过 128 KiB，或者某个字段太长 | 缩短内容 |
+| 415 | `Content-Type` 不是 `application/json` | 加上这个请求头 |
+| 429，`dubias_rate_limited` | 本站代理限流 | 等一分钟再试 |
+| 499 | 请求中途取消了 | 不用处理 |
+| 502 | 连不上接口，或者接口要重定向 | 检查地址，用最终的域名 |
+| 502，`upstream_not_api` | 接口返回了网页，不是 API 的回答 | 多半是地址少了 `/v1` 或路径写错 |
+| 504 | 接口 250 秒内没有答完 | 降低推理强度，或稍后再试 |
+
+三种请求头报错的名字写在 `message` 里，不在 `code` 里。
+
+接口自己返回的 401、429 等错误会原样传回来，要找接口的服务商解决。分不清 429 是谁发的，就看响应头：只有本站代理限流时才有 `X-Dubias-Rate-Limited: 1`。

@@ -1,6 +1,8 @@
-import { cp, mkdir, rm, stat } from 'node:fs/promises'
+import { cp, mkdir, rm, stat, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { docsBase } from '../site.config.ts'
+import { i18n } from '../app/lib/i18n.ts'
+import { localizedUrl } from '../app/lib/urls.ts'
+import { docsBase, retiredPages } from '../site.config.ts'
 
 /**
  * Copies the pre-rendered docs into the detector's output: `docs/build/client<DOCS_BASE>` becomes `web/dist/docs`,
@@ -22,4 +24,23 @@ await mkdir(target, { recursive: true })
 await cp(built, target, { recursive: true })
 await cp(`${built}.data`, `${target}.data`)
 await cp(join(docsDir, 'build/client/__spa-fallback.html'), join(target, '404.html'))
+
+// Static hosts share no redirect format, so each retired address keeps a small page that forwards to the new one.
+const pageUrl = localizedUrl(docsBase)
+for (const [from, to] of Object.entries(retiredPages)) {
+  for (const locale of i18n.languages) {
+    const url = pageUrl(to.split('/'), locale)
+    const dir = join(target, locale === i18n.defaultLanguage ? '' : locale, from)
+    await mkdir(dir, { recursive: true })
+    await writeFile(join(dir, 'index.html'), `<!doctype html>
+<html lang="${locale}">
+<meta charset="utf-8">
+<title>Dubias</title>
+<link rel="canonical" href="${url}">
+<meta http-equiv="refresh" content="0; url=${url}">
+<a href="${url}">${url}</a>
+</html>
+`)
+  }
+}
 console.log(`Docs published to ${target}`)

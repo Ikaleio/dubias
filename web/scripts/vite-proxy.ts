@@ -2,7 +2,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web'
 import type { Connect, Plugin } from 'vite'
-import { proxyRequest } from '../../worker/main.js'
+import proxy from '../../api/proxy'
 
 export function apiProxy(): Plugin {
   const middleware: Connect.NextHandleFunction = async (incoming, outgoing, next) => {
@@ -24,7 +24,7 @@ export function apiProxy(): Plugin {
         init.body = Readable.toWeb(incoming) as ReadableStream<Uint8Array>
       }
       const request = new Request(`http://${incoming.headers.host}${incoming.url}`, init)
-      const response = await proxyRequest(request)
+      const response = await proxy.fetch(request)
       outgoing.writeHead(response.status, Object.fromEntries(response.headers))
       outgoing.flushHeaders()
       if (response.body) await pipeline(Readable.fromWeb(response.body as NodeReadableStream<Uint8Array>), outgoing)

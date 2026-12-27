@@ -1,0 +1,116 @@
+---
+title: Review contributed samples
+description: Steps for maintainers, from the run link in a pull request to verifying, enrolling, evaluating, and publishing the evidence.
+---
+
+A contributor's pull request contains just one link, which points to a GitHub Actions run in their repository. Verify the signature first and enroll the samples only if it passes. Return archives that someone packed by hand and samples collected locally, and point the contributor to the [sampling repository](./attested-sampling.mdx).
+
+Before you start, update to the latest `main` and install the dependencies in the repository root. Make sure that `gh` is signed in and `zstd` is installed:
+
+```sh
+git switch main && git pull
+bun install
+gh auth status
+```
+
+## Verify the signature [#verify]
+
+Pass the link from the pull request to this command:
+
+```sh
+bun cli/attested/verify.ts https://github.com/OWNER/REPO/actions/runs/RUN_ID
+```
+
+It downloads the sample package, checks the signature, and unpacks it into `data/collections/<batch name>/`. If everything is fine you see `Signature OK`, followed by the platform, the model names, the endpoint, the number of answers in each set, any errors along the way, and the commands to run next.
+
+A valid signature means that a version of the sampler from our `main` collected these answers on a GitHub machine, that the requests went to the address on the `Endpoint` line, and that nobody has changed the package since. You do not need to check any of that again. Look at these parts of the output instead:
+
+| Look at | What to do |
+| --- | --- |
+| `asked for …, answered as …` | Both names should be the same model. The second may also carry a date. |
+| `Azure reported only the deployment name. The model itself is unconfirmed.` | The contributor chose the deployment name, so it does not confirm the model. Do not enroll the batch. Ask for a new run on another platform. |
+| the `reference (…)` row | It must be `36/36`. A batch with even one missing answer cannot be enrolled. Ask the contributor to use "Re-run failed jobs", then verify again. |
+| the `holdout (…)` row | Usually `6/6`. You can still enroll a batch with missing answers here, and the evaluation report will show the group as incomplete. |
+| the model in the batch name | Check that the version is written as in the bank. Snapshot dates are removed automatically, and `claude-mythos-5-2` becomes `claude-mythos-5.2`. |
+
+If verification fails, the message tells you why:
+
+| Message | What to do |
+| --- | --- |
+| `gh run download failed: …` | The package may have expired, or the repository was deleted or made private. Ask for a new run. |
+| `gh attestation verify failed: …` | The package was not signed by our workflow, or it was changed later. Reject it. |
+| `… was signed in another run: …` | The package comes from a different run. Ask for the correct link. |
+| `… which is not in the history of your checkout. Pull main; if it is still missing, reject the batch.` | Update `main` and try again. If the message stays, the sampler was modified. Reject the batch. |
+| `… already exists. Move it away to unpack this run.` | This batch was unpacked before. Move the old directory away and verify again. |
+
+## Enroll and retrain [#enroll]
+
+Put the batch name that the verification printed into a variable, because every command below uses it. The directory to enroll is `reference` inside the batch:
+
+```sh
+BATCH="claude-mythos-5.2-anthropic-direct-low-20261226"
+bun run enroll "data/collections/$BATCH/reference" --data-dir ./data --dry-run
+bun run enroll "data/collections/$BATCH/reference" --data-dir ./data
+bun run retrain --data-dir ./data
+```
+
+The first `enroll` only checks the batch and should show `36 new`. During retraining, save the output line that starts with `METRICS`. You need it for the release notes.
+
+## Evaluate [#evaluate]
+
+Run the evaluation once to see whether the new model breaks any result that used to be right:
+
+```sh
+bun run holdout:evaluate
+```
+
+Open `holdout/report/latest.md` and note which existing models have a different top result. Then import the 6 evaluation answers of the new model and evaluate again:
+
+```sh
+bun cli/attested/import-holdout.ts "data/collections/$BATCH"
+bun run holdout:evaluate
+```
+
+Keep this order. If you import first, the two evaluations cover different questions and the report no longer lists the changes for existing models.
+
+If the import says `holdout/manifest.json already has …`, the model is already in the bank. Follow the steps for changing the channel of an existing model in `AGENTS.md`.
+
+GPT batches also contain answers at the highest reasoning effort, in `holdout/<effort>/`. They are only for the comparison across effort levels, so do not enroll them. `AGENTS.md` describes how to do the comparison. Batches of other models usually do not have this set, and the release notes should then say that it was not collected.
+
+## Publish the evidence [#publish]
+
+First write the release notes in `notes.md`. Step 8 of the enrollment workflow (入库工作流) in `AGENTS.md` lists what they must contain. Add the link to the contributor's run as well.
+
+The verification also puts the original signed package into the batch directory. Upload that file and do not pack a new one, or nobody else can verify the signature:
+
+```sh
+shasum -a 256 "data/collections/$BATCH/$BATCH.tar.zst"
+gh release create "$BATCH" "data/collections/$BATCH/$BATCH.tar.zst" \
+  --title "$BATCH" --notes-file notes.md -R Ikaleio/dubias-collections
+```
+
+Download it again from the public release, compare the SHA-256, and check that the signature is still valid. Replace `OWNER/REPO` with the contributor's repository:
+
+```sh
+COPY="$(mktemp -d)"
+gh release download "$BATCH" -R Ikaleio/dubias-collections --dir "$COPY"
+shasum -a 256 "$COPY/$BATCH.tar.zst"
+gh attestation verify "$COPY/$BATCH.tar.zst" --repo OWNER/REPO \
+  --signer-workflow Ikaleio/dubias/.github/workflows/attested-sampling.yml
+```
+
+If both SHA-256 values match, you can delete the local `data/collections/<batch name>/`.
+
+## Commit the changes [#commit]
+
+Add the new package to the download list on the [reference data page](../reference/data.mdx#batches), update the SDK test data, and run the checks:
+
+```sh
+bun run --cwd docs batches
+bun run sdk:generate
+bun run typecheck
+bun run build
+bun run sdk:check
+```
+
+Write the commit message as `feat(data): enroll <Model> from <channel>`, and repeat the release notes in the pull request that enrolls the batch. Finally, reply in the contributor's pull request with the download link of the evidence and let them know that the samples have been accepted.

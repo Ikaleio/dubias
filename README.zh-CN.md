@@ -14,7 +14,7 @@
 [![PyPI](https://img.shields.io/pypi/v/lmfpd?logo=pypi&logoColor=white&label=PyPI)](https://pypi.org/project/lmfpd/)
 [![Web](https://img.shields.io/badge/Web-lm.ikale.io-0ea5e9)](https://lm.ikale.io)
 [![Docs](https://img.shields.io/badge/Docs-lm.ikale.io%2Fdocs-6366f1)](https://lm.ikale.io/docs/)
-[![Bun](https://img.shields.io/badge/Bun-1.4.4-000?logo=bun)](https://bun.sh)
+[![Bun](https://img.shields.io/badge/Bun-1.5.0-000?logo=bun)](https://bun.sh)
 [![License](https://img.shields.io/badge/license-MIT-22c55e)](./LICENSE)
 
 [在线检测](https://lm.ikale.io) · [文档](https://lm.ikale.io/docs/) · [快速开始](#快速开始) · [命令行](https://lm.ikale.io/docs/cli) · [SDK](https://lm.ikale.io/docs/sdk) · [原理](https://lm.ikale.io/docs/principles)
@@ -51,7 +51,7 @@
 # Node.js ≥ 22
 npx lmfpd@latest -b https://api.example.com/v1 -k sk-xxx -m gpt-6-astra
 
-# Bun ≥ 1.4.4
+# Bun ≥ 1.5.0
 bunx --bun lmfpd@latest -b https://api.example.com/v1 -k sk-xxx -m gpt-6-astra
 
 # 本机 Codex CLI（无需 API Key）
@@ -65,7 +65,7 @@ Windows 下 Codex CLI 模式需用 `--codex-cli-path` 显式指定原生 `codex.
 四种语言的 SDK 都支持给已有回答评分，也可以直接检测 API 渠道。
 
 ```sh
-npm install lmfpd-sdk                             # TypeScript（Node.js ≥ 22 / Bun ≥ 1.4.4）
+npm install lmfpd-sdk                             # TypeScript（Node.js ≥ 22 / Bun ≥ 1.5.0）
 cargo add lmfpd                                   # Rust
 go get github.com/Ikaleio/dubias/sdk/go@latest    # Go ≥ 1.23
 pip install lmfpd                                 # Python ≥ 3.10
@@ -107,8 +107,8 @@ bun run sdk:check    # 用共享测试数据依次检查四种语言的 SDK
 | [SDK](https://lm.ikale.io/docs/sdk) | TypeScript、Rust、Go、Python 的安装、评分与在线检测、参考数据缓存、API |
 | [原理](https://lm.ikale.io/docs/principles) | 挑战与特征、排名、置信度校准、分词器探测 |
 | [部署](https://lm.ikale.io/docs/deployment) | Cloudflare Pages、GitHub Pages、Vercel、自建 Worker 代理 |
-| [参考](https://lm.ikale.io/docs/reference/data) | 数据文件与变更记录、代理 API |
-| [开发](https://lm.ikale.io/docs/development) | 项目结构、设计规范、打包与发布 |
+| [参考](https://lm.ikale.io/docs/reference/data) | 数据文件与样本归档、代理 API |
+| [开发](https://lm.ikale.io/docs/development) | 项目结构、提交前检查、发布 |
 
 ## 致谢
 
