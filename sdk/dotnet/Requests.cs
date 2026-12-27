@@ -100,6 +100,7 @@ public sealed partial class Detector
             ["Content-Type"] = "application/json",
             ["Accept"] = config.Stream ? "text/event-stream" : "application/json"
         };
+        if (new Uri(url).Host == "opencode.ai") headers["x-opencode-session"] = $"ses_{Guid.NewGuid()}";
         var key = config.ApiKey.Trim();
         if (config.Api == "gemini")
         {
@@ -107,9 +108,10 @@ public sealed partial class Detector
             return new(url, headers, GeminiBody(config, prompt));
         }
 
+        var model = config.Model.Trim();
         var body = new Dictionary<string, object>
         {
-            ["model"] = config.Model.Trim(), ["stream"] = config.Stream,
+            ["model"] = model, ["stream"] = config.Stream,
             [config.Api == "responses" ? "input" : "messages"] = new[] { new { role = "user", content = prompt } }
         };
         if (config.ServiceTier != "default")
@@ -139,7 +141,9 @@ public sealed partial class Detector
             }
             else
             {
-                if (reasoning) body["reasoning_effort"] = effort!;
+                if (effort == "none" && model.StartsWith("openpangu-", StringComparison.OrdinalIgnoreCase))
+                    body["chat_template_kwargs"] = new { thinking = false };
+                else if (reasoning) body["reasoning_effort"] = effort!;
                 if (config.Stream) body["stream_options"] = new { include_usage = true };
             }
         }

@@ -18,10 +18,11 @@ public sealed partial class Detector
     private sealed record Model(string Id, string DisplayName, string Family, string FamilyName, int ResponseCount);
     private sealed record Reference(string BuiltAt, Model[] Models);
     private sealed record Binding(string BaseSha256, string ReferenceSha256, string[] ModelIds);
-    private sealed record Confidence(string Schema, string Method, Binding? Binding, double Tau, double? RerankTau, string CalibrationRun);
+    private sealed record Confidence(string Schema, string Method, Binding? Binding, double Tau, double? RerankTau,
+        double? TransitionTau, string CalibrationRun);
     private sealed record Weights(string Schema, string BankBuiltAt, string[] ModelIds, double[] ResponseCounts,
         string BaseSha256, string SourceReferenceSha256, Ranker Ranker, Confidence? Calibration, string? CalibrationSha256,
-        double[][]? Rerank);
+        double[][]? Rerank, int RerankVersion);
 
     private readonly Weights data;
     private readonly Model[] models;
@@ -37,7 +38,12 @@ public sealed partial class Detector
             || !models.Select(m => (double)m.ResponseCount).SequenceEqual(weights.ResponseCounts))
             throw new InvalidDataException("The reference bank does not match its detector.");
         var c = data.Calibration;
-        var tau = data.Rerank == null ? c?.Tau : c?.RerankTau;
+        var tau = data switch
+        {
+            { Rerank: null } => c?.Tau,
+            { RerankVersion: 2 } => c?.TransitionTau,
+            _ => c?.RerankTau
+        };
         if (c is { Schema: "shared-confidence-v2", Method: "ranking-temperature", Binding: { } b }
             && tau is >= .001 and <= 1000 && b.BaseSha256 == data.BaseSha256
             && b.ReferenceSha256 == data.SourceReferenceSha256 && b.ModelIds.SequenceEqual(data.ModelIds))
@@ -94,17 +100,22 @@ public sealed partial class Detector
         return new(JsonSerializer.Deserialize<Reference>(bank, options)!, weights);
     }
 
-    private static void Rerank(double[] scores, int[][] samples, double[][] references)
+    // Share compiled code only. Each call owns its store and Wasm memory.
+    private static readonly Lazy<(Engine, Module)> Kernel = new(() =>
+    {
+        var engine = new Engine(new Config().WithFuelConsumption(true));
+        using var stream = typeof(Detector).Assembly.GetManifestResourceStream("Lmfpd.rerank.wasm")!;
+        return (engine, Module.FromStream(engine, "rerank", stream));
+    });
+
+    private void Rerank(double[] scores, int[][] samples, double[][] references)
     {
         var top = Enumerable.Range(0, scores.Length).OrderByDescending(i => scores[i]).Take(4).ToArray();
         int size = checked(1 + top.Sum(i => references[i].Length) + samples.Sum(row => 1 + row.Length));
-        using var engine = new Engine(new Config().WithFuelConsumption(true));
-        using var stream = typeof(Detector).Assembly.GetManifestResourceStream("Lmfpd.rerank.wasm")!;
-        using var module = Module.FromStream(engine, "rerank", stream);
-        using var linker = new Linker(engine);
+        var (engine, module) = Kernel.Value;
         using var store = new Store(engine) { Fuel = 15_000_000_000 };
         store.SetLimits(memorySize: 64 * 1024 * 1024);
-        var instance = linker.Instantiate(store, module);
+        var instance = new Instance(store, module);
         var memory = instance.GetMemory("memory")!;
         int offset = instance.GetFunction<int, int>("allocate")!(size);
         var input = memory.GetSpan<int>(offset, size);
@@ -118,7 +129,7 @@ public sealed partial class Detector
             sample.CopyTo(input[pos..]);
             pos += sample.Length;
         }
-        int output = instance.GetFunction<int>("adjust")!();
+        int output = instance.GetFunction<int>(data.RerankVersion == 2 ? "adjust_v2" : "adjust")!();
         if (output == 0) throw new InvalidDataException("Invalid reference groups for shortlist ranking.");
         var delta = memory.GetSpan<double>(output, top.Length);
         for (int i = 0; i < top.Length; i++) scores[top[i]] += delta[i];

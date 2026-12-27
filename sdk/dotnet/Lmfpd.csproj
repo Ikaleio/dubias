@@ -8,7 +8,7 @@
   <ItemGroup>
     <Compile Remove="Conformance/**/*.cs" />
     <EmbeddedResource Include="../conformance/templates.json" LogicalName="Lmfpd.templates.json" />
-    <EmbeddedResource Include="../go/rerank.wasm" LogicalName="Lmfpd.rerank.wasm" />
+    <EmbeddedResource Include="rerank.wasm" LogicalName="Lmfpd.rerank.wasm" />
     <PackageReference Include="Wasmtime" Version="50.0.1" />
   </ItemGroup>
 </Project>

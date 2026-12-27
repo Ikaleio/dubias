@@ -104,7 +104,7 @@ public sealed partial class Detector
                 var request = BuildRequest(config, challenge.Prompt);
                 if (challenge.ExpectedCount < 1) throw new ArgumentException("expected_count must be a positive integer.");
                 if (config.Timeout > 0) deadline.CancelAfter((int)Math.Floor(config.Timeout * 1000 + .5));
-                using var client = new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
+                using var client = new HttpMessageInvoker(handler, disposeHandler: false);
                 using var message = new HttpRequestMessage(HttpMethod.Post, request.Url)
                 {
                     Content = JsonContent.Create(request.Body)
@@ -112,8 +112,7 @@ public sealed partial class Detector
                 foreach (var (name, value) in request.Headers)
                     if (name != "Content-Type") message.Headers.Add(name, value);
                 message.Content.Headers.ContentType = new("application/json");
-                using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead,
-                    deadline.Token).ConfigureAwait(false);
+                using var response = await client.SendAsync(message, deadline.Token).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
                 {
                     var detail = await response.Content.ReadAsStringAsync(deadline.Token).ConfigureAwait(false);
@@ -126,22 +125,26 @@ public sealed partial class Detector
                     throw new InvalidDataException($"HTTP {(int)response.StatusCode}: {First(detail, response.ReasonPhrase)}");
                 }
                 using var stream = await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false);
+                string text;
                 if (string.Equals(response.Content.Headers.ContentType?.MediaType, "text/event-stream", StringComparison.OrdinalIgnoreCase))
+                {
                     await ReadEvents(stream, deadline).ConfigureAwait(false);
+                    text = sample.RawText;
+                }
                 else
                 {
                     var body = await JsonNode.ParseAsync(stream, cancellationToken: deadline.Token).ConfigureAwait(false);
                     deadline.CancelAfter(Timeout.Infinite);
                     sample = sample with { FirstByteMs = clock.ElapsedMilliseconds };
-                    ReadJson(body as JsonObject ?? new());
+                    text = ReadJson(body as JsonObject ?? new());
                 }
                 deadline.Token.ThrowIfCancellationRequested();
                 if (!truncated)
                 {
                     CheckFinish();
-                    Accept(sample.RawText, true);
+                    Accept(text, true);
                 }
-                int minimum = Math.Max(80, (int)Math.Ceiling(challenge.ExpectedCount * .55));
+                int minimum = MinimumNumbers(challenge.ExpectedCount);
                 if (sample.Count < minimum)
                     throw new InvalidDataException($"Too few valid numbers: {sample.Count}; need at least {minimum}.");
                 sample = sample with { State = truncated ? "truncated" : "complete" };
@@ -250,36 +253,29 @@ public sealed partial class Detector
                 .Where(p => p["thought"]?.GetValueKind() != JsonValueKind.True).Select(p => Text(p, "text")));
         }
 
-        private void ReadJson(JsonObject data)
+        private string ReadJson(JsonObject data)
         {
             CheckResponse(data);
-            string text;
             switch (config.Api)
             {
                 case "responses":
                     finish = Text(data, "status");
                     terminal = finish == "completed";
-                    text = ResponseText(Items(data["output"]));
-                    break;
+                    return ResponseText(Items(data["output"]));
                 case "messages":
                     finish = Text(data, "stop_reason");
                     terminal = true;
-                    text = string.Concat(Items(data["content"]).Where(p => Text(p, "type") == "text").Select(p => Text(p, "text")));
-                    break;
+                    return string.Concat(Items(data["content"]).Where(p => Text(p, "type") == "text").Select(p => Text(p, "text")));
                 case "gemini":
-                    text = GeminiText(data);
-                    break;
+                    return GeminiText(data);
                 default:
                     var choice = Items(data["choices"]).FirstOrDefault();
                     var message = choice?["message"] as JsonObject;
                     if (Truthy(message?["refusal"])) throw new InvalidDataException(Refused);
                     finish = Text(choice, "finish_reason");
                     terminal = true;
-                    text = Text(message, "content") ?? "";
-                    break;
+                    return Text(message, "content") ?? "";
             }
-            CheckFinish();
-            Accept(text, true);
         }
 
         private async Task ReadEvents(Stream stream, CancellationTokenSource deadline)

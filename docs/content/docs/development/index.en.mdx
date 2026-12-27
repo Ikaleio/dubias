@@ -33,7 +33,7 @@ To run the other parts:
 | `web/` | Detection page and library pages |
 | `cli/` | Command-line tool, including sampling, enrollment and retraining |
 | `shared/` | Code used by the website, the command line and the SDK |
-| `sdk/` | The SDK in four languages |
+| `sdk/` | SDKs and their shared fixtures |
 | `worker/` | Relay proxy |
 | `api/` | Extra limits and rate limits of this site's proxy |
 | `docs/` | The docs you are reading |
@@ -61,9 +61,9 @@ A change in `shared/` affects the website, the command line and the TypeScript S
 | Model lists | `model-list.ts` |
 | Reference data format and the statistics built at enrollment | `reference.ts`, `builder.ts` |
 
-The Rust, Go and Python SDKs have their own implementations of ranking and requests. If you change how numbers are read, how replies are ranked or what is requested, make the same change in all three. Then use `sdk:check`, described below, to compare the results.
+If you change number parsing, ranking or request construction, check the Rust, Go, Python and C# implementations too. Then use `sdk:check`, described below, to compare the results.
 
-After changing `rerank-kernel.rs`, run `bun sdk/scripts/build-rerank.ts` to regenerate `rerank-wasm.ts`. It needs Rust with the `wasm32-unknown-unknown` target.
+After changing `rerank-kernel.rs`, run `bun sdk/scripts/build-rerank.ts` to regenerate `shared/rerank-wasm.ts` and `sdk/dotnet/rerank.wasm`. It needs Rust with the `wasm32-unknown-unknown` target.
 
 ## Before you commit
 
@@ -79,7 +79,7 @@ Then add the checks for what you changed:
 | You changed | Also run |
 | --- | --- |
 | Ranking code | `bun run holdout:evaluate`, then read `holdout/report/latest.md` to see whether accuracy dropped |
-| An SDK, or shared code for prompts, reading numbers, ranking or requests | `bun run sdk:generate`, then `bun run sdk:check`. This needs Rust, Go and uv |
+| An SDK, or shared code for prompts, reading numbers, ranking or requests | `bun run sdk:generate`, then `bun run sdk:check`. This needs Rust, Go, uv and the .NET 10 SDK |
 | Reference data in `data/` | The same two commands |
 
 None of these commands calls a model API. `holdout:collect` does, and your API bills you for it. Use it only to collect new evaluation replies.
@@ -96,7 +96,7 @@ These steps need maintainer access to the repository.
 | --- | --- |
 | Command line, `lmfpd` | Published when a change lands on `main`. The version comes from the time |
 | SDK data package, `lmfpd-data` | Published when reference data lands on `main`, and skipped if the content is the same |
-| SDKs in four languages | Push a tag that starts with `sdk/v` |
+| TypeScript, Rust, Go and Python SDKs | Push a tag that starts with `sdk/v` |
 | Website | `bun run build`, then `bun run deploy:pages` |
 | This site's proxy | `bun run deploy:proxy` |
 

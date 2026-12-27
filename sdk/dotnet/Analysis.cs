@@ -35,6 +35,8 @@ public sealed partial class Detector
         return (current.Count > best.Count ? current : best).ToArray();
     }
 
+    private static int MinimumNumbers(int expected) => Math.Max(80, (int)Math.Ceiling(expected * .55));
+
     private Sequence Shape(int[][] samples)
     {
         var shapes = samples.Select(x =>
@@ -44,7 +46,8 @@ public sealed partial class Detector
             var indices = Enumerable.Range(1, x.Length - 1);
             double correlation = variance == 0 ? 1 : indices.Average(i => (x[i] - mean) * (x[i - 1] - mean)) / variance;
             double Close(int d) => Enumerable.Range(d, x.Length - d).Count(i => Math.Abs(x[i] - x[i - d]) <= 20);
-            return (correlation, steps: Close(1) / (x.Length - 1), pairs: (Close(1) + Close(2) + Close(3)) / (3 * x.Length - 6));
+            double adjacent = Close(1);
+            return (correlation, steps: adjacent / (x.Length - 1), pairs: (adjacent + Close(2) + Close(3)) / (3 * x.Length - 6));
         }).ToArray();
         double a = Median(shapes.Select(s => s.correlation)), b = Median(shapes.Select(s => s.steps));
         return new(a, b, a <= -.23 || b <= .05 || Median(shapes.Select(s => s.pairs)) <= (data.Rerank == null ? .07 : .08));
@@ -59,23 +62,22 @@ public sealed partial class Detector
         var diagnostics = outputs.Select((o, i) =>
         {
             var parsed = ParseNumbers(o.Text);
-            int minimum = Math.Max(80, (int)Math.Ceiling(o.ExpectedCount * .55));
+            int minimum = MinimumNumbers(o.ExpectedCount);
             // The CLI discards short replies and truncates overlong ones before computing diagnostics.
             if (parsed.Length < minimum) return new Diagnostic(i, 0, minimum, false, 0);
-            bool trim = !strict && parsed.Length > o.ExpectedCount;
-            if (trim) parsed = parsed[..o.ExpectedCount];
-            int outside = trim ? 0 : Regex.Matches(o.Text, "-?[0-9]+")
+            int count = strict ? parsed.Length : Math.Min(parsed.Length, o.ExpectedCount);
+            int outside = count < parsed.Length ? 0 : Regex.Matches(o.Text, "-?[0-9]+")
                 .Count(m => !int.TryParse(m.ValueSpan, out int n) || n is < 1 or > 355);
-            if (parsed.Length >= minimum) samples.Add(parsed.Take(o.ExpectedCount).ToArray());
-            return new Diagnostic(i, parsed.Length, minimum, parsed.Length >= minimum, outside);
+            if (count >= minimum) samples.Add(parsed.Length > o.ExpectedCount ? parsed[..o.ExpectedCount] : parsed);
+            return new Diagnostic(i, count, minimum, count >= minimum, outside);
         }).ToArray();
         var accepted = samples.ToArray();
         int used = accepted.Length;
         var sequence = used == 0 ? null : Shape(accepted);
         var scored = used == 3;
-        var calibrated = scored ? calibration : null;
         var decision = used == 0 || strict && !scored ? "unscorable" :
             sequence?.ModelLike != true ? "not_model" : scored ? "scored" : "partial";
+        var calibrated = decision == "scored" ? calibration : null;
         Evidence evidence = decision switch
         {
             "unscorable" => new("Not enough valid samples",
@@ -91,7 +93,6 @@ public sealed partial class Detector
         };
         Candidate[] ranking = decision is "partial" or "scored" ? Ranking(accepted) : [];
         var first = ranking.FirstOrDefault();
-        if (first == null) calibrated = null;
         string fallback = decision == "unscorable" ? "Not scored" : "Not a model reply";
         return new(decision, first?.Model ?? "", first?.DisplayName ?? fallback, first?.Family ?? "",
             first?.FamilyName ?? "", ranking, first?.Score, first?.Probability,

@@ -73,6 +73,20 @@ foreach (var item in requests)
     Compare($"requests.json:{item["name"]}", item["expected"], JsonSerializer.SerializeToNode(result, json));
 }
 
+// The shared fixtures omit these TypeScript and C# provider rules.
+var zen = new DetectConfig("https://opencode.ai/zen/v1", "test-key", "test-model");
+var headers = Detector.BuildRequest(zen, "demo").Headers;
+if (!headers.TryGetValue("x-opencode-session", out var session) ||
+    !session.StartsWith("ses_", StringComparison.Ordinal) || !Guid.TryParse(session[4..], out _))
+{
+    Console.Error.WriteLine("FAIL OpenCode session header");
+    failures++;
+}
+var pangu = new DetectConfig("https://example.invalid", "test-key", "OpenPangu-test", "chat_completions", Effort: "none");
+var body = JsonSerializer.SerializeToNode(Detector.BuildRequest(pangu, "demo").Body)!;
+Compare("OpenPangu thinking", false, body["chat_template_kwargs"]?["thinking"]);
+Compare("OpenPangu reasoning_effort", false, body.AsObject().ContainsKey("reasoning_effort"));
+
 var streams = Fixture("streams.json")["cases"]!.AsArray();
 foreach (var item in streams)
 {
