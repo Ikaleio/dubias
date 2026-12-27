@@ -1,5 +1,12 @@
 [
   {
+    "name": "hy4.1-flash-openrouter-tencent-fp8-high-20261227",
+    "date": "2026-12-27",
+    "bytes": 1144805,
+    "sha256": "b203035a3472d4e1467b9483a33e0d2a40e65d6381dde13b5c48fd818a069d3a",
+    "url": "https://github.com/Ikaleio/dubias-collections/releases/download/hy4.1-flash-openrouter-tencent-fp8-high-20261227/hy4.1-flash-openrouter-tencent-fp8-high-20261227.tar.zst"
+  },
+  {
     "name": "holdout-hy4.1-flash",
     "date": "2026-12-27",
     "bytes": 278682,

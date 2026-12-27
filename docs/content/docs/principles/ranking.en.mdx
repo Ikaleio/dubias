@@ -3,7 +3,7 @@ title: How the ranking and confidence are calculated
 description: The formulas, parameters and source files for every step from three replies to a ranking and a confidence value.
 ---
 
-A test runs five steps in order. It reads the numbers from the replies, checks that they look like a language model wrote them, scores every model, reranks the top four, and turns the scores into confidence. This page gives the formulas and parameters in that order. The values come from the detector trained on December 27, 2026, whose reference library has 4,321 replies from 90 models.
+A test runs five steps in order. It reads the numbers from the replies, checks that they look like a language model wrote them, scores every model, reranks the top four, and turns the scores into confidence. This page gives the formulas and parameters in that order. The values come from the detector trained on December 27, 2026, whose reference library has 4,357 replies from 90 models.
 
 To check the steps against real data, save a report with `--output report.json` when you run a test, then recalculate it offline:
 
@@ -133,10 +133,10 @@ Code: [`sdk/rust/src/rerank/`](https://github.com/Ikaleio/dubias/tree/main/sdk/r
 Scores only tell you which model is ahead. This step turns them into confidence values that add up to 100%:
 
 $$
-p_k=\frac{\exp(\tau S'_k)}{\sum_j\exp(\tau S'_j)},\qquad \tau=4.304
+p_k=\frac{\exp(\tau S'_k)}{\sum_j\exp(\tau S'_j)},\qquad \tau=4.319
 $$
 
-$\tau$ sets how large a lead has to be to count as certain. The method is [temperature scaling](https://arxiv.org/abs/1706.04599). The 36 reference prompts fall into 12 conditions of 3 prompts each. Training leaves out one condition at a time, fits on the rest, and scores the prompts that were left out. This gives 1,417 sets of scores that took no part in training, and $\tau$ is the value with the lowest multiclass log loss on them.
+$\tau$ sets how large a lead has to be to count as certain. The method is [temperature scaling](https://arxiv.org/abs/1706.04599). The 36 reference prompts fall into 12 conditions of 3 prompts each. Training leaves out one condition at a time, fits on the rest, and scores the prompts that were left out. This gives 1,429 sets of scores that took no part in training, and $\tau$ is the value with the lowest multiclass log loss on them.
 
 Retraining also holds out a second, nested condition as an acceptance check, which makes 78 fits in total. The log loss must beat always reporting the average accuracy, and the AUC must be above 0.75. Otherwise retraining fails with an error and leaves the existing detector file alone.
 
@@ -150,11 +150,11 @@ The fixed evaluation uses 6 other prompts in two sets of three, and its replies 
 
 | Metric | 180 complete sets |
 | --- | --- |
-| Top name correct | 168 sets, 93.3% |
-| Correct model in the top three | 97.8% |
+| Top name correct | 169 sets, 93.9% |
+| Correct model in the top three | 98.3% |
 | Model family correct | 97.8% |
-| Binary log loss of the top confidence | 0.1533 |
-| Brier score of the top confidence | 0.0482 |
-| ECE of the top confidence | 0.0529 |
+| Binary log loss of the top confidence | 0.1556 |
+| Brier score of the top confidence | 0.0488 |
+| ECE of the top confidence | 0.0474 |
 
 The [evaluation report](https://github.com/Ikaleio/dubias/blob/main/holdout/report/latest.md) lists every set (in Chinese). After you change scoring code, run `bun run holdout:evaluate`. It rebuilds the report and lists the sets whose top name changed. The algorithm was tuned with these scores in view, so the set is good for catching regressions. For an independent accuracy figure, collect new replies.
