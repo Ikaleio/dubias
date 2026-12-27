@@ -1,5 +1,19 @@
 [
   {
+    "name": "holdout-hy4.1-flash",
+    "date": "2026-12-27",
+    "bytes": 278682,
+    "sha256": "c5b075ee70d22b2bf875fab339e6957916de1b2ae443d100e686d1aa34ec10c0",
+    "url": "https://github.com/Ikaleio/dubias-collections/releases/download/hy4.1-flash-openrouter-tencent-fp8-none-20261227/holdout-hy4.1-flash.tar.zst"
+  },
+  {
+    "name": "hy4.1-flash-openrouter-tencent-fp8-none-20261227",
+    "date": "2026-12-27",
+    "bytes": 154459,
+    "sha256": "359f561230d83afe61000d001145bab44b0e2d0f768123397566e5efbcfb3ada",
+    "url": "https://github.com/Ikaleio/dubias-collections/releases/download/hy4.1-flash-openrouter-tencent-fp8-none-20261227/hy4.1-flash-openrouter-tencent-fp8-none-20261227.tar.zst"
+  },
+  {
     "name": "kimi-k3.2-flash-kimi-code-subscription-max-20261222",
     "date": "2026-12-22",
     "bytes": 235514,
