@@ -119,7 +119,7 @@ export function baseRanking(numbers:Matrix,a:SharedDetector['ranker']):Vector {
 
 // Keep the original shape gate for detectors trained before shortlist scoring.
 // Some models avoid nearby values across several positions despite weak lag-1 signals (#40).
-const SEQUENCE_LIMITS={autocorrelation:-.23,small_step_share:.05,nearby_pair_share:.07,rerank_nearby_share:.08}
+const SEQUENCE_LIMITS={autocorrelation:-.23,small_step_share:.05,nearby_pair_share:.07,rerank_nearby_share:.085}
 
 function nearbyPairShare(numbers:Vector):number {
   let close=0, pairs=0

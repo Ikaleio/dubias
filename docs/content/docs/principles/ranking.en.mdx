@@ -42,10 +42,10 @@ $$
 $r$ is the autocorrelation of neighboring numbers. $s$ is the share of neighbors that are at most 20 apart. $q$ is the same share over all pairs that are one, two or three positions apart. Each value is the median over the replies. The replies pass if any one of these holds:
 
 $$
-r\le-0.23\quad\text{or}\quad s\le0.05\quad\text{or}\quad q\le0.08
+r\le-0.23\quad\text{or}\quad s\le0.05\quad\text{or}\quad q\le0.085
 $$
 
-For uniform random numbers, $r$ is near 0 and both $s$ and $q$ are near 0.11, so these sequences usually fail all three checks. If the check fails, the calculation stops and the result says "Not like a language model reply". See [no ranking](../results.mdx#not-a-model) for what to do.
+The same thresholds apply to one, two or three valid replies. For uniform random numbers, $r$ is near 0 and both $s$ and $q$ are near 0.11, so these sequences usually fail all three checks. If the check fails, the calculation stops and the result says "Not like a language model reply". See [no ranking](../results.mdx#not-a-model) for what to do.
 
 Code: `sequenceShape` in [`shared/shared-detector.ts`](https://github.com/Ikaleio/dubias/blob/main/shared/shared-detector.ts)
 

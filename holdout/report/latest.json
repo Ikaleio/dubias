@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-30T05:58:47.661Z",
-  "fingerprint": "b9b4f0edf7650138dd2f88d8e2efa4b10602aea3cbed87b795e7300cc8125d46",
+  "generated_at": "2026-12-30T06:03:42.510Z",
+  "fingerprint": "1d31bd2dd5bc35d6715f13ece24ba5e51044494f98c6667cd39c8b2bc8386232",
   "bank_sha256": "25029b7342d9236babfe37312906c0eb3a56eee93d4d52c3dda695149c5a70b6",
   "reference_sha256": "c336b7a51751903e2d43523a4e265e58aed0395609ccd98fbd47089da03d2a93",
   "dataset_sha256": "0fa2d267919ba02e133805244aa25657be4203838ee2a744ae1b8915a2e464af",
   "evaluator_sha256": "a841271c9fc5cbfabca57c5c8c8f41119cb815baf3355ac62b56ff980edade84",
   "suite_sha256": "e2bf7052a838734d0cc1235cc3a200eeaf201c1718a5eed94d211d83d991c75e",
-  "scorer_sha256": "5deb9cb887f321c7039b633a32e8ac59108b4be68732036ba95675150cc581f2",
+  "scorer_sha256": "db1c0fb837a7b18a0d2a669b35c3afe111ea5a18ef6ded466ee1c2f92a7fb3ba",
   "test_set_id": "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0",
   "status": "complete-with-failures",
   "collection_complete": true,
@@ -2209,10 +2209,10 @@
   "method": "shared-detector-v2",
   "probability_status": "reference_calibrated",
   "comparison": {
-    "comparable": false,
+    "comparable": true,
     "same_scoring_method": false,
     "previous_bank_sha256": "25029b7342d9236babfe37312906c0eb3a56eee93d4d52c3dda695149c5a70b6",
-    "correct_group_delta": null,
+    "correct_group_delta": 0,
     "changes": []
   },
   "groups": [

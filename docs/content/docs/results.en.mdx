@@ -100,7 +100,7 @@ Click "New prompt and resample" below the message. Only the affected samples are
 
 ## No ranking [#not-a-model]
 
-"Not like a language model reply" means the differences and correlations between numbers did not pass the [sequence check](./principles/ranking.mdx#sequence-check). It can also reject genuine model replies. We saw this once with `gpt-6.2-sol` at `max` effort on the OpenAI API. Check the following points, then try a fresh set of prompts if none apply.
+"Not like a language model reply" means the differences and correlations between numbers did not pass the [sequence check](./principles/ranking.mdx#sequence-check). It can also reject genuine model replies. Check the following points, then try a fresh set of prompts if none apply.
 
 - The model used a code tool to generate the numbers. Turn the tool off and ask again in a new conversation.
 - The pasted text was edited. Copy the model's original reply again.

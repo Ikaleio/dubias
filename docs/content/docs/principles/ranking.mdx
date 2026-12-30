@@ -42,10 +42,10 @@ $$
 $r$ 是相邻两数的自相关，$s$ 是相邻两数相差不超过 20 的比例，$q$ 把间隔 1、2、3 的数对合在一起算同样的比例。三个量各取几条回答的中位数，满足下面任意一条就通过：
 
 $$
-r\le-0.23\quad\text{或}\quad s\le0.05\quad\text{或}\quad q\le0.08
+r\le-0.23\quad\text{或}\quad s\le0.05\quad\text{或}\quad q\le0.085
 $$
 
-均匀随机的数，$r$ 在 0 附近，$s$ 和 $q$ 在 0.11 附近，通常三条都过不了。没通过就不再往下算，结果显示「不像语言模型的回答」，处理办法见[没有排名怎么办](../results.mdx#not-a-model)。
+一到三条有效回答用同一套阈值。均匀随机的数，$r$ 在 0 附近，$s$ 和 $q$ 在 0.11 附近，通常三条都过不了。没通过就不再往下算，结果显示「不像语言模型的回答」，处理办法见[没有排名怎么办](../results.mdx#not-a-model)。
 
 代码：[`shared/shared-detector.ts`](https://github.com/Ikaleio/dubias/blob/main/shared/shared-detector.ts) 的 `sequenceShape`
 

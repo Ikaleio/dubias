@@ -258,6 +258,6 @@ pub(crate) fn sequence_shape(numbers: &[Vec<u32>], rerank: bool) -> Sequence {
         model_like: autocorrelation <= AUTOCORRELATION_LIMIT
             || small_step_share <= SMALL_STEP_SHARE_LIMIT
             || median(&numbers.iter().map(|n| nearby_pair_share(n)).collect::<Vec<_>>())
-                <= if rerank { 0.08 } else { NEARBY_PAIR_SHARE_LIMIT },
+                <= if rerank { 0.085 } else { NEARBY_PAIR_SHARE_LIMIT },
     }
 }

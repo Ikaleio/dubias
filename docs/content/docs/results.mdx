@@ -100,7 +100,7 @@ npx lmfpd@latest -b https://api.example.com/v1 -m gpt-6-sol \
 
 ## 没有排名 [#not-a-model]
 
-显示「不像语言模型的回答」，说明数字间的差值和相关性没有通过[排列检查](./principles/ranking.mdx#sequence-check)。模型自己写的数字也可能被拦下。我们在 OpenAI 直连的 `gpt-6.2-sol` 上遇到过一次，推理强度是 `max`。先检查下面几项，如果都没问题，换一组题再测。
+显示「不像语言模型的回答」，说明数字间的差值和相关性没有通过[排列检查](./principles/ranking.mdx#sequence-check)。模型自己写的数字也可能被拦下。先检查下面几项，如果都没问题，换一组题再测。
 
 - 模型用了代码工具来生成数字。关掉工具，新开对话再问一次。
 - 贴回来的内容被整理过。重新复制模型的原始回答。

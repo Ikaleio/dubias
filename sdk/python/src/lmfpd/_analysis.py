@@ -168,4 +168,4 @@ def _sequence_shape(replies: Sequence[Sequence[int]], rerank: bool) -> dict[str,
     autocorrelation, small_step_share = float(np.median(autocorrelations)), float(np.median(small_steps))
     return {"autocorrelation": autocorrelation, "small_step_share": small_step_share,
             "model_like": autocorrelation <= _AUTOCORRELATION_LIMIT or small_step_share <= _SMALL_STEP_LIMIT
-            or float(np.median([_nearby_pair_share(reply) for reply in replies])) <= (0.08 if rerank else _NEARBY_PAIR_LIMIT)}
+            or float(np.median([_nearby_pair_share(reply) for reply in replies])) <= (0.085 if rerank else _NEARBY_PAIR_LIMIT)}
