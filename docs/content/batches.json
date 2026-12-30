@@ -1,5 +1,12 @@
 [
   {
+    "name": "gpt-6.2-sol-openai-direct-low-20261230",
+    "date": "2026-12-30",
+    "bytes": 1236663,
+    "sha256": "d6cb2e0fc2c666adae8747fa447b94ed14be7593761a2b01c63984dc4869a8eb",
+    "url": "https://github.com/Ikaleio/dubias-collections/releases/download/gpt-6.2-sol-openai-direct-low-20261230/gpt-6.2-sol-openai-direct-low-20261230.tar.zst"
+  },
+  {
     "name": "hy4.1-flash-openrouter-tencent-fp8-high-20261227",
     "date": "2026-12-27",
     "bytes": 1144805,
