@@ -22,7 +22,7 @@ Confidence needs three valid replies. With one or two, the result shows "Unavail
 
 ### How accurate 75% is
 
-We tested the reference library of December 27, 2026 with replies from known sources, in 180 groups of three. In 168 groups the confidence was 75% or higher. Of those, 160 were right and 8 were wrong.
+We tested the reference library of December 30, 2026 with replies from known sources, in 180 groups of three. In 169 groups the confidence was 75% or higher. Of those, 161 were right and 8 were wrong.
 
 Five of the 8 mistakes confused two similar versions from the same vendor. The other three named a different vendor's model. In one case, `gpt-5.4` was identified as `kimi-k3.2-flash` with 89% confidence. All three of those models were identified correctly with another set of prompts. So if you see an unexpected name, test again with new prompts, and contact the seller only if the same name keeps coming up.
 
@@ -100,7 +100,7 @@ Click "New prompt and resample" below the message. Only the affected samples are
 
 ## No ranking [#not-a-model]
 
-"Not like a language model reply" means the numbers rise and fall differently from what models write by instinct. They look more like random numbers from a program, or numbers that were sorted or shuffled. The usual causes are:
+"Not like a language model reply" means the differences and correlations between numbers did not pass the [sequence check](./principles/ranking.mdx#sequence-check). It can also reject genuine model replies. We saw this once with `gpt-6.2-sol` at `max` effort on the OpenAI API. Check the following points, then try a fresh set of prompts if none apply.
 
 - The model used a code tool to generate the numbers. Turn the tool off and ask again in a new conversation.
 - The pasted text was edited. Copy the model's original reply again.

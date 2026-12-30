@@ -949,18 +949,29 @@
     },
     {
       "label": "gpt-6.2-sol",
-      "api_model": "openai/gpt-6.2-sol",
-      "canonical_slug": "openai/gpt-6.2-sol-20261117",
+      "api_model": "gpt-6.2-sol",
+      "canonical_slug": "gpt-6.2-sol",
       "family": "gpt",
       "format": "responses",
-      "provider_override": {
-        "only": [
-          "openai"
-        ],
-        "allow_fallbacks": false
-      },
       "reasoning_override": {
         "effort": "low"
+      },
+      "trust_basis": "attested-github-actions",
+      "source_kind": "original-channel",
+      "endpoint": "https://api.openai.com/v1/responses",
+      "source_channel": "openai/direct",
+      "previous_source": {
+        "api_model": "openai/gpt-6.2-sol",
+        "canonical_slug": "openai/gpt-6.2-sol-20261117",
+        "provider_override": {
+          "only": [
+            "openai"
+          ],
+          "allow_fallbacks": false
+        },
+        "reasoning_override": {
+          "effort": "low"
+        }
       }
     },
     {
@@ -2845,12 +2856,12 @@
     "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gemini-4-hydrogen:group-2:probe-1-6cffe4b1-9f46-4d64-a3ea-d35d02590505": 1,
     "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gemini-4-hydrogen:group-2:probe-2-28f96546-1bac-4327-9358-b23901a96989": 1,
     "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gemini-4-hydrogen:group-2:probe-3-fd881081-08ca-4819-9c0d-e9e0eb8c010d": 1,
-    "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gpt-6.2-sol:group-1:probe-1-8b7d432f-c944-4ded-b62a-2dfe0c58f4ce": 2,
-    "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gpt-6.2-sol:group-1:probe-2-190ab572-1dc2-438a-a004-89d59897c283": 2,
-    "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gpt-6.2-sol:group-1:probe-3-b2f9e1d5-adac-4be4-ac79-68dcee05211b": 2,
-    "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gpt-6.2-sol:group-2:probe-1-6cffe4b1-9f46-4d64-a3ea-d35d02590505": 2,
-    "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gpt-6.2-sol:group-2:probe-2-28f96546-1bac-4327-9358-b23901a96989": 2,
-    "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gpt-6.2-sol:group-2:probe-3-fd881081-08ca-4819-9c0d-e9e0eb8c010d": 2,
+    "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gpt-6.2-sol:group-1:probe-1-8b7d432f-c944-4ded-b62a-2dfe0c58f4ce": 3,
+    "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gpt-6.2-sol:group-1:probe-2-190ab572-1dc2-438a-a004-89d59897c283": 3,
+    "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gpt-6.2-sol:group-1:probe-3-b2f9e1d5-adac-4be4-ac79-68dcee05211b": 3,
+    "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gpt-6.2-sol:group-2:probe-1-6cffe4b1-9f46-4d64-a3ea-d35d02590505": 3,
+    "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gpt-6.2-sol:group-2:probe-2-28f96546-1bac-4327-9358-b23901a96989": 3,
+    "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gpt-6.2-sol:group-2:probe-3-fd881081-08ca-4819-9c0d-e9e0eb8c010d": 3,
     "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gpt-6.2-astra:group-1:probe-1-8b7d432f-c944-4ded-b62a-2dfe0c58f4ce": 2,
     "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gpt-6.2-astra:group-1:probe-2-190ab572-1dc2-438a-a004-89d59897c283": 2,
     "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0:gpt-6.2-astra:group-1:probe-3-b2f9e1d5-adac-4be4-ac79-68dcee05211b": 2,
