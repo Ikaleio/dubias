@@ -100,9 +100,12 @@ sha256sum minimax-m4-openrouter-minimax-low-20261204.tar.zst
 Get-FileHash minimax-m4-openrouter-minimax-low-20261204.tar.zst
 ```
 
-If the value matches the one in the list, the file is complete and unchanged. If it does not, download it again. Archives whose names start with `holdout-` are the original records of the fixed evaluation. The others are reference batches.
+The digest should match the one in the list. If it differs, download the archive again. To check the workflow and run ID of a signed archive, see [Review contributed samples](../cli/attested-review.mdx#verify).
 
-Unpack an archive with `tar --zstd -xf FILE`. Reference batches appear under `data/collections/`. If the command reports that `zstd` is missing, install it first, for example with `brew install zstd` on macOS.
+Run `tar --zstd -xf FILE` in a separate empty directory for each archive. Signed archives all use the same `attested/` directory. If `zstd` is missing, install it first, for example with `brew install zstd` on macOS.
+
+- In signed archives, resolve `evidence_path` from `attested/reference/`. Evaluation answers are in `attested/holdout/<effort>/`. Check `attested/run.json` for the actual efforts.
+- Older reference archives unpack under `data/collections/`. Separate files starting with `holdout-` contain the fixed evaluation records.
 
 <Batches />
 

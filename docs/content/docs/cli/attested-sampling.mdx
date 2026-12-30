@@ -5,13 +5,13 @@ description: 用你的模型账号，在 GitHub 上跑一次采样，让 Dubias 
 
 如果你有某个模型的官方 API 账号，而[样本库](https://lm.ikale.io/#/library)里还没有它，你可以帮忙采一份样本。不需要会写代码，也不用在电脑上装东西：复制一个 GitHub 仓库，填好 Key，点一下运行，等它跑完再把链接交给我们。
 
-只有这样采的样本才能进官方库。在自己电脑上采的，或者从中转接口采的，都不收。
+贡献的样本必须由指定的 GitHub Actions 工作流采集并签名。可用平台见[平台列表](#platforms)，包括固定供应商的 OpenRouter 路线。不能自填中转地址或提交本地采样包。
 
 ## 开始前先确认两件事
 
 ### 要花多少钱
 
-费用从你自己的账号里扣。大多数模型一次发 43 个请求：1 个用来试连接，36 个是参考题，6 个是检验题。GPT 会再用最高推理强度多做 6 题，一共 49 个。答得不合格的题会重试，每题最多试 5 次。
+费用从你的账号里扣。不算重试，基础采样需要 43 个请求，含 1 次预检、36 道参考题和 6 道检验题。GPT 默认再用对照档做同样的 6 道检验题，共 49 个请求。没有对照档时仍是 43 个。首次运行每题最多尝试 5 次，有些错误会提前停止。
 
 36 道参考题加起来，输入大约是 2.5 万到 4.2 万 token，输出和模型的思考量有关：以往采 `gpt-6.3-astra` 用了 2.9 万，采 `deepseek-v4.1-flash` 用了 18.8 万。
 
@@ -23,7 +23,7 @@ GPT 多做的那 6 题，每条回答最多可以输出 6.4 万 token。不想�
 账号是公司或别人的，要先得到同意。还在保密期的预览模型不要采。
 </Callout>
 
-采样仓库必须是公开的，运行日志和样本包谁都能下载，被收录后还会长期公开。里面有：
+采样仓库必须公开。运行日志是公开的，登录 GitHub 后可以[下载样本包](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)。样本被收录后还会长期公开。里面有：
 
 - 每道题的请求和回答全文、时间、token 用量和回答编号；
 - 平台名、模型名，以及 Azure 的部署名；
@@ -31,7 +31,7 @@ GPT 多做的那 6 题，每条回答最多可以输出 6.4 万 token。不想�
 
 Key、登录凭证、Google Cloud 的项目 ID 和 Azure 的资源名不会出现在样本包里。
 
-## 选一个平台
+## 选一个平台 [#platforms]
 
 | `platform` 填什么 | 能采哪些模型 | 模型名示例 | 怎么登录 |
 | --- | --- | --- | --- |
@@ -70,9 +70,11 @@ OpenRouter 上可以采模型名以这些前缀开头的模型：`openai`、`ant
 </Step>
 <Step>
 
-### 填 Key
+### 配置登录方式
 
-在模型平台的后台新建一个专门用来采样的 Key，能设额度的话设一个上限。
+用 GitHub 登录时，按[免 Key 步骤](#github-sign-in)配置后直接去下一步。Google Cloud 只能这样登录。
+
+用 API Key 时，在模型平台新建一个专门用来采样的 Key，能设额度的话设一个上限。
 
 回到你刚建的仓库，依次点「Settings」、「Secrets and variables」、「Actions」，再点「New repository secret」。「Name」填 `PROVIDER_KEY`，「Secret」填你的 Key。
 
@@ -93,8 +95,8 @@ Key 只能填在这里，不要写进仓库的文件，也不要填进下一步�
 | `platform` | 上面表格里的平台名。 |
 | `Model ID` | 平台文档里的模型名。OpenRouter 的要带厂商前缀，不要带 `:free` 这样的后缀。 |
 | `Azure deployment name` | 只有 Azure 的部署名和模型名不一样时才填。 |
-| `Reasoning effort` | 一般留空，会用最低的思考档。模型不支持调推理强度时填 `default`。 |
-| `Comparison effort` | 一般留空。采 GPT 时留空会加做最高档；模型不支持 `max` 就填它支持的最高档，不想做就填 `skip`。 |
+| `Reasoning effort` | 直连留空用 `low`。OpenRouter 按目录选最低支持档，查不到档位时用 `default`。不想指定推理强度就填 `default`。 |
+| `Comparison effort` | 留空时，GPT 直连用 `max`，OpenRouter 按目录选最高支持档。其他模型或入库档为 `default` 时，留空不采对照。可手填支持的档位。填 `skip` 或与入库档相同就不采对照。 |
 
 填完点绿色的「Run workflow」。过几秒页面上会出现一条新的运行记录，点进去可以看进度。最长可能要跑两个小时，关掉网页也不影响。
 
@@ -112,9 +114,9 @@ Key 只能填在这里，不要写进仓库的文件，也不要填进下一步�
 </Step>
 <Step>
 
-### 删掉 Key
+### 收回采样权限
 
-提交以后去模型平台的后台删掉这个 Key，再把仓库里的 Secret 也删掉。
+确认不再补采后，撤销专用 Key，并删除仓库里对应的 Secret。如果只为这次采样设置了 GitHub 登录，也要在模型平台解除本次授权。短期令牌到期后，仍有授权的工作流可以再次申请令牌。
 
 </Step>
 </Steps>
@@ -123,7 +125,7 @@ Key 只能填在这里，不要写进仓库的文件，也不要填进下一步�
 
 OpenAI、Claude、Google Cloud 和 Azure 可以直接信任你的 GitHub 仓库，这样就不用创建 Key。你需要有平台的管理员权限。
 
-设好以后，把下面这些值加到仓库的 Secrets 里，名字必须一模一样。不要同时填 `PROVIDER_KEY`，填了就会优先用它。
+设好以后，把下面这些值加到仓库的 Secrets 里，名字必须一模一样。不要同时填 `PROVIDER_KEY`。有这个值时，Google Cloud 会报错，其他平台会优先用 Key。
 
 | 平台 | 要加的 Secret |
 | --- | --- |
@@ -148,8 +150,8 @@ repo:octocat@123456/dubias-sampling@456789:ref:refs/heads/main
 
 1. 打开 [Workload Identity Provider](https://platform.openai.com/settings/organization/security/workload-identity-provider) 设置页，新建一个提供方，类型选「OIDC」。
 2. 「OIDC Issuer URL」填 `https://token.actions.githubusercontent.com`，「Audience」填 `https://api.openai.com/v1`。
-3. 在这个提供方里新建一条服务账号映射。「Key」填 `repository`，「Value」填你的仓库，例如 `octocat/dubias-sampling`。
-4. 「Project」选用来付费的项目，「Service account」新建一个或者选现成的。用「Restricted」时，在「Model capabilities」里给「Responses」开「Write」就够了。
+3. 新建服务账号映射。第一行填 `repository` 和你的仓库名，例如 `octocat/dubias-sampling`。建议再加一行 `workflow_ref`，值填 `octocat/dubias-sampling/.github/workflows/sample.yml@refs/heads/main`，把仓库名换成你自己的。这样只授权 `main` 上的这个工作流。
+4. 「Project」选允许 GitHub 托管机器访问的付费项目。先检查[项目和组织的 IP 白名单](https://developers.openai.com/api/docs/guides/ip-allowlist)，没有单独配置白名单的项目会继承组织的限制。新建或选择服务账号，权限选「Restricted」，在「Model capabilities」里给「Responses」开「Write」。
 5. 把提供方的 ID 存为 `OPENAI_IDENTITY_PROVIDER_ID`。在项目的「Members」里点开服务账号，把「User ID」存为 `OPENAI_SERVICE_ACCOUNT_ID`。
 
 官方说明：[OpenAI 的 GitHub Actions 设置](https://developers.openai.com/api/docs/guides/workload-identity-federation/github-actions)。
@@ -222,10 +224,10 @@ echo "GOOGLE_SERVICE_ACCOUNT=$ACCOUNT"
 
 ### 有些题没答上来
 
-Summary 页面会写 `Some answers are missing.`。点右上角的「Re-run jobs」，选「Re-run failed jobs」，它只会补没答上来的题。
+看到 `Some answers are missing.` 时，先确认这次运行的 Artifacts 里有 `attested-` 开头的包，再选「Re-run jobs」里的「Re-run failed jobs」。工作流会尝试下载并验签上次的包。恢复成功后会重新预检，只补缺题。下载失败可能从头采样，再次计费。
 
 <Callout type="warn" title="不要选 Re-run all jobs">
-它会删掉已经采到的回答，所有题从头再问，等于再付一次钱。
+如果上次的包没能保留，就得重新请求全部题目。
 </Callout>
 
 如果表格的 Errors 一栏是 HTTP 400、403 或 404，重跑也没用，通常是模型不支持你填的推理强度，或者账号没有这个模型的权限。

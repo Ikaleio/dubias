@@ -5,13 +5,13 @@ description: Run one sampling job on GitHub with your own model account so that 
 
 If you have an official API account for a model that is not in the [library](https://lm.ikale.io/#/library) yet, you can collect a set of samples for it. You do not need to write code or install anything. You copy a GitHub repository, enter your key, start the job, and send us the link when it is done.
 
-The official bank accepts only samples collected this way. It does not take samples collected on your own computer or through a reseller.
+Contributions must be collected and signed by the designated GitHub Actions workflow. The [platform list](#platforms) includes OpenRouter routes pinned to specific providers. Custom proxy URLs and locally collected archives are not accepted.
 
 ## Check two things first
 
 ### What it costs
 
-The requests are billed to your own account. Most models take 43 requests: 1 to test the connection, 36 reference questions, and 6 evaluation questions. GPT models answer another 6 questions at their highest reasoning effort, which makes 49. A question with an unusable answer is asked again, up to 5 times.
+The requests are billed to your own account. Before retries, a run makes 43 requests, including one connection check, 36 reference questions and 6 evaluation questions. By default, GPT repeats those 6 evaluation questions at a comparison effort for a total of 49 requests. Without a comparison effort, the total stays at 43. The first run allows up to 5 attempts per question. Some errors stop it earlier.
 
 The 36 reference questions together take about 25,000 to 42,000 input tokens. Output depends on how much the model thinks. Earlier batches used 29,000 tokens for `gpt-6.3-astra` and 188,000 for `deepseek-v4.1-flash`.
 
@@ -23,7 +23,7 @@ Each of the 6 extra GPT answers can use up to 64,000 output tokens. To avoid tha
 If the account belongs to your company or someone else, get their permission. Do not sample preview models that are still confidential.
 </Callout>
 
-The sampling repository has to be public. Anyone can read the job log and download the sample package, and accepted samples stay public for good. They include:
+The sampling repository and job log are public. Anyone signed in to GitHub can [download the sample package](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts). Accepted samples remain public. They include:
 
 - the full text of every request and answer, with times, token usage, and response IDs;
 - the platform, the model name, and the deployment name on Azure;
@@ -31,7 +31,7 @@ The sampling repository has to be public. Anyone can read the job log and downlo
 
 Your key, sign-in tokens, Google Cloud project ID, and Azure resource name are not in the package.
 
-## Choose a platform
+## Choose a platform [#platforms]
 
 | Value of `platform` | Models | Example model ID | Sign in with |
 | --- | --- | --- | --- |
@@ -70,9 +70,11 @@ Sign in to GitHub, open [Ikaleio/dubias-sampling](https://github.com/Ikaleio/dub
 </Step>
 <Step>
 
-### Add your key
+### Set up authentication
 
-In your model platform's console, create a new key just for this job. Give it a spending limit if the platform lets you.
+For GitHub sign-in, [configure access without a key](#github-sign-in), then go to the next step. Google Cloud requires this method.
+
+For API key access, create a new key just for this job in the platform console. Give it a spending limit if the platform lets you.
 
 Go back to your new repository and open "Settings", then "Secrets and variables", then "Actions". Click "New repository secret". Enter `PROVIDER_KEY` as the "Name" and your key as the "Secret".
 
@@ -93,8 +95,8 @@ Open "Actions" at the top of the repository, choose "Sample for Dubias" on the l
 | `platform` | The platform from the table above. |
 | `Model ID` | The model name from the platform's docs. On OpenRouter, include the vendor prefix and leave out suffixes such as `:free`. |
 | `Azure deployment name` | Only for Azure, and only if the deployment name differs from the model name. |
-| `Reasoning effort` | Usually empty, which picks the lowest thinking level. Enter `default` if the model has no effort setting. |
-| `Comparison effort` | Usually empty. For GPT, empty adds the questions at the highest effort. If the model does not support `max`, enter the highest level it has, or `skip` to leave them out. |
+| `Reasoning effort` | Leave blank for `low` on direct connections. OpenRouter uses the lowest supported effort listed in its catalog, or `default` if none is listed. Enter `default` to omit the effort setting. |
+| `Comparison effort` | For GPT, a blank field selects `max` on direct connections or the highest listed effort on OpenRouter. With other models or a reference effort of `default`, a blank field skips comparison. You can specify a supported effort. Entering `skip` or the reference effort skips comparison. |
 
 Click the green "Run workflow" button. A new run appears after a few seconds, and you can open it to follow the progress. It can take up to two hours. You can close the page in the meantime.
 
@@ -112,9 +114,9 @@ GitHub keeps the sample package for only 90 days by default, so submit soon afte
 </Step>
 <Step>
 
-### Delete the key
+### Remove temporary access
 
-After you submit, delete the key in the platform's console and remove the secret from your repository.
+When you no longer need retries, revoke the dedicated key and remove its repository secret. If you set up GitHub sign-in just for this run, remove that authorization on the model platform too. A workflow that still has access can request new tokens after the short-lived token expires.
 
 </Step>
 </Steps>
@@ -123,7 +125,7 @@ After you submit, delete the key in the platform's console and remove the secret
 
 OpenAI, Claude, Google Cloud, and Azure can trust your GitHub repository directly, so you do not have to create a key. You need administrator rights on the platform.
 
-After the setup, add these values to your repository's secrets under exactly these names. Do not add `PROVIDER_KEY` as well, because it would be used instead.
+After setup, add these values to your repository's secrets under exactly these names. Leave `PROVIDER_KEY` unset. Google Cloud rejects it, and the other platforms give it priority over GitHub sign-in.
 
 | Platform | Secrets to add |
 | --- | --- |
@@ -148,8 +150,8 @@ Do not put it together from the repository name yourself. In new repositories th
 
 1. Open the [Workload Identity Provider](https://platform.openai.com/settings/organization/security/workload-identity-provider) settings and create a provider of type "OIDC".
 2. Set "OIDC Issuer URL" to `https://token.actions.githubusercontent.com` and "Audience" to `https://api.openai.com/v1`.
-3. Create a service account mapping in this provider. Set "Key" to `repository` and "Value" to your repository, for example `octocat/dubias-sampling`.
-4. For "Project", choose the project that pays for the requests. For "Service account", create a new one or choose an existing one. With "Restricted" permissions, grant "Write" for "Responses" under "Model capabilities".
+3. Create a service account mapping. Enter `repository` and your repository name, for example `octocat/dubias-sampling`. To limit access to the sampling workflow on `main`, add a second row with `workflow_ref` and `octocat/dubias-sampling/.github/workflows/sample.yml@refs/heads/main`. Replace the repository name with yours.
+4. Choose a billing project that permits GitHub-hosted runners. Check the [project and organization IP allowlists](https://developers.openai.com/api/docs/guides/ip-allowlist) first. Projects without their own active list inherit the organization’s restrictions. Choose or create a service account with "Restricted" permissions and grant "Write" for "Responses" under "Model capabilities".
 5. Save the provider's ID as `OPENAI_IDENTITY_PROVIDER_ID`. Open the service account under "Members" in the project and save its "User ID" as `OPENAI_SERVICE_ACCOUNT_ID`.
 
 Official guide: [OpenAI with GitHub Actions](https://developers.openai.com/api/docs/guides/workload-identity-federation/github-actions).
@@ -222,10 +224,10 @@ Open the run and look at "Annotations" or at the log of the "Collect answers" st
 
 ### Some questions have no answer
 
-The Summary page says `Some answers are missing.` Open "Re-run jobs" in the upper right corner and choose "Re-run failed jobs". It asks only the questions that are still missing.
+If you see `Some answers are missing.`, check that the run has an artifact named `attested-…`. Under "Re-run jobs", choose "Re-run failed jobs". The workflow tries to download and verify the previous package. After restoring it, the job repeats the connection check and asks only the missing questions. A failed download can restart collection and incur the full cost again.
 
 <Callout type="warn" title="Do not choose Re-run all jobs">
-It deletes the answers you already have and asks every question again, so you pay twice.
+If the previous package is lost, the job has to ask every question again.
 </Callout>
 
 If the Errors column shows HTTP 400, 403, or 404, running it again does not help. Usually the model does not support the reasoning effort you entered, or your account has no access to the model.

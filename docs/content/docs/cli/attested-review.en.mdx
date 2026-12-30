@@ -23,14 +23,14 @@ bun cli/attested/verify.ts https://github.com/OWNER/REPO/actions/runs/RUN_ID
 
 It downloads the sample package, checks the signature, and unpacks it into `data/collections/<batch name>/`. If everything is fine you see `Signature OK`, followed by the platform, the model names, the endpoint, the number of answers in each set, any errors along the way, and the commands to run next.
 
-A valid signature means that a version of the sampler from our `main` collected these answers on a GitHub machine, that the requests went to the address on the `Endpoint` line, and that nobody has changed the package since. You do not need to check any of that again. Look at these parts of the output instead:
+`Signature OK` confirms that the original archive passed checks for the signature, designated workflow, GitHub-hosted runner and run ID. The sampler commit is also in the history of your current checkout. Verify on an up-to-date `main`, then check the `Endpoint` and response model. For Azure and Google Cloud, `redacted` replaces the resource name or project ID.
 
 | Look at | What to do |
 | --- | --- |
 | `asked for …, answered as …` | Both names should be the same model. The second may also carry a date. |
 | `Azure reported only the deployment name. The model itself is unconfirmed.` | The contributor chose the deployment name, so it does not confirm the model. Do not enroll the batch. Ask for a new run on another platform. |
 | the `reference (…)` row | It must be `36/36`. A batch with even one missing answer cannot be enrolled. Ask the contributor to use "Re-run failed jobs", then verify again. |
-| the `holdout (…)` row | Usually `6/6`. You can still enroll a batch with missing answers here, and the evaluation report will show the group as incomplete. |
+| `holdout (…)` at the reference effort | For a new model the report marks groups with missing answers as incomplete. Switching an existing model from OpenRouter to a direct source requires accepted answers to all six questions. |
 | the model in the batch name | Check that the version is written as in the bank. Snapshot dates are removed automatically, and `claude-mythos-5-2` becomes `claude-mythos-5.2`. |
 
 If verification fails, the message tells you why:
@@ -38,9 +38,9 @@ If verification fails, the message tells you why:
 | Message | What to do |
 | --- | --- |
 | `gh run download failed: …` | The package may have expired, or the repository was deleted or made private. Ask for a new run. |
-| `gh attestation verify failed: …` | The package was not signed by our workflow, or it was changed later. Reject it. |
+| `gh attestation verify failed: …` | Check the error details for network or permission problems. Do not enroll until verification passes. |
 | `… was signed in another run: …` | The package comes from a different run. Ask for the correct link. |
-| `… which is not in the history of your checkout. Pull main; if it is still missing, reject the batch.` | Update `main` and try again. If the message stays, the sampler was modified. Reject the batch. |
+| `… which is not in the history of your checkout. Pull main; if it is still missing, reject the batch.` | Fetch the full history of `main`, update it and try again. Reject the batch if the commit is still missing. |
 | `… already exists. Move it away to unpack this run.` | This batch was unpacked before. Move the old directory away and verify again. |
 
 ## Enroll and retrain [#enroll]
@@ -54,7 +54,7 @@ bun run enroll "data/collections/$BATCH/reference" --data-dir ./data
 bun run retrain --data-dir ./data
 ```
 
-The first `enroll` only checks the batch and should show `36 new`. During retraining, save the output line that starts with `METRICS`. You need it for the release notes.
+`--dry-run` checks the original requests, replies and duplicates without writing to the bank. A fresh batch should show `36 new`. Running it again on the same enrolled batch should show `0 new` and `36 duplicates skipped`. Review the preview before writing and retraining. Save the `METRICS` line from retraining for the release notes.
 
 ## Evaluate [#evaluate]
 
@@ -80,7 +80,7 @@ bun cli/attested/import-holdout.ts "data/collections/$BATCH" --switch-to-direct
 bun run holdout:evaluate
 ```
 
-GPT batches also contain answers at the highest reasoning effort, in `holdout/<effort>/`. They are only for the comparison across effort levels, so do not enroll them. `AGENTS.md` describes how to do the comparison. Batches of other models usually do not have this set, and the release notes should then say that it was not collected.
+Check `run.json` in the batch. The importer reads evaluation answers only at the reference effort, `effort`. If `high_effort` is present, use the matching replies in `holdout/<comparison effort>/samples.jsonl` for the cross-effort comparison described in `AGENTS.md`. These replies stay out of both the reference bank and the fixed evaluation report. If `high_effort` is absent, mark the comparison as uncollected in the release notes.
 
 ## Publish the evidence [#publish]
 
@@ -101,7 +101,8 @@ COPY="$(mktemp -d)"
 gh release download "$BATCH" -R Ikaleio/dubias-collections --dir "$COPY"
 shasum -a 256 "$COPY/$BATCH.tar.zst"
 gh attestation verify "$COPY/$BATCH.tar.zst" --repo OWNER/REPO \
-  --signer-workflow Ikaleio/dubias/.github/workflows/attested-sampling.yml
+  --signer-workflow Ikaleio/dubias/.github/workflows/attested-sampling.yml \
+  --deny-self-hosted-runners
 ```
 
 If both SHA-256 values match, you can delete the local `data/collections/<batch name>/`.

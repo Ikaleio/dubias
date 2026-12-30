@@ -100,9 +100,12 @@ sha256sum minimax-m4-openrouter-minimax-low-20261204.tar.zst
 Get-FileHash minimax-m4-openrouter-minimax-low-20261204.tar.zst
 ```
 
-算出来的值和列表里的一样，说明文件完整，没有被改过；不一样就重新下载。名字以 `holdout-` 开头的是固定评估的原始记录，其余是参考批次。
+算出的值应当和列表一致，不一样就重新下载。要核对签名包的工作流和运行编号，见[验收贡献的样本](../cli/attested-review.mdx#verify)。
 
-解压用 `tar --zstd -xf 文件名`，参考批次会出现在 `data/collections/` 下面。提示找不到 `zstd` 时先装一个，macOS 上运行 `brew install zstd`。
+每个包在单独的空目录里用 `tar --zstd -xf 文件名` 解压，避免多个签名包写到同一个 `attested/` 目录。提示找不到 `zstd` 时先装一个，macOS 上运行 `brew install zstd`。
+
+- 签名包的参考批次在 `attested/reference/`，从这里按 `evidence_path` 查原始记录。检验题在 `attested/holdout/<档位>/`，实际档位见 `attested/run.json`。
+- 旧格式的参考批次在 `data/collections/` 下，文件名以 `holdout-` 开头的包单独保存固定评估记录。
 
 <Batches />
 

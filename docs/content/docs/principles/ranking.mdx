@@ -5,14 +5,14 @@ description: 从三条回答到排名和置信度，每一步的公式、参数�
 
 一次检测依次做五件事：从回答里读出数字，检查像不像语言模型写的，给所有模型打分，把前四名重排一次，最后把分数换算成置信度。下面按这个顺序写出公式和参数，数值取自 2026 年 12 月 30 日训练的检测器，参考库是 90 个模型的 4,393 条回答。
 
-想对着真实数据核对，先在检测时用 `--output report.json` 存一份报告，再离线重算：
+检测时用 `--output report.json` 保存回答。用 `npx lmfpd@latest --input report.json --json` 可以按最新发布版重算。要复现原结果，需用当时的 CLI 版本和参考库。要核对本地源码，在装好依赖的仓库根目录运行下面的命令。
 
 ```sh
-npx lmfpd@latest --input report.json --json \
+bun run detect --input report.json --json \
   | jq '.rounds[0].analysis | {sequence, calibration, results}'
 ```
 
-`sequence` 是第二步的检查结果，`results` 里有每个模型的分数 `score` 和置信度 `probability`，`calibration.tau` 是最后一步的参数。
+`sequence` 给出相邻自相关 `autocorrelation`、相邻近数比例 `small_step_share` 和检查结论 `model_like`。第三个指标 $q$ 没有单独输出，可按下文公式从原回答重算。通过检查后看 `results` 里的 `score`。三条都有效时才有置信度 `probability` 和校准参数 `calibration.tau`。
 
 ## 读出数字
 
@@ -20,13 +20,13 @@ npx lmfpd@latest --input report.json --json \
 
 先取出文字里所有连续的数字。两个数之间只要夹着字母或汉字，就从那里断成两段；1 到 355 以外的数跳过。然后取最长的一段。
 
-题目要求写 $N$ 个数时，这一段至少要有 $\max(80, \lceil 0.55N \rceil)$ 个，否则这条回答作废。写多了只用前 $N$ 个。每次检测的三道题，$N$ 在 292 到 332 之间，互不相同。
+题目要求写 $N$ 个数时，这一段至少要有 $\max(80, \lceil 0.55N \rceil)$ 个，否则这条回答作废。写多了只用前 $N$ 个。默认生成的三道检测题，$N$ 在 292 到 332 之间，互不相同。
 
 代码：[`shared/fingerprint-core.js`](https://github.com/Ikaleio/dubias/blob/main/shared/fingerprint-core.js)
 
 ## 检查像不像语言模型写的 [#sequence-check]
 
-这一步拦下程序生成、排过序或打乱过的数字。语言模型凭直觉写数时，会避开刚写过的数附近，忽大忽小；程序抽的随机数不会避开。
+许多模型会避开刚写过的数附近，交替写出较大和较小的数。Dubias 用下面三项检查这种倾向。
 
 把一条回答记为 $x_1,\dots,x_n$，平均数是 $\bar x$，计算三个量：
 
@@ -45,7 +45,9 @@ $$
 r\le-0.23\quad\text{或}\quad s\le0.05\quad\text{或}\quad q\le0.085
 $$
 
-一到三条有效回答用同一套阈值。均匀随机的数，$r$ 在 0 附近，$s$ 和 $q$ 在 0.11 附近，通常三条都过不了。没通过就不再往下算，结果显示「不像语言模型的回答」，处理办法见[没有排名怎么办](../results.mdx#not-a-model)。
+当前检测器对一到三条有效回答都用 8.5% 的 $q$ 上限。只有两条时，每项取两条的平均值。若一条回答的数字全部相同，该条的 $r$ 记为 1。加载不含重排参数的旧检测器时，$q$ 上限为 7%。
+
+三项都没通过时，网页显示「不像语言模型的回答」，处理办法见[没有排名怎么办](../results.mdx#not-a-model)。
 
 代码：[`shared/shared-detector.ts`](https://github.com/Ikaleio/dubias/blob/main/shared/shared-detector.ts) 的 `sequenceShape`
 
@@ -97,7 +99,7 @@ $\hat\Sigma$ 是类内协方差，算 $L$ 时每个模型权重相同，算 $P$ 
 
 ## 前四名重排
 
-相近的型号在初排里分数常常贴在一起。这一步只看前四名，把三条回答当成一个整体，和它们的参考回答再比一次。有效回答不足三条时跳过，直接用初排的结果。
+相近的型号在初排里分数常常贴在一起。这一步只看前四名，把三条回答当成一个整体，和它们的参考回答再比一次。只有一两条有效回答时，允许部分排名的模式只给初排结果，严格模式不给排名。
 
 参考回答也是三条一组，每采满 36 道题就有 12 组。给前四名的所有参考组和这次的一组各算 20 块特征，每块按四个候选的参考组标准化，每条缩放成单位长度后在组内平均，记为 $\varphi_j$。两组之间的相似度是：
 

@@ -10,11 +10,11 @@ Look at two things first: whether the top name is the model you paid for, and wh
 | The model you paid for | 75% or higher | These three replies fit the model you bought. There is no sign of a swap. | Usually nothing. There are [two exceptions](#same-name). |
 | Another model | 75% or higher | This is suspicious, but one result is not enough. | [Rule out the common explanations](#different-name), then [check again](#recheck). |
 | Any model | Below 75% | The model was not recognized this time. Ignore the top name. | Click "Start over" and test with new prompts. |
-| No ranking | None | Something is wrong with the replies, so they could not be compared. | See [why there is no ranking](#not-a-model). |
+| No ranking | None | There were too few valid numbers or the sequence check failed. | See [why there is no ranking](#not-a-model). |
 
 ## What confidence means [#confidence]
 
-Dubias compares the three replies with every model in the reference library and divides 100% among them. If the top model gets 92%, it means this: provided the model behind the API is in the library, there is a 92% chance that it is this one.
+Dubias compares the three replies with every model in the reference library and distributes 100% of the probability among those candidates. A score of 92% is the detector's estimate for the top candidate, assuming the actual model is in the library. A model outside the library can also produce a high-confidence match.
 
 Below 75%, the page shows a "Low confidence" warning. Look at the first two or three names. If they are neighboring versions from one vendor, such as `deepseek-v4-pro` and `deepseek-v4-pro-0813`, the family is probably right and only the version is unclear. If they come from several vendors, this result tells you nothing.
 

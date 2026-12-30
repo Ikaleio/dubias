@@ -23,14 +23,14 @@ bun cli/attested/verify.ts https://github.com/OWNER/REPO/actions/runs/RUN_ID
 
 它会下载样本包，核对签名，再解压到 `data/collections/<批次名>/`。通过时会看到 `Signature OK`，后面是平台、模型名、请求地址、每组的答题数和出过的错误，最后给出接下来要运行的命令。
 
-签名通过，说明这些回答是我们 `main` 上某个版本的采样程序在 GitHub 的机器上采的，请求发到了 `Endpoint` 那一行的地址，之后没有人改过。这几件事不用再查，接下来看输出里的这几项：
+`Signature OK` 表示原包的签名、指定工作流、GitHub 托管环境和运行编号通过了核对，采样程序的提交也在当前检出版本的历史里。保持在更新后的 `main` 上验签。再核对 `Endpoint` 和回包型号。Azure 和 Google Cloud 地址里的 `redacted` 代替了资源名或项目 ID。
 
 | 看什么 | 怎么处理 |
 | --- | --- |
 | `asked for …, answered as …` | 两个名字应该是同一个型号，后者可以多带日期。 |
 | `Azure reported only the deployment name. The model itself is unconfirmed.` | 部署名是贡献者自己起的，证明不了型号。先不要入库，请他换一个平台重采。 |
 | `reference (…)` 一行 | 必须是 `36/36`，少一题都不能入库。请贡献者点「Re-run failed jobs」，再重新验签。 |
-| `holdout (…)` 一行 | 通常是 `6/6`。缺题也能入库，评估报告里会显示为未齐。 |
+| 入库档的 `holdout (…)` | 新模型缺题也可以入库，报告会标出未齐的组。已有模型从 OpenRouter 换直连时，六题都要有合格回答。 |
 | 批次名里的型号 | 核对版本号的写法和库里是否一致。快照日期会自动去掉，`claude-mythos-5-2` 会写成 `claude-mythos-5.2`。 |
 
 验签失败时会直接写明原因：
@@ -38,9 +38,9 @@ bun cli/attested/verify.ts https://github.com/OWNER/REPO/actions/runs/RUN_ID
 | 提示 | 怎么处理 |
 | --- | --- |
 | `gh run download failed: …` | 样本包可能过期了，或者仓库被删、被改成私有。请贡献者重新运行。 |
-| `gh attestation verify failed: …` | 不是我们的工作流签的，或者文件被改过。退回。 |
+| `gh attestation verify failed: …` | 查看错误详情，先排除网络和权限问题。验签通过前不要入库。 |
 | `… was signed in another run: …` | 样本包来自另一次运行。请贡献者给出正确的链接。 |
-| `… which is not in the history of your checkout. Pull main; if it is still missing, reject the batch.` | 先更新 `main` 再试。还是这样，就说明采样程序被改过，退回。 |
+| `… which is not in the history of your checkout. Pull main; if it is still missing, reject the batch.` | 先确认本地有完整的 `main` 历史，更新后再试。仍找不到该提交就退回。 |
 | `… already exists. Move it away to unpack this run.` | 这批以前解压过。把旧目录移走再验一次。 |
 
 ## 入库和重训 [#enroll]
@@ -54,7 +54,7 @@ bun run enroll "data/collections/$BATCH/reference" --data-dir ./data
 bun run retrain --data-dir ./data
 ```
 
-第一条只检查数量，应该看到 `36 new`。重训时把输出里 `METRICS` 开头的那一行存下来，写发布说明要用。
+`--dry-run` 会核对原始请求、回包和重复样本，不写库。全新的批次应显示 `36 new`，已完整入库的同一批次会显示 `0 new` 和 `36 duplicates skipped`。先确认预览结果，再执行写入和重训。保留重训输出中 `METRICS` 开头的那一行，写发布说明时要用。
 
 ## 评估 [#evaluate]
 
@@ -80,7 +80,7 @@ bun cli/attested/import-holdout.ts "data/collections/$BATCH" --switch-to-direct
 bun run holdout:evaluate
 ```
 
-GPT 的批次里还有一组最高推理强度的回答，在 `holdout/<档位>/` 下面。它们只用来做跨推理档位的对照，不要入库，做法见 `AGENTS.md` 的「跨推理档位验收」。其他模型通常没有这一组，在发布说明里写「未采集」。
+看批次的 `run.json`。`effort` 是入库档，导入脚本只读该档的检验题。有 `high_effort` 时，到 `holdout/<对照档>/samples.jsonl` 找同题回答，按 `AGENTS.md` 的「跨推理档位验收」做对照。对照回答不进参考库，也不会写进固定评估报告。没有 `high_effort` 时，在发布说明里写「未采集」。
 
 ## 发布证据 [#publish]
 
@@ -101,7 +101,8 @@ COPY="$(mktemp -d)"
 gh release download "$BATCH" -R Ikaleio/dubias-collections --dir "$COPY"
 shasum -a 256 "$COPY/$BATCH.tar.zst"
 gh attestation verify "$COPY/$BATCH.tar.zst" --repo OWNER/REPO \
-  --signer-workflow Ikaleio/dubias/.github/workflows/attested-sampling.yml
+  --signer-workflow Ikaleio/dubias/.github/workflows/attested-sampling.yml \
+  --deny-self-hosted-runners
 ```
 
 两次的 SHA-256 一致，就可以删掉本地的 `data/collections/<批次名>/`。
