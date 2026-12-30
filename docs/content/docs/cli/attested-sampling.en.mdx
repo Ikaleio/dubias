@@ -149,8 +149,8 @@ Do not put it together from the repository name yourself. In new repositories th
 1. Open the [Workload Identity Provider](https://platform.openai.com/settings/organization/security/workload-identity-provider) settings and create a provider of type "OIDC".
 2. Set "OIDC Issuer URL" to `https://token.actions.githubusercontent.com` and "Audience" to `https://api.openai.com/v1`.
 3. Create a service account mapping in this provider. Set "Key" to `repository` and "Value" to your repository, for example `octocat/dubias-sampling`.
-4. For "Project", choose the project that pays for the requests. For "Service account", create a new one or choose an existing one.
-5. Save the provider's ID as `OPENAI_IDENTITY_PROVIDER_ID` and the service account's ID as `OPENAI_SERVICE_ACCOUNT_ID`.
+4. For "Project", choose the project that pays for the requests. For "Service account", create a new one or choose an existing one. With "Restricted" permissions, grant "Write" for "Responses" under "Model capabilities".
+5. Save the provider's ID as `OPENAI_IDENTITY_PROVIDER_ID`. Open the service account under "Members" in the project and save its "User ID" as `OPENAI_SERVICE_ACCOUNT_ID`.
 
 Official guide: [OpenAI with GitHub Actions](https://developers.openai.com/api/docs/guides/workload-identity-federation/github-actions).
 
@@ -238,6 +238,7 @@ These errors appear before the real questions are asked. Fix the cause and run t
 
 | Message | What to do |
 | --- | --- |
+| `HTTP 401 … ip_not_authorized` | Check the [OpenAI IP allowlists](https://developers.openai.com/api/docs/guides/ip-allowlist) for your project and organization. They also apply when you sign in with GitHub. The template uses [GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#ip-addresses) with no fixed outbound IP. Choose a separate sampling project that permits these requests. |
 | `Missing secret PROVIDER_KEY. … only accepts API keys.` | This platform needs an API key. Check that the secret exists and its name is spelled correctly. |
 | `Missing secret …. Add PROVIDER_KEY, or every secret listed for GitHub sign-in on this platform.` | Add the secret it names, or use an API key instead. |
 | `google-cloud has no API keys. Remove PROVIDER_KEY and set up GitHub sign-in.` | Delete `PROVIDER_KEY` and follow the Google Cloud steps above. |

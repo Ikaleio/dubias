@@ -73,7 +73,12 @@ bun run holdout:evaluate
 
 Keep this order. If you import first, the two evaluations cover different questions and the report no longer lists the changes for existing models.
 
-If the import says `holdout/manifest.json already has …`, the model is already in the bank. Follow the steps for changing the channel of an existing model in `AGENTS.md`.
+If the import says `holdout/manifest.json already has …`, this model already has evaluation answers. To switch from OpenRouter to a verified direct batch, check that all six questions have accepted answers, then run the commands below. This option supports the first change of source only. It keeps the old answers and uses the first accepted attempt for each question in the new batch. It makes no API requests.
+
+```sh
+bun cli/attested/import-holdout.ts "data/collections/$BATCH" --switch-to-direct
+bun run holdout:evaluate
+```
 
 GPT batches also contain answers at the highest reasoning effort, in `holdout/<effort>/`. They are only for the comparison across effort levels, so do not enroll them. `AGENTS.md` describes how to do the comparison. Batches of other models usually do not have this set, and the release notes should then say that it was not collected.
 

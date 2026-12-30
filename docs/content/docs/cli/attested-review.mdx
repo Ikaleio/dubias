@@ -73,7 +73,12 @@ bun run holdout:evaluate
 
 顺序不能反。先导入的话，两次评估的题目不一样，报告就不会列出旧模型的变化。
 
-导入时提示 `holdout/manifest.json already has …`，说明库里已经有这个模型。按 `AGENTS.md` 里「已有模型换渠道」的步骤处理。
+导入时提示 `holdout/manifest.json already has …`，说明这个模型已有检验题。要把 OpenRouter 的检验题换成刚验过签的直连回答，先确认六题都已收齐，再运行下面两条命令。只支持第一次换来源。旧回答保留，评估从本批每题的第一次尝试开始，采用第一条合格回答，不会再请求模型。
+
+```sh
+bun cli/attested/import-holdout.ts "data/collections/$BATCH" --switch-to-direct
+bun run holdout:evaluate
+```
 
 GPT 的批次里还有一组最高推理强度的回答，在 `holdout/<档位>/` 下面。它们只用来做跨推理档位的对照，不要入库，做法见 `AGENTS.md` 的「跨推理档位验收」。其他模型通常没有这一组，在发布说明里写「未采集」。
 

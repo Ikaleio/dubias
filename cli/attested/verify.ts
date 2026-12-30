@@ -48,7 +48,7 @@ async function verify(url = '') {
       const sets = await summarize(join(root, destination))
       console.table(sets.map(({ set, accepted, planned, attempts }) => ({ set, answers: `${accepted}/${planned}`, attempts })))
       for (const { set, errors } of sets) for (const error of errors) console.log(`${set}: ${error}`)
-      console.log(`Next:\n  bun run enroll ${destination}/reference --dry-run\n  bun cli/attested/import-holdout.ts ${destination}   # after retraining`)
+      console.log(`Next:\n  bun run enroll ${destination}/reference --data-dir ./data --dry-run\n  bun cli/attested/import-holdout.ts ${destination}   # after retraining`)
     }
   } finally { await rm(download, { recursive: true, force: true }) }
 }

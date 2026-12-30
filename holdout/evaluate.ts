@@ -95,7 +95,7 @@ for (const model of bank.models) {
             if (r.provenance?.kind !== source.source_kind || r.provenance?.endpoint !== source.endpoint || r.provenance?.source_channel !== source.source_channel || r.provenance?.trust_basis !== source.trust_basis || requestEffort(r.request) !== source.reasoning_override?.effort || r.request?.provider !== undefined) throw new Error(`Original-channel source or reasoning mismatch: ${id}`)
           }
           if (r.status === 'accepted' && parseNumbers(r.text).length < Math.max(80, Math.ceil(challenge.expected_count * .55))) throw new Error(`Invalid accepted sample: ${id}`)
-          if (manifest.resample_from_attempt?.[id] && r.attempt >= fromAttempt && r.status === 'accepted') {
+          if (manifest.resample_from_attempt?.[id] && r.attempt >= fromAttempt && r.status === 'accepted' && source?.source_kind !== 'original-channel') {
             const pinned = target?.provider_override?.only?.[0]
             if (!pinned || r.request?.provider?.only?.[0] !== pinned || r.request?.provider?.allow_fallbacks !== false || !matchesOpenRouterProvider(pinned, r.provider_reported)) throw new Error(`Resampled provider mismatch: ${id}`)
             const reasoning = manifest.reasoning_revisions?.filter(revision => revision.sample_id === id && revision.from_attempt <= r.attempt).at(-1)?.reasoning ?? target?.reasoning_override

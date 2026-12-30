@@ -149,8 +149,8 @@ repo:octocat@123456/dubias-sampling@456789:ref:refs/heads/main
 1. 打开 [Workload Identity Provider](https://platform.openai.com/settings/organization/security/workload-identity-provider) 设置页，新建一个提供方，类型选「OIDC」。
 2. 「OIDC Issuer URL」填 `https://token.actions.githubusercontent.com`，「Audience」填 `https://api.openai.com/v1`。
 3. 在这个提供方里新建一条服务账号映射。「Key」填 `repository`，「Value」填你的仓库，例如 `octocat/dubias-sampling`。
-4. 「Project」选用来付费的项目，「Service account」新建一个或者选现成的。
-5. 把提供方的 ID 存为 `OPENAI_IDENTITY_PROVIDER_ID`，服务账号的 ID 存为 `OPENAI_SERVICE_ACCOUNT_ID`。
+4. 「Project」选用来付费的项目，「Service account」新建一个或者选现成的。用「Restricted」时，在「Model capabilities」里给「Responses」开「Write」就够了。
+5. 把提供方的 ID 存为 `OPENAI_IDENTITY_PROVIDER_ID`。在项目的「Members」里点开服务账号，把「User ID」存为 `OPENAI_SERVICE_ACCOUNT_ID`。
 
 官方说明：[OpenAI 的 GitHub Actions 设置](https://developers.openai.com/api/docs/guides/workload-identity-federation/github-actions)。
 
@@ -238,6 +238,7 @@ Summary 页面会写 `Some answers are missing.`。点右上角的「Re-run jobs
 
 | 提示 | 怎么办 |
 | --- | --- |
+| `HTTP 401 … ip_not_authorized` | 检查 OpenAI [项目和组织的 IP 白名单](https://developers.openai.com/api/docs/guides/ip-allowlist)。用 GitHub 登录也要符合白名单。模板用的 [GitHub 托管机器](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#ip-addresses)没有固定出口 IP。可以选一个允许这类请求的独立采样项目。 |
 | `Missing secret PROVIDER_KEY. … only accepts API keys.` | 这个平台只能用 API Key，检查 Secret 有没有加、名字有没有写错。 |
 | `Missing secret …. Add PROVIDER_KEY, or every secret listed for GitHub sign-in on this platform.` | 补上提示里的 Secret，或者改用 API Key。 |
 | `google-cloud has no API keys. Remove PROVIDER_KEY and set up GitHub sign-in.` | 删掉 `PROVIDER_KEY`，按上面的步骤设置 Google Cloud。 |
