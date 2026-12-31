@@ -85,13 +85,13 @@ static Detector Load(string directory)
 static Detector Load(Stream bank, Stream detector)
 string BuiltAt { get; }
 Task<DetectResult> DetectAsync(DetectConfig config, Action<int, Sample>? onSample = null,
-    CancellationToken cancellationToken = default, HttpMessageHandler? handler = null)
+    HttpMessageHandler? handler = null, CancellationToken cancellationToken = default)
 Analysis Analyze(Output[] outputs, bool strict = false)
 
 static Challenge[] GenerateChallenges(int count = 3)
 static Challenge GenerateChallenge(int expectedCount)
 static Task<Sample> RequestSampleAsync(DetectConfig config, Challenge challenge,
-    CancellationToken cancellationToken = default, HttpMessageHandler? handler = null)
+    HttpMessageHandler? handler = null, CancellationToken cancellationToken = default)
 static Request BuildRequest(DetectConfig config, string prompt)
 static int[] ParseNumbers(string text)
 ```
@@ -110,6 +110,8 @@ static int[] ParseNumbers(string text)
 The functions do the same in the other languages. In Python, `request_sample` and `build_request` take a dictionary with the same keys as the parameters of `detect`.
 
 The headers that `buildRequest` returns contain your key, so don't log the whole object.
+
+In C#, `System.Text.Json` omits `ApiKey` when writing a `DetectConfig`. Supply the key again when loading a saved configuration.
 
 ## Detection settings [#detect-config]
 
@@ -248,6 +250,8 @@ TypeScript throws `Error`, Python raises `LmfpdError`, and Rust and Go return an
 In a sample's `error`, your key is replaced with `[REDACTED]` and the text is cut at 500 characters. "Too few valid numbers" means the reply didn't contain enough numbers, usually because the model refused or wrote only a short piece.
 
 ## Cancel and time out
+
+In TypeScript and C#, if the signal or token is already cancelled when you start a round, the SDK returns empty `challenges` and `samples` arrays and skips the progress callback.
 
 TypeScript, Go and C# can cancel a round. `error` then says that the round was not scored. Requests already sent may still be billed:
 

@@ -9,6 +9,6 @@
     <Compile Remove="Conformance/**/*.cs" />
     <EmbeddedResource Include="../conformance/templates.json" LogicalName="Lmfpd.templates.json" />
     <EmbeddedResource Include="rerank.wasm" LogicalName="Lmfpd.rerank.wasm" />
-    <PackageReference Include="Wasmtime" Version="50.0.1" />
+    <PackageReference Include="Wasmtime" Version="50.0.5" />
   </ItemGroup>
 </Project>

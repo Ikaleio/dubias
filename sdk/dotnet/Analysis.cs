@@ -52,7 +52,7 @@ public sealed partial class Detector
             return (correlation, steps: adjacent / Pairs(1), pairs: (adjacent + Close(2) + Close(3)) / (Pairs(1) + Pairs(2) + Pairs(3)));
         }).ToArray();
         double a = Median(shapes.Select(s => s.correlation)), b = Median(shapes.Select(s => s.steps));
-        bool modelLike = a <= -.23 || b <= .05 || Median(shapes.Select(s => s.pairs)) <= (data.Rerank == null ? .07 : .08);
+        bool modelLike = a <= -.23 || b <= .05 || Median(shapes.Select(s => s.pairs)) <= (data.Rerank == null ? .07 : .085);
         return new(a, double.IsNaN(b) ? null : b, modelLike);
     }
 

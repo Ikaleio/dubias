@@ -21,14 +21,16 @@ public sealed partial class Detector
 
     /// <summary>Send one challenge. The caller owns any custom handler and must disable redirects.</summary>
     public static Task<Sample> RequestSampleAsync(DetectConfig config, Challenge challenge,
-        CancellationToken cancellationToken = default, HttpMessageHandler? handler = null) =>
+        HttpMessageHandler? handler = null, CancellationToken cancellationToken = default) =>
         new Sampler(config, challenge, null).Run(handler ?? SampleHandler, cancellationToken);
 
     /// <summary>Sample and score one round. Progress callbacks run serially in sample completion order.</summary>
     public async Task<DetectResult> DetectAsync(DetectConfig config, Action<int, Sample>? onSample = null,
-        CancellationToken cancellationToken = default, HttpMessageHandler? handler = null)
+        HttpMessageHandler? handler = null, CancellationToken cancellationToken = default)
     {
         Endpoint(config);
+        const string cancelled = "Cancelled. This round was not scored.";
+        if (cancellationToken.IsCancellationRequested) return new([], [], null, cancelled);
         var challenges = GenerateChallenges(config.Count);
         var samples = challenges.Select(c => new Sample("queued", c.ExpectedCount)).ToArray();
         var gate = new object();
@@ -52,7 +54,7 @@ public sealed partial class Detector
         }).ConfigureAwait(false);
 
         if (cancellationToken.IsCancellationRequested)
-            return new(challenges, samples, null, "Cancelled. This round was not scored.");
+            return new(challenges, samples, null, cancelled);
         static bool Accepted(Sample sample) => sample.State is "complete" or "truncated";
         int accepted = samples.Count(Accepted);
         if (config.Strict && accepted != 3)

@@ -32,12 +32,14 @@ Console.WriteLine($"{analysis.Decision} {analysis.Prediction} {analysis.Probabil
 var config = new DetectConfig(baseUrl, apiKey, model);
 var result = await detector.DetectAsync(config,
     (index, sample) => Console.WriteLine($"{index} {sample.State} {sample.Count}"),
-    cancellationToken);
+    cancellationToken: cancellationToken);
 ```
 
 `DetectAsync` and `Detector.RequestSampleAsync(config, challenge)` send requests that may incur provider charges. The default handler disables redirects. A custom caller-owned `HttpMessageHandler` must also disable redirects. `Detector.BuildRequest(config, prompt)` only prepares a request. Keep its authentication headers and sample text out of logs.
 
-`DetectConfig` defaults to streaming Responses, three concurrent requests and a 120-second timeout for the first SSE byte or parsed JSON response. Use a cancellation token to bound the entire round. Request failures are reported in `Sample.Error`. Check `DetectResult.Error` before using the ranking.
+`System.Text.Json` omits `ApiKey` when writing a `DetectConfig`. Supply the key again when loading a saved configuration.
+
+`DetectConfig` defaults to streaming Responses, three concurrent requests and a 120-second timeout for the first SSE byte or parsed JSON response. Use a cancellation token to bound the entire round. If the token is already cancelled, `DetectAsync` returns an empty round without invoking the progress callback. Request failures are reported in `Sample.Error`. Check `DetectResult.Error` before using the ranking.
 
 ## Conformance
 

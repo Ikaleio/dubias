@@ -1,10 +1,14 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace Lmfpd;
 
 /// <summary>Timeout counts seconds until the first SSE byte or the complete JSON response. Zero disables the timer.</summary>
-public sealed record DetectConfig(string BaseUrl, string ApiKey, string Model, string Api = "responses", bool Stream = true,
+public sealed record DetectConfig(string BaseUrl,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWriting)] string ApiKey,
+    string Model, string Api = "responses", bool Stream = true,
     string? Effort = null, string ServiceTier = "default", double Timeout = 120, bool Strict = false,
     int Count = 3, int Parallel = 3)
 {
@@ -83,7 +87,8 @@ public sealed partial class Detector
                     new { thinkingBudget = budget },
                 _ => throw new ArgumentException("Use a Gemini thinking level (minimal, low, medium, high, xhigh) or a numeric thinking budget.")
             };
-            body["generationConfig"] = new { thinkingConfig };
+            // Keep Gemini's camelCase keys even when callers serialize the request with SnakeCaseLower.
+            body["generationConfig"] = JsonSerializer.SerializeToElement(new { thinkingConfig });
         }
         if (config.ServiceTier == "ultrafast")
             throw new ArgumentException("Gemini API service tiers are default, flex, and priority (fast).");
