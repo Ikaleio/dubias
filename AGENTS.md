@@ -9,8 +9,13 @@
 - 文档写给来查自己 API 的用户看。每句话都要能影响他下一步怎么做，内部架构、实现背景和界面上一眼可见的事不写；结果能信到什么程度只在 `results.mdx` 讲。不用翻译腔、推销腔，不刻意抖包袱。事实以代码为准。
 - 参考库模型标签的数字版本使用小数点（如 `claude-opus-5.5`），不要写成 `claude-opus-5-5`；`claude-haiku-4-5-20251001` 的展示/参考标签固定为 `claude-haiku-4.5`。API 请求型号和原始采样证据保持上游原值。
 - 只有用户要求采集或检测上游时才请求模型 API。入库请求包含该模型的固定评估和下述跨推理档位验收。
-- 修改评分代码后运行 `bun run holdout:evaluate`，查看 `holdout/report/latest.md` 的覆盖率、识别结果和与上次报告的变化。
 - `holdout/` 只用于评估，不得进入参考库、模型中心或校准。采样和评估都保留失败与旧尝试，不按识别结果挑选回答。
+
+## 算法与 SDK 同步
+
+- **修改检测算法时，必须在同一次变更里同步全部 SDK**，包括 TypeScript（`sdk/ts`，复用 `shared/`）、Rust（`sdk/rust`）、Go（`sdk/go`）、Python（`sdk/python`）和 C#（`sdk/dotnet`）。只改一个阈值也要逐个核对。合并 SDK 的 PR 前，检查分支创建后 `main` 上的算法改动是否都已同步。
+- 修改评分代码后运行 `bun run holdout:evaluate`，查看 `holdout/report/latest.md` 的覆盖率、识别结果和与上次报告的变化。改动重排内核时，先运行 `bun sdk/scripts/build-rerank.ts` 更新共享 Wasm。
+- 运行 `bun run sdk:generate` 和 `bun run sdk:check`，提交更新的派生文件。用触发本次改动的样本在各 SDK 离线回放，核对是否给出排名、候选顺序和置信度。现有一致性检查通过仍可能漏掉阈值附近的差异。
 
 ## 入库工作流
 
