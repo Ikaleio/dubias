@@ -106,10 +106,10 @@ for (const model of bank.models) {
         const selected = current.find(r => r.status === 'accepted')
         return {id, expected_count: challenge.expected_count, selected, first: attempts[0], attempts: attempts.length, current_attempts: current.length, from_attempt: fromAttempt}
       })
-      function score(first: boolean) {
+      function score(first: boolean, allowPartial = false) {
         const outputs = samples.map(s => {const r = first ? s.first : s.selected; return {text: r?.status === 'accepted' ? r.text : '', expected_count: s.expected_count}})
         if (!outputs.some(o => o.text)) return null
-        const result = analyzeSharedOutputs(outputs, bank, detector)
+        const result = analyzeSharedOutputs(outputs, bank, detector, { allowPartial })
         const rank = result.results.findIndex(r => r.model === model.id) + 1
         return {prediction: result.prediction, correct: result.prediction === model.id, used_outputs: result.used_outputs,
           evidence: result.evidence, decision:result.decision, probability_status:result.probability_status,
@@ -117,7 +117,7 @@ for (const model of bank.models) {
           top3: result.results.slice(0, 3).map(r => ({model: r.model, probability: r.probability,score:r.score})),
           family_correct: result.family_prediction === model.family}
       }
-      const result = score(false), firstPass = score(true)
+      const result = score(false), firstPass = score(true, true)
       // Keep every original target's answers and stable group IDs after an identity merge.
       const originalLabel = target?.label ?? model.id
       const groupLabel = targets.length > 1 ? originalLabel : model.id
