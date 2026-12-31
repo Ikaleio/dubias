@@ -25,7 +25,7 @@ export function endpoint(config:ApiConfig){
     try{return geminiEndpoint(u,config.model,config.stream)}catch(error){throw coded((error as Error).message,'invalid_base_url')}
   }
   if(u.search||geminiMethod.test(u.pathname.replace(/\/+$/,'')))throw coded('Base URL 格式不正确','invalid_base_url')
-  const base=u.href.replace(/\/$/,'')
+  const base=u.href.replace(/\/+$/,'')
   if(config.format==='responses')return base.endsWith('/responses')?base:base+(base.endsWith('/v1')?'/responses':'/v1/responses')
   if(config.format==='anthropic')return base.endsWith('/messages')?base:base+(base.endsWith('/v1')?'/messages':'/v1/messages')
   return base.endsWith('/chat/completions')?base:base+(base.endsWith('/v1')?'/chat/completions':'/v1/chat/completions')
