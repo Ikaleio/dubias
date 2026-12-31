@@ -98,6 +98,8 @@ If every number in a reply is 200 or higher, the page shows "Sample 2: abnormal 
 
 Click "New prompt and resample" below the message. Only the affected samples are tested again. In manual mode, click "New prompt" and send the new prompt to the model. Ignore the ranking until you have done this.
 
+The exported PNG identifies the affected samples and reminds you to retest them with new prompts. In the JSON export, `warnings.anomalous_samples` uses the same numbering as the page, starting at 1. For example, `[2]` means the second sample. If confidence is also low, both exports keep both warnings and the JSON sets `warnings.low_confidence` to `true`. The JSON omits `warnings` when there are no warnings.
+
 ## No ranking [#not-a-model]
 
 "Not like a language model reply" means the differences and correlations between numbers did not pass the [sequence check](./principles/ranking.mdx#sequence-check). It can also reject genuine model replies. Check the following points, then try a fresh set of prompts if none apply.

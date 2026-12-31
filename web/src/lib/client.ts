@@ -11,6 +11,7 @@ import { parseReference, referenceSamples } from '@lmfpd/shared/reference'
 import type { ReferenceBatch, ReferenceSample } from '@lmfpd/shared/reference'
 import type { PromptRenderer } from '@lmfpd/shared/completion-request'
 import type { WebApiConfig } from './config'
+import type { ResultWarnings } from './result-confidence'
 import { checkProxyResponse, directHeaders, directInit } from './route'
 import { loadBank, readStaticData } from './static-data'
 export { analyze } from './detector'
@@ -49,11 +50,11 @@ export async function exportBank() {
 }
 /** The tokenizer probe shown beside the result; it travels as reference information and never changes the candidates. */
 export interface ResultTokenizer { run:TokenizerRun; bank:TokenizerBank; startedAt:number; model:string }
-export function exportAnalysis(result:Analysis,probe?:ResultTokenizer){
+export function exportAnalysis(result:Analysis,warnings:ResultWarnings,probe?:ResultTokenizer){
   const candidates=result.results.map(r=>({model:r.model,name:r.display_name,confidence:r.probability}))
   // Counts, probe ids, response model names and the claimed model leave with the result; the address and key stay behind.
   const tokenizer=probe?tokenizerReport(probe.run,probe.bank,{createdAt:probe.startedAt,model:probe.model}):undefined
-  download('fingerprint-result.json',JSON.stringify(sanitize({candidates,tokenizer}),null,2)+'\n')
+  download('fingerprint-result.json',JSON.stringify(sanitize({candidates,warnings,tokenizer}),null,2)+'\n')
 }
 /** Chat Completions and Responses omit their optional output limits on both routes. */
 function browserBody(config:ApiConfig,body:Record<string,unknown>){

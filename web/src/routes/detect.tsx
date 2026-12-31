@@ -23,6 +23,7 @@ import * as client from '@/lib/client'
 import { configComplete, useApiConfig, type WebApiConfig } from '@/lib/config'
 import { describeError } from '@/lib/errors'
 import { exportResultImage } from '@/lib/export-image'
+import { resultWarnings } from '@/lib/result-confidence'
 import { useMotionPreset } from '@/lib/motion'
 import { useModelMatchCelebration } from '@/lib/use-model-match-celebration'
 import { trackDetection, trackEvent } from '@/lib/telemetry'
@@ -385,7 +386,7 @@ export default function DetectRoute() {
 
   async function saveImage() {
     if (!result) return
-    try { await exportResultImage(result, palette, i18n); if (mounted.current) toastWithStar(t('detect.imageSaved'), t('detect.starAfterImage'), 'success') }
+    try { await exportResultImage(result, palette, i18n, warnings); if (mounted.current) toastWithStar(t('detect.imageSaved'), t('detect.starAfterImage'), 'success') }
     catch { if (mounted.current) toast.error(t('detect.imageFailed')) }
   }
 
@@ -393,7 +394,7 @@ export default function DetectRoute() {
   function exportJson(analysis: Analysis) {
     const { phase: probePhase, bank: probeBank, run, startedAt, config: probeConfig } = tokenizer.session
     const probe = probeShown && probePhase === 'result' && probeBank && run ? { run, bank: probeBank, startedAt, model: probeConfig?.model.trim() ?? '' } : undefined
-    client.exportAnalysis(analysis, probe)
+    client.exportAnalysis(analysis, warnings, probe)
   }
 
   async function copyCliCommand() {
@@ -410,6 +411,7 @@ export default function DetectRoute() {
   const anomalous = phase === 'result' && result
     ? anomalousSamples(samples.map((sample, i) => result.diagnostics[i]?.accepted ? sample.text : ''))
     : []
+  const warnings = result ? resultWarnings(result, anomalous) : undefined
   const showProbeError = (detail: string) => setErrorDetail(safeError(detail, tokenizer.session.config?.apiKey ?? config.apiKey) ?? '')
   // The probe bills requests, so it can be stopped in every phase; while sampling, the action bar's Stop covers it.
   const stopProbe = tokenizer.busy && <Button variant="outline" className="h-9" onClick={tokenizer.stop}>{t('tokenizer.stop')}</Button>
@@ -564,7 +566,7 @@ export default function DetectRoute() {
           <PixelShader effect="scan" cell={3} className="h-6 min-w-0 flex-1 text-muted-foreground/60" />
         </div>
       ))}
-      {phase === 'result' && result && <ResultPanel result={result} palette={palette} anomalous={anomalous} mode={mode} onReplacePrompts={() => replacePrompts(anomalous)} />}
+      {phase === 'result' && result && <ResultPanel result={result} palette={palette} warnings={warnings} mode={mode} onReplacePrompts={() => replacePrompts(anomalous)} />}
 
       <div className="fp-detect-footer">
         <a href={REPOSITORY_URL} target="_blank" rel="noopener noreferrer" className="fp-star-link" onClick={markStarVisited}>

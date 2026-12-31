@@ -2,7 +2,7 @@ import { PALETTE_SIZE } from '@lmfpd/shared/palette'
 import type { Analysis } from '@lmfpd/shared/types'
 import type { I18n } from '@/i18n'
 import avatarUrl from '@/assets/branding/logo.webp'
-import { NORMAL_CONFIDENCE_THRESHOLD } from '@/lib/result-confidence'
+import type { ResultWarnings } from '@/lib/result-confidence'
 
 const SCALE = 2, WIDTH = 1200, PAD = 64, RIGHT = WIDTH - PAD, GAP = 48, BRAND = 64
 /** The palette is as tall as the hero text at its largest; its lower edge is the baseline of the confidence. */
@@ -13,7 +13,7 @@ const RUNNERS_UP = 3
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
 /** design.md「导出图片」：1200px 宽、2x、当前主题色；不含凭据、请求地址和用户输入的原文。 */
-export async function exportResultImage(result: Analysis, palette: string[] | null, i18n: I18n): Promise<void> {
+export async function exportResultImage(result: Analysis, palette: string[] | null, i18n: I18n, warnings: ResultWarnings): Promise<void> {
   const [top, ...others] = result.results
   if (!top) throw new Error('No scored candidates')
   const avatar = new Image()
@@ -38,9 +38,22 @@ export async function exportResultImage(result: Analysis, palette: string[] | nu
     return Math.min(size, size * width / ctx.measureText(value).width)
   }
 
-  // The disclaimer sets the height, and resizing a canvas clears it, so measure before drawing.
-  const warned = top.probability !== null && top.probability < NORMAL_CONFIDENCE_THRESHOLD
-  const runnersTop = HERO_BOTTOM + (warned ? 116 : 64)
+  // Resizing clears the canvas, so measure the localized warnings and disclaimer before drawing.
+  const warningFont = font(22, 500), warningX = PAD + 28, lineHeight = 30
+  const blocks: { lines: string[]; baseline: number }[] = []
+  let warningHeight = 0
+  ctx.font = warningFont
+  const addWarning = (...paragraphs: string[]) => {
+    const lines = paragraphs.flatMap(value => wrap(ctx, value, RIGHT - warningX))
+    blocks.push({ lines, baseline: HERO_BOTTOM + 56 + warningHeight })
+    warningHeight += 52 + (lines.length - 1) * lineHeight
+  }
+  if (warnings?.anomalous_samples) {
+    const title = i18n.t('detect.anomalousSamples', { samples: warnings.anomalous_samples.join(', ') })
+    addWarning(title, i18n.t('detect.anomalousHelp'))
+  }
+  if (warnings?.low_confidence) addWarning(i18n.t('detect.lowConfidence'))
+  const runnersTop = HERO_BOTTOM + 64 + warningHeight
   const footerTop = runnersTop + 96
   ctx.font = font(18)
   const disclaimer = wrap(ctx, i18n.t('detect.disclaimer'), 880)
@@ -78,10 +91,10 @@ export async function exportResultImage(result: Analysis, palette: string[] | nu
   const nameBaseline = HERO_BOTTOM - 104
   text(top.display_name, PAD, nameBaseline, font(nameSize, 600), fg)
   text(i18n.t(top.probability === null ? 'detect.topUncertain' : 'detect.topLabel'), PAD, nameBaseline - nameSize * .74 - 24, font(24), muted)
-  if (warned) {
+  for (const { lines, baseline } of blocks) {
     ctx.fillStyle = cssVar('--warning')
-    ctx.fillRect(PAD, HERO_BOTTOM + 41, 14, 14)
-    text(i18n.t('detect.lowConfidence'), PAD + 28, HERO_BOTTOM + 56, font(22, 500), fg)
+    ctx.fillRect(PAD, baseline - 15, 14, 14)
+    lines.forEach((line, i) => text(line, warningX, baseline + i * lineHeight, warningFont, fg))
   }
 
   const column = (RIGHT - PAD - (RUNNERS_UP - 1) * GAP) / RUNNERS_UP
