@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { motion, useMotionValueEvent, useSpring } from 'framer-motion'
 import { Info, TriangleAlert } from 'lucide-react'
@@ -51,9 +51,17 @@ export function ResultPanel({ result, palette, anomalous, mode, onReplacePrompts
   const lowConfidence = !unscorable && topConfidence !== null && topConfidence < NORMAL_CONFIDENCE_THRESHOLD
   const hasScores = result.results.some(r => r.probability !== null)
   const rows = all ? result.results : result.results.slice(0, VISIBLE)
+  const section = useRef<HTMLElement>(null)
+
+  // The samples collapse when verification starts, so a page scrolled down to them would open below the result.
+  useLayoutEffect(() => {
+    const el = section.current!
+    const { top } = el.getBoundingClientRect()
+    if (top < parseFloat(getComputedStyle(el).scrollMarginTop) || top > window.innerHeight / 2) el.scrollIntoView()
+  }, [])
 
   return (
-    <section className="flex flex-col gap-6" aria-labelledby="result-title">
+    <section ref={section} className="flex scroll-mt-[calc(var(--fp-topbar-height)+1.5rem)] flex-col gap-6" aria-labelledby="result-title">
       <h2 id="result-title" className="text-section-title">{t('detect.result')}</h2>
       <div className="fp-card flex flex-col gap-1 overflow-hidden p-4">
         {unscorable ? (

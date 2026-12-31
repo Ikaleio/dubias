@@ -60,6 +60,7 @@ version: 2026-12-26
 - [SHOULD] 结果状态：卡片网格收为一行摘要条 `SampleStrip`；点击一项在摘要条下方展开它的详情，一次只展开一项；再次点击该项或点详情右上角的“收起”关闭。640px 以下摘要条隐藏计数，不缩小文字。
 - [MUST] 计算要等检测器下载时明确说明：计算状态行改为两行，上行依次为 `PixelSpinner`、`text-body` muted 的“正在等待检测器下载完成”、行尾 `text-meta` 已下载量；下行是整行 `ProgressCells`。主按钮文字改为“等待检测器”，后接 `percent` 格式的进度。下载完成后恢复为普通计算状态行。（来源：2026-10-11 用户要求检测器阻塞计算时明确显示，检测按钮也要显示。）
 - [SHOULD] 结果区 `ResultPanel` 自上而下：`text-section-title` 区块标题、摘要卡片、整行警告、`text-body` muted 说明（行尾为赞助文字）、候选列表、限制说明。区块间隔 24px。
+- [SHOULD] 结果出现时，区块标题不在屏幕上半部分就直接定位到标题，标题距顶栏 24px，不做滚动动画。
 - [SHOULD] 摘要卡片分左右两栏。左栏依次为 `text-meta` 标签、`text-display` 名称（`overflow-wrap:anywhere`）、`text-body` muted 次级信息，名称旁放 `logo` 像素标识。右栏右对齐，依次为 `text-display-number` 主百分比、`text-meta` 标签和来源行，整组相对卡片垂直居中。窄屏保留两栏，名称和来源可以换行。两栏之间放 96px 的本次样本色图 `fp-result-palette`，由已采纳的回答计算，结果出来后单独加载，加载失败时不显示；640px 以下隐藏。
 - [SHOULD] 候选列表放在一张 `fp-card` 里，每行用 `fp-result-row`：24px 序号列、名称列（font-medium）、120px 次要标签列（muted，单行省略）、`ConfidenceBar`、64px 右对齐百分比列，最小行高 48px，行间 1px 分隔线。默认显示前 8 行，末行用 ghost 小按钮展开全部。
 - [SHOULD] 768px 以下候选行改为序号、名称、百分比三列，置信度条移到第二行，隐藏次要标签列。
