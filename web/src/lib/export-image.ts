@@ -43,14 +43,13 @@ export async function exportResultImage(result: Analysis, palette: string[] | nu
   const blocks: { lines: string[]; baseline: number }[] = []
   let warningHeight = 0
   ctx.font = warningFont
-  const addWarning = (...paragraphs: string[]) => {
-    const lines = paragraphs.flatMap(value => wrap(ctx, value, RIGHT - warningX))
+  const addWarning = (title: string) => {
+    const lines = wrap(ctx, title, RIGHT - warningX)
     blocks.push({ lines, baseline: HERO_BOTTOM + 56 + warningHeight })
     warningHeight += 52 + (lines.length - 1) * lineHeight
   }
   if (warnings?.anomalous_samples) {
-    const title = i18n.t('detect.anomalousSamples', { samples: warnings.anomalous_samples.join(', ') })
-    addWarning(title, i18n.t('detect.anomalousHelp'))
+    addWarning(i18n.t('detect.anomalousSamples', { samples: warnings.anomalous_samples.join(', ') }))
   }
   if (warnings?.low_confidence) addWarning(i18n.t('detect.lowConfidence'))
   const runnersTop = HERO_BOTTOM + 64 + warningHeight

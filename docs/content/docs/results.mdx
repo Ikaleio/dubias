@@ -98,7 +98,7 @@ npx lmfpd@latest -b https://api.example.com/v1 -m gpt-6-sol \
 
 点提示下面的「更换提示词并重测」，网页只重测有问题的那几条。手动模式下点「更换提示词」，再把新题发给模型。换完之前不要看排名。
 
-分享结果时，导出的 PNG 会标出异常样本并提示换题重测。JSON 的 `warnings.anomalous_samples` 按页面编号从 1 开始，`[2]` 表示第 2 条样本。如果置信度也不足，两种警告都会保留，JSON 中的 `warnings.low_confidence` 为 `true`。没有警告时，JSON 省略 `warnings`。
+导出的 PNG 会标出异常样本，提醒读者检测结果不可靠。JSON 的 `warnings.anomalous_samples` 按页面编号从 1 开始，`[2]` 表示第 2 条样本。如果置信度也不足，两种警告都会保留，JSON 中的 `warnings.low_confidence` 为 `true`。没有警告时，JSON 省略 `warnings`。
 
 ## 没有排名 [#not-a-model]
 
