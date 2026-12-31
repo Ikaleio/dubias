@@ -27,7 +27,7 @@
 
 中转站或第三方 API 声称提供某个模型，实际接入的可能是另一个。Dubias 让模型凭第一反应写出约 300 个 1 到 355 之间的整数。语言模型写“随机数”时有自己的偏好。常选哪些数、集中在哪些区间、喜欢用几结尾，都相对稳定。Dubias 把这些偏好当作数字指纹，和参考库里的模型逐一比对，按相似程度给候选模型排序。
 
-- **网页、命令行和 SDK** — [网页](https://lm.ikale.io)支持手动粘贴回答和调用 API。命令行 `fpd` 支持实时查看进度、多轮检测和 JSON 输出。[SDK](https://lm.ikale.io/docs/sdk) 让 TypeScript、Rust、Go 和 Python 程序直接给回答评分或检测 API 渠道，评分方式与命令行一致。
+- **网页、命令行和 SDK** — [网页](https://lm.ikale.io)支持手动粘贴回答和调用 API。命令行 `fpd` 支持实时查看进度、多轮检测和 JSON 输出。[SDK](https://lm.ikale.io/docs/sdk) 让 TypeScript、Rust、Go、Python 和 C# 程序直接给回答评分或检测 API 渠道，评分方式与命令行一致。
 - **接口协议** — 支持 OpenAI Responses、Chat Completions 和 Anthropic Messages，默认使用 SSE 流式响应。
 - **参考库** — 覆盖 GPT、Claude、Gemini、Grok、Qwen、DeepSeek 等模型家族，可以在网页上浏览和导出样本。
 - **分词器探测** — 默认关闭。在网页的 API 配置中打开“分词器探测”，或在命令行加上 `--tokenizer`，Dubias 会多发约 12 个短请求，根据 API 返回的 `usage` 中的 token 数量，判断上游的分词器是否与所填模型匹配。探测独立进行，不影响排名和置信度，也不会延迟检测结果。很多模型共用同一种分词器。
@@ -64,7 +64,7 @@ Windows 下 Codex CLI 模式需用 `--codex-cli-path` 显式指定原生 `codex.
 
 ### SDK
 
-四种语言的 SDK 都支持给已有回答评分，也可以直接检测 API 渠道。
+各语言的 SDK 都能给已有回答评分，也可以直接检测 API 渠道。C# 使用 .NET 10，引用[本地项目](sdk/dotnet/README.md)后从本地加载参考数据。
 
 ```sh
 npm install lmfpd-sdk                             # TypeScript（Node.js ≥ 22 / Bun ≥ 1.5.0）
@@ -95,7 +95,7 @@ bun run typecheck    # 网页、命令行与文档的 TypeScript 类型检查
 bun run build        # 构建网站和文档到 web/dist
 bun run build:cli    # 打包 npm CLI 到 dist/fpd
 bun run fpd --help   # 在仓库内直接运行 CLI
-bun run sdk:check    # 用共享测试数据依次检查四种语言的 SDK
+bun run sdk:check    # 用共享测试数据依次检查各语言的 SDK
 ```
 
 ## 文档
@@ -106,7 +106,7 @@ bun run sdk:check    # 用共享测试数据依次检查四种语言的 SDK
 | --- | --- |
 | [网页检测](https://lm.ikale.io/docs/web) | 取样方式、API 配置、结果解读、分词器探测、连接方式 |
 | [命令行](https://lm.ikale.io/docs/cli) | 检测、可选的分词器探测、采样与续采、入库与重训 |
-| [SDK](https://lm.ikale.io/docs/sdk) | TypeScript、Rust、Go、Python 的安装、评分与在线检测、参考数据缓存、API |
+| [SDK](https://lm.ikale.io/docs/sdk) | TypeScript、Rust、Go、Python、C# 的安装、评分与在线检测、参考数据缓存、API |
 | [原理](https://lm.ikale.io/docs/principles) | 挑战与特征、排名、置信度校准、分词器探测 |
 | [部署](https://lm.ikale.io/docs/deployment) | Cloudflare Pages、GitHub Pages、Vercel、自建 Worker 代理 |
 | [参考](https://lm.ikale.io/docs/reference/data) | 数据文件与样本归档、代理 API |

@@ -3,7 +3,7 @@ title: 在程序里检测
 description: 装上 SDK，用十来行代码测一个接口，或者给已经拿到的回答排名。
 ---
 
-想定时检查自己买的 API，或者在自己的服务里加上检测，就用 SDK。TypeScript、Rust、Go 和 Python 四种语言功能相同，返回的字段也相同。
+想定时检查自己买的 API，或者在自己的服务里加上检测，就用 SDK。TypeScript、Rust、Go、Python 和 C# 的结果字段一致。
 
 ## 安装
 
@@ -23,7 +23,13 @@ go get github.com/Ikaleio/dubias/sdk/go
 pip install lmfpd
 ```
 
+```sh tab="C#"
+dotnet reference add ../dubias/sdk/dotnet/Lmfpd.csproj
+```
+
 npm 上的包名是 `lmfpd-sdk`，不带 `-sdk` 的 `lmfpd` 是命令行工具。TypeScript 版需要 Node 22 或 Bun 1.5 以上，不能打包进网页。Rust 需要 1.89 以上，Go 需要 1.23 以上，Python 需要 3.10 以上。
+
+C# 需要 .NET 10。把 [Dubias 仓库](https://github.com/Ikaleio/dubias)克隆到项目旁边，在自己的项目目录里运行上面的命令。如果仓库放在别处，把命令和示例里的 `../dubias` 换成实际路径。
 
 ## 测一个接口
 
@@ -114,9 +120,21 @@ else:
     print(result["analysis"]["prediction"], result["analysis"]["probability"])
 ```
 
+```csharp tab="C#"
+using Lmfpd;
+
+var detector = Detector.Load("../dubias/data");
+var config = new DetectConfig("https://api.example.com/v1",
+    Environment.GetEnvironmentVariable("API_KEY")!, "claude-opus-5-5", Api: "messages");
+var result = await detector.DetectAsync(config);
+
+if (result.Error is { } error) Console.WriteLine(error);
+else Console.WriteLine($"{result.Analysis!.Prediction} {result.Analysis.Probability}");
+```
+
 测出来是 Opus 5.5 时，会打印 `claude-opus-5.5` 和一个 0 到 1 之间的置信度。
 
-第一次运行会先下载约 8 MB 的参考数据，之后从本机缓存读取。机器不能上网，或者下载太慢，看[参考数据](./data.mdx)。
+C# 直接读仓库的 `data/` 目录。其他 SDK 第一次运行会下载约 8 MB 的参考数据，之后从本机缓存读取。机器不能上网，或者下载太慢，看[参考数据](./data.mdx)。
 
 运行前确认两件事：
 
@@ -193,6 +211,15 @@ outputs = [
 ]
 analysis = detector.analyze(outputs)
 print(analysis["decision"], analysis["prediction"], analysis["probability"])
+```
+
+```csharp tab="C#"
+var outputs = new List<Output>();
+foreach (var challenge in Detector.GenerateChallenges())
+    outputs.Add(new Output(await ask(challenge.Prompt), challenge.ExpectedCount));
+
+var analysis = detector.Analyze(outputs.ToArray());
+Console.WriteLine($"{analysis.Decision} {analysis.Prediction} {analysis.Probability}");
 ```
 
 每道题单独开一个对话，不加系统提示词，也不要让模型用工具，否则写出来的数会和参考库里的不同。`expected_count` 照抄题目里的，它决定一条回答要读出多少个数才算有效。

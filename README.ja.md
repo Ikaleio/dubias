@@ -27,7 +27,7 @@
 
 API の中継サービスやサードパーティのプロバイダーでは、案内されているモデルと実際に応答するモデルが異なることがあります。Dubias はモデルに、1 から 355 までの整数を思いつくままに約 300 個挙げてもらいます。言語モデルが「ランダム」に選ぶ数には偏りがあり、よく選ぶ値や範囲、末尾の数字にはモデルごとに一貫した傾向が見られます。Dubias はこの傾向を「指紋」としてサンプルライブラリと照合し、特徴が近い順に候補を表示します。
 
-- **ウェブ、CLI、SDK** — [ウェブ版](https://lm.ikale.io)では、手元の回答を貼り付けることも、API にリクエストを送ることもできます。コマンドラインツール `fpd` は、進捗のリアルタイム表示、複数回の検出、JSON 出力に対応しています。[SDK](https://lm.ikale.io/docs/en/sdk) を使えば、TypeScript、Rust、Go、Python から、CLI と同じ方法で回答を採点したり、API 経由でモデルを検出したりできます。
+- **ウェブ、CLI、SDK** — [ウェブ版](https://lm.ikale.io)では、手元の回答を貼り付けることも、API にリクエストを送ることもできます。コマンドラインツール `fpd` は、進捗のリアルタイム表示、複数回の検出、JSON 出力に対応しています。[SDK](https://lm.ikale.io/docs/en/sdk) を使えば、TypeScript、Rust、Go、Python、C# から、CLI と同じ方法で回答を採点したり、API 経由でモデルを検出したりできます。
 - **対応プロトコル** — OpenAI Responses、Chat Completions、Anthropic Messages に対応しています。デフォルトでは SSE で応答をストリーミングします。
 - **サンプルライブラリ** — GPT、Claude、Gemini、Grok、Qwen、DeepSeek などのモデルの回答例をウェブ版で閲覧・エクスポートできます。
 - **トークナイザー探査** — デフォルトではオフです。ウェブ版の API 設定で「トークナイザー探査」をオンにするか、CLI で `--tokenizer` を指定すると、短いリクエストを約 12 件追加で送信します。API のレスポンスに含まれる `usage` のトークン数から、実際に使われているトークナイザーが指定したモデルのものと一致するかを調べます。探査の完了を待たずに検出結果が表示され、探査結果が順位や信頼度に影響することもありません。複数のモデルが同じトークナイザーを使うこともあります。
@@ -64,7 +64,7 @@ Windows で Codex CLI を使う場合は、`--codex-cli-path` で `codex.exe` �
 
 ### SDK
 
-どの言語の SDK でも、手元の回答を採点したり、API にリクエストを送ってモデルを検出したりできます。
+どの言語の SDK でも、手元の回答を採点したり、API にリクエストを送ってモデルを検出したりできます。C#（.NET 10）では [SDK プロジェクト](sdk/dotnet/README.md)を参照し、ローカルのデータを読み込みます。
 
 ```sh
 npm install lmfpd-sdk                             # TypeScript (Node.js 22+ または Bun 1.5.0+)
@@ -95,7 +95,7 @@ bun run typecheck    # ウェブ版、CLI、ドキュメントの型をチェッ
 bun run build        # ウェブ版とドキュメントをビルドして web/dist に出力
 bun run build:cli    # npm 配布用の CLI を dist/fpd に出力
 bun run fpd --help   # リポジトリから直接 CLI を実行
-bun run sdk:check    # 共通のテストデータで 4 言語の SDK を検証
+bun run sdk:check    # 共通のテストデータで 各言語の SDK を検証
 ```
 
 ## ドキュメント
@@ -106,7 +106,7 @@ bun run sdk:check    # 共通のテストデータで 4 言語の SDK を検証
 | --- | --- |
 | [ウェブ版](https://lm.ikale.io/docs/en/web) | 回答の収集方法、API 設定、結果の見方、トークナイザー探査、接続方式 |
 | [コマンドライン](https://lm.ikale.io/docs/en/cli) | モデルの検出、トークナイザー探査、サンプリングと再開、ライブラリへの登録、再学習 |
-| [SDK](https://lm.ikale.io/docs/en/sdk) | TypeScript、Rust、Go、Python でのインストール、回答の採点と API 経由の検出、参照データのキャッシュ、API |
+| [SDK](https://lm.ikale.io/docs/en/sdk) | TypeScript、Rust、Go、Python、C# でのインストール、回答の採点と API 経由の検出、参照データのキャッシュ、API |
 | [検出の仕組み](https://lm.ikale.io/docs/en/principles) | プロンプトと特徴量、順位付け、信頼度の較正、トークナイザー探査 |
 | [デプロイ](https://lm.ikale.io/docs/en/deployment) | Cloudflare Pages、GitHub Pages、Vercel、独自の Worker プロキシ |
 | [リファレンス](https://lm.ikale.io/docs/en/reference/data) | データファイル、サンプルのアーカイブ、プロキシ API |

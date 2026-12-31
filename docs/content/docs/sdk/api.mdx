@@ -79,6 +79,23 @@ def build_request(config: Mapping[str, Any], prompt: str) -> dict[str, Any]
 def parse_numbers(text: str) -> list[int]
 ```
 
+```csharp tab="C#"
+// Lmfpd.Detector
+static Detector Load(string directory)
+static Detector Load(Stream bank, Stream detector)
+string BuiltAt { get; }
+Task<DetectResult> DetectAsync(DetectConfig config, Action<int, Sample>? onSample = null,
+    HttpMessageHandler? handler = null, CancellationToken cancellationToken = default)
+Analysis Analyze(Output[] outputs, bool strict = false)
+
+static Challenge[] GenerateChallenges(int count = 3)
+static Challenge GenerateChallenge(int expectedCount)
+static Task<Sample> RequestSampleAsync(DetectConfig config, Challenge challenge,
+    HttpMessageHandler? handler = null, CancellationToken cancellationToken = default)
+static Request BuildRequest(DetectConfig config, string prompt)
+static int[] ParseNumbers(string text)
+```
+
 | TypeScript | 做什么 |
 | --- | --- |
 | `loadDetector` | 读取参考数据，参数见[参考数据](./data.mdx) |
@@ -94,9 +111,11 @@ def parse_numbers(text: str) -> list[int]
 
 `buildRequest` 返回的请求头里有你的 Key，不要把它整个打进日志。
 
+C# 用 `System.Text.Json` 保存 `DetectConfig` 时会省略 `ApiKey`。重新加载配置后，记得补上 Key。
+
 ## 检测参数 [#detect-config]
 
-TypeScript 用 `baseUrl` 这样的写法，Rust 和 Python 用 `base_url`，Go 用 `BaseURL`。下表列 TypeScript 的名字，Go 有差别的地方另外注明。
+TypeScript 用 `baseUrl` 这样的写法，Rust 和 Python 用 `base_url`，Go 用 `BaseURL`，C# 用 `BaseUrl`，通过 `new DetectConfig(baseUrl, apiKey, model)` 创建配置。下表列 TypeScript 的名字，Go 有差别的地方另外注明。
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
@@ -122,7 +141,7 @@ TypeScript 用 `baseUrl` 这样的写法，Rust 和 Python 用 `base_url`，Go �
 
 请求不跟随重定向。接口换过域名的话，直接填新地址。
 
-接口在 `opencode.ai` 上时用 TypeScript 版。它会带上对方要求的会话请求头，另外三种语言不带，请求会被拒绝。
+接口在 `opencode.ai` 上时用 TypeScript 或 C#，这两种 SDK 会带上对方要求的会话请求头。C# 传入自定义 `handler` 时，请关闭自动重定向。
 
 ## 显示进度 [#progress]
 
@@ -153,15 +172,20 @@ def show(index, sample):
 result = detector.detect(base_url, api_key, model, on_sample=show)
 ```
 
+```csharp tab="C#"
+var result = await detector.DetectAsync(config, (index, sample) =>
+    Console.WriteLine($"{index + 1} {sample.State} {sample.Count}/{sample.ExpectedCount}"));
+```
+
 每条样本先是 `queued`，发出请求后变成 `waiting`，收到第一个字节后变成 `streaming`，最后停在 `complete`、`truncated`、`failed` 或 `cancelled`。不用流式时没有 `streaming`。同一个状态可能连续出现很多次，因为每收到一段文字都会通知一次。
 
-回调不会同时执行两个。在 Rust、Go 和 Python 里，回调跑得慢会拖慢取样，耗时的事放到别处做。
+回调不会同时执行两个。在 Rust、Go、Python 和 C# 里，回调跑得慢会拖慢取样，耗时的事放到别处做。
 
-回调自己出错时，四种语言的表现不同：TypeScript 抛成未捕获的异常，不影响检测；Python 会让 `detect` 抛出同一个异常；Rust 的 panic 会从 `detect_with` 传出来；Go 的 panic 会让程序退出。
+回调出错时，TypeScript 抛出未捕获的异常，检测继续。Python 的 `detect` 会抛出原异常。C# 的 `DetectAsync` 会取消同一轮中尚未完成的请求，再抛出原异常。Rust 的 panic 会从 `detect_with` 传出来。Go 的 panic 会让程序退出。
 
 ## 返回字段
 
-下面是 TypeScript、Rust 和 Python 的字段名。Go 用首字母大写的写法，如 `ResponseModel`，转成 JSON 后和下表一致。
+下面是 TypeScript、Rust 和 Python 的字段名。Go 和 C# 用 `ResponseModel` 这样的写法。Go 转成 JSON 后和下表一致。C# 要得到相同的字段名，把 `JsonSerializerOptions.PropertyNamingPolicy` 设为 `JsonNamingPolicy.SnakeCaseLower`。
 
 ### `detect` 的结果
 
@@ -201,7 +225,7 @@ result = detector.detect(base_url, api_key, model, on_sample=show)
 | `calibration` | 置信度校准的编号和参数，记录版本时用 |
 | `used_outputs` | 用了几条有效回答 |
 | `diagnostics` | 每条回答读出多少个数、至少要多少、有没有采用、有多少个数超出范围 |
-| `sequence` | 判断数字像不像模型写的用到的几个数，见[排名怎么算](../principles/ranking.mdx#sequence-check) |
+| `sequence` | 判断数字像不像模型写的用到的几个数，见[排名怎么算](../principles/ranking.mdx#sequence-check)。C# 中没有相邻数字可比较时，`SmallStepShare` 为空 |
 | `method` | 打分方法的名称 |
 | `model_version` | 检测器的 SHA-256，记录版本时用 |
 | `evidence` | 一句英文说明，写着为什么是这个 `decision` |
@@ -215,19 +239,21 @@ result = detector.detect(base_url, api_key, model, on_sample=show)
 | 函数 | 什么时候报错 |
 | --- | --- |
 | `loadDetector` | 数据下载不到、读不出来，或者 SDK 版本太旧 |
-| `detect` | 只有参数不对时；请求失败写在样本的 `error` 里 |
+| `detect` | 参数不对时会报错。请求失败写在样本的 `error` 里。回调抛出异常时，见[显示进度](#progress) |
 | `analyze` | 回答不是一到三条，或 `expected_count` 不是正整数 |
 | `generateChallenges` | `count` 不在 1 到 3 之间 |
-| `requestSample` | TypeScript 和 Python 在参数不对时报错，Rust 和 Go 写进样本的 `error` |
+| `requestSample` | TypeScript 和 Python 在参数不对时报错，Rust、Go 和 C# 写进样本的 `error` |
 | `buildRequest` | 参数不对；TypeScript 不抛异常，返回 `{ error }` |
 
-TypeScript 抛出 `Error`，Python 抛出 `LmfpdError`，Rust 和 Go 返回错误值。
+TypeScript 抛出 `Error`，Python 抛出 `LmfpdError`，Rust 和 Go 返回错误值。C# 的参数错误会抛出 `ArgumentException`。
 
 样本 `error` 里的 Key 会换成 `[REDACTED]`，最多保留 500 个字符。遇到「Too few valid numbers」，说明回答里读出的数不够，多半是模型拒绝了，或者只写了一小段。
 
 ## 取消和超时
 
-TypeScript 和 Go 可以中途取消。取消后 `error` 会写明这一轮没有打分，已经发出的请求仍可能计费：
+在 TypeScript 和 C# 中，如果调用前就已取消，返回的 `challenges` 和 `samples` 都是空数组，进度回调也不会执行。
+
+TypeScript、Go 和 C# 可以中途取消。取消后 `error` 会写明这一轮没有打分，已经发出的请求仍可能计费：
 
 ```ts tab="TypeScript"
 const result = await detector.detect(config, { signal: AbortSignal.timeout(300_000) })
@@ -239,6 +265,11 @@ defer cancel()
 result, err := detector.Detect(ctx, config)
 ```
 
+```csharp tab="C#"
+using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+var result = await detector.DetectAsync(config, cancellationToken: deadline.Token);
+```
+
 Rust 和 Python 不能取消，调用会一直占着当前线程。异步程序里把它放到单独的线程，例如 `asyncio.to_thread` 或 `tokio::task::spawn_blocking`。
 
-`timeout` 只管到第一个字节。流式回答开始之后就不再计时，对方中途卡住会一直等。TypeScript 和 Go 像上面那样加一个总时限；Rust 和 Python 需要硬性时限时，放到子进程里跑。
+`timeout` 只管到第一个字节。流式回答开始之后就不再计时，对方中途卡住会一直等。TypeScript、Go 和 C# 可以像上面那样加一个总时限；Rust 和 Python 需要硬性时限时，放到子进程里跑。

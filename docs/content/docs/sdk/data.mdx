@@ -3,7 +3,9 @@ title: 参考数据
 description: SDK 第一次运行会下载什么、存在哪、怎么更新，以及在内网或离线机器上怎么用。
 ---
 
-SDK 打分要用参考数据。第一次加载时，它会自动下载约 8 MB，解压后存成一个 13 MB 左右的缓存文件。之后每次启动直接读缓存，不等网络。
+C# 用 `Detector.Load("../dubias/data")` 读取同一次构建的 `unified_bank.json` 和 `shared_detector.bin`。也可以按这个顺序把两个文件的流传给 `Detector.Load(bankStream, detectorStream)`，用完后自行关闭这两个流。更新数据后要重新加载。
+
+下文的下载和缓存设置适用于 TypeScript、Rust、Go 和 Python。第一次加载时，SDK会自动下载约 8 MB，解压后存成一个 13 MB 左右的缓存文件。之后每次启动直接读缓存，不等网络。
 
 能正常上网的机器什么都不用配。下面说的是下载慢、机器不能联网，或者想自己决定什么时候更新的情况。
 
@@ -68,7 +70,7 @@ detector = lmfpd.load("https://cdn.jsdmirror.com/npm/lmfpd-data@latest/")
 
 ## 在不能联网的机器上用
 
-找一台能上网的机器，用任意一种语言的 SDK 加载一次，再把生成的 `data.bin` 拷到离线机器的缓存位置。放在别的位置也行，用 `cache` 指过去：
+找一台能上网的机器，用上述四种 SDK 中的任意一种加载一次，再把生成的 `data.bin` 拷到离线机器的缓存位置。放在别的位置也行，用 `cache` 指过去：
 
 ```ts tab="TypeScript"
 const detector = await loadDetector({ cache: '/opt/lmfpd/data.bin' })

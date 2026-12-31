@@ -27,7 +27,7 @@
 
 An API provider may advertise one model and route your requests to another. Dubias asks the model to list about 300 integers from 1 to 355, picking whatever comes to mind. Even when asked to choose at random, each model tends to favor certain numbers, ranges, and final digits. Dubias compares that pattern with the fingerprints in its reference library and ranks the closest matches.
 
-- **Web, CLI, and SDKs** — Paste replies into the [web detector](https://lm.ikale.io) or let it query an API. The `fpd` CLI supports live progress, multiple rounds, and JSON output. The [SDKs](https://lm.ikale.io/docs/en/sdk) let you score replies or query an API from TypeScript, Rust, Go, or Python using the same scoring method as the CLI.
+- **Web, CLI, and SDKs** — Paste replies into the [web detector](https://lm.ikale.io) or let it query an API. The `fpd` CLI supports live progress, multiple rounds, and JSON output. The [SDKs](https://lm.ikale.io/docs/en/sdk) let you score replies or query an API from TypeScript, Rust, Go, Python, or C# using the same scoring method as the CLI.
 - **API support** — Dubias supports OpenAI Responses, Chat Completions, and Anthropic Messages. It streams responses over SSE by default.
 - **Reference library** — Browse and export samples from GPT, Claude, Gemini, Grok, Qwen, DeepSeek, and other model families on the website.
 - **Optional tokenizer probe** — Enable “Tokenizer probe” in the web API settings or pass `--tokenizer` to the CLI. Dubias sends about 12 extra short requests and uses the token counts in `usage` to check whether the tokenizer matches the one expected for the model you named. The probe is off by default. The ranking and confidence estimates are independent of the probe and appear without waiting for it. Many models share a tokenizer.
@@ -64,7 +64,7 @@ For Codex CLI mode on Windows, use `--codex-cli-path` to specify the path to the
 
 ### SDKs
 
-All four SDKs let you score existing replies or run a check against an API.
+All SDKs let you score existing replies or check an API. For C# on .NET 10, reference the [SDK project](sdk/dotnet/README.md) and load the local data.
 
 ```sh
 npm install lmfpd-sdk                             # TypeScript (Node.js 22+ or Bun 1.5.0+)
@@ -95,7 +95,7 @@ bun run typecheck    # Type-check the website, CLI, and docs
 bun run build        # Build the website and the docs into web/dist
 bun run build:cli    # Pack the npm CLI into dist/fpd
 bun run fpd --help   # Run the CLI from the repository
-bun run sdk:check    # Check all four SDKs against the shared fixtures
+bun run sdk:check    # Check all SDKs against the shared fixtures
 ```
 
 ## Documentation
@@ -106,7 +106,7 @@ Read the [full documentation](https://lm.ikale.io/docs/en) or browse the [source
 | --- | --- |
 | [Website](https://lm.ikale.io/docs/en/web) | Sampling modes, API configuration, reading results, tokenizer probe, connection modes |
 | [Command line](https://lm.ikale.io/docs/en/cli) | Detection, the optional tokenizer probe, sampling and resuming, enrollment and retraining |
-| [SDK](https://lm.ikale.io/docs/en/sdk) | Installing the TypeScript, Rust, Go, and Python SDKs, scoring and live detection, reference data caching, API |
+| [SDK](https://lm.ikale.io/docs/en/sdk) | Installing the TypeScript, Rust, Go, Python, and C# SDKs, scoring and live detection, reference data caching, API |
 | [How it works](https://lm.ikale.io/docs/en/principles) | Challenges and features, ranking, confidence calibration, the tokenizer probe |
 | [Deployment](https://lm.ikale.io/docs/en/deployment) | Cloudflare Pages, GitHub Pages, Vercel, a self-deployed Worker proxy |
 | [Reference](https://lm.ikale.io/docs/en/reference/data) | Data files and sample archives, proxy API |

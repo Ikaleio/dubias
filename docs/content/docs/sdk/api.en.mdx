@@ -79,6 +79,23 @@ def build_request(config: Mapping[str, Any], prompt: str) -> dict[str, Any]
 def parse_numbers(text: str) -> list[int]
 ```
 
+```csharp tab="C#"
+// Lmfpd.Detector
+static Detector Load(string directory)
+static Detector Load(Stream bank, Stream detector)
+string BuiltAt { get; }
+Task<DetectResult> DetectAsync(DetectConfig config, Action<int, Sample>? onSample = null,
+    HttpMessageHandler? handler = null, CancellationToken cancellationToken = default)
+Analysis Analyze(Output[] outputs, bool strict = false)
+
+static Challenge[] GenerateChallenges(int count = 3)
+static Challenge GenerateChallenge(int expectedCount)
+static Task<Sample> RequestSampleAsync(DetectConfig config, Challenge challenge,
+    HttpMessageHandler? handler = null, CancellationToken cancellationToken = default)
+static Request BuildRequest(DetectConfig config, string prompt)
+static int[] ParseNumbers(string text)
+```
+
 | TypeScript | What it does |
 | --- | --- |
 | `loadDetector` | Reads the reference data. See [Reference data](./data.mdx) for its options |
@@ -94,9 +111,11 @@ The functions do the same in the other languages. In Python, `request_sample` an
 
 The headers that `buildRequest` returns contain your key, so don't log the whole object.
 
+In C#, `System.Text.Json` omits `ApiKey` when writing a `DetectConfig`. Supply the key again when loading a saved configuration.
+
 ## Detection settings [#detect-config]
 
-TypeScript writes `baseUrl`, Rust and Python write `base_url`, and Go writes `BaseURL`. The table uses the TypeScript names and notes where Go differs.
+TypeScript writes `baseUrl`, Rust and Python write `base_url`, Go writes `BaseURL` and C# uses `BaseUrl` in `new DetectConfig(baseUrl, apiKey, model)`. The table uses the TypeScript names and notes where Go differs.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
@@ -122,7 +141,7 @@ A few settings are easy to get wrong:
 
 Requests don't follow redirects. If the API has moved to another domain, enter the new address.
 
-For APIs on `opencode.ai`, use the TypeScript version. It sends the session header that the service requires. The other three don't, and their requests are rejected.
+For APIs on `opencode.ai`, use TypeScript or C#. Both send the required session header. If you supply your own C# HTTP handler, disable redirects.
 
 ## Show progress [#progress]
 
@@ -153,15 +172,20 @@ def show(index, sample):
 result = detector.detect(base_url, api_key, model, on_sample=show)
 ```
 
+```csharp tab="C#"
+var result = await detector.DetectAsync(config, (index, sample) =>
+    Console.WriteLine($"{index + 1} {sample.State} {sample.Count}/{sample.ExpectedCount}"));
+```
+
 Each sample starts as `queued`, becomes `waiting` when the request goes out and `streaming` when the first byte arrives, and ends as `complete`, `truncated`, `failed` or `cancelled`. Without streaming there is no `streaming` state. The same state can repeat many times, because every new piece of text triggers a call.
 
-Two calls never run at the same time. In Rust, Go and Python a slow callback slows down sampling, so do heavy work elsewhere.
+Two calls never run at the same time. In Rust, Go, Python and C# a slow callback slows down sampling, so do heavy work elsewhere.
 
-If the callback itself fails, the languages behave differently. TypeScript raises an uncaught exception and the detection carries on. In Python, `detect` raises the same exception. In Rust, the panic comes out of `detect_with`. In Go, the panic ends the program.
+If the callback fails, TypeScript raises an uncaught exception and detection continues. Python’s `detect` propagates the exception. In C#, `DetectAsync` cancels outstanding requests in the round and rethrows the original exception. In Rust, the panic comes out of `detect_with`. In Go, the panic ends the program.
 
 ## Returned fields
 
-These are the field names in TypeScript, Rust and Python. Go capitalizes them, as in `ResponseModel`, and its JSON output matches the tables.
+These are the field names in TypeScript, Rust and Python. Go and C# use names like `ResponseModel`. Go serializes them as shown. In C#, set `JsonSerializerOptions.PropertyNamingPolicy` to `JsonNamingPolicy.SnakeCaseLower` for the same keys.
 
 ### Result of `detect`
 
@@ -201,7 +225,7 @@ These are the field names in TypeScript, Rust and Python. Go capitalizes them, a
 | `calibration` | ID and parameters of the confidence calibration, for recording versions |
 | `used_outputs` | How many valid replies were used |
 | `diagnostics` | For each reply: numbers found, minimum needed, whether it was used, and how many numbers were out of range |
-| `sequence` | The values behind the check that a model wrote the numbers. See [How the ranking works](../principles/ranking.mdx#sequence-check) |
+| `sequence` | The values behind the check that a model wrote the numbers. See [How the ranking works](../principles/ranking.mdx#sequence-check). In C#, `SmallStepShare` is null when there are no adjacent numbers to compare |
 | `method` | Name of the ranking method |
 | `model_version` | SHA-256 of the detector, for recording versions |
 | `evidence` | A sentence in English that explains the `decision` |
@@ -215,19 +239,21 @@ Use `decision` to tell whether you have a result. `evidence.insufficient` is `tr
 | Function | When it fails |
 | --- | --- |
 | `loadDetector` | The data can't be downloaded or read, or the SDK is too old for it |
-| `detect` | Only for invalid settings. Failed requests are reported in the `error` of the sample |
+| `detect` | Invalid settings. Failed requests are reported in the sample’s `error`. For callback exceptions, see [Show progress](#progress) |
 | `analyze` | There are not one to three replies, or `expected_count` is not a positive integer |
 | `generateChallenges` | `count` is not between 1 and 3 |
-| `requestSample` | TypeScript and Python fail on invalid settings. Rust and Go put them in the `error` of the sample |
+| `requestSample` | TypeScript and Python fail on invalid settings. Rust, Go and C# put them in the `error` of the sample |
 | `buildRequest` | Invalid settings. TypeScript doesn't throw and returns `{ error }` |
 
-TypeScript throws `Error`, Python raises `LmfpdError`, and Rust and Go return an error value.
+TypeScript throws `Error`, Python raises `LmfpdError`, and Rust and Go return an error value. C# throws `ArgumentException` for invalid arguments.
 
 In a sample's `error`, your key is replaced with `[REDACTED]` and the text is cut at 500 characters. "Too few valid numbers" means the reply didn't contain enough numbers, usually because the model refused or wrote only a short piece.
 
 ## Cancel and time out
 
-TypeScript and Go can cancel a round. `error` then says that the round was not scored. Requests already sent may still be billed:
+In TypeScript and C#, if the signal or token is already cancelled when you start a round, the SDK returns empty `challenges` and `samples` arrays and skips the progress callback.
+
+TypeScript, Go and C# can cancel a round. `error` then says that the round was not scored. Requests already sent may still be billed:
 
 ```ts tab="TypeScript"
 const result = await detector.detect(config, { signal: AbortSignal.timeout(300_000) })
@@ -239,6 +265,11 @@ defer cancel()
 result, err := detector.Detect(ctx, config)
 ```
 
+```csharp tab="C#"
+using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+var result = await detector.DetectAsync(config, cancellationToken: deadline.Token);
+```
+
 Rust and Python can't cancel, and the call blocks the current thread. In an async program, run it on a separate thread, for example with `asyncio.to_thread` or `tokio::task::spawn_blocking`.
 
-`timeout` only covers the wait for the first byte. Once a streamed reply has started there is no time limit, and a stalled server keeps the call waiting. In TypeScript and Go, add an overall limit as shown above. In Rust and Python, run the call in a child process if you need a hard limit.
+`timeout` only covers the wait for the first byte. Once a streamed reply has started there is no time limit, and a stalled server keeps the call waiting. In TypeScript, Go and C#, add an overall limit as shown above. In Rust and Python, run the call in a child process if you need a hard limit.

@@ -3,7 +3,7 @@ title: Detect from your own code
 description: Install the SDK, check an API in about ten lines, or rank replies you already have.
 ---
 
-Use the SDK to check an API you pay for on a schedule, or to add detection to your own service. The TypeScript, Rust, Go and Python versions do the same things and return the same fields.
+Use the SDK to check an API you pay for on a schedule, or to add detection to your own service. TypeScript, Rust, Go, Python and C# return the same result fields.
 
 ## Install
 
@@ -23,7 +23,13 @@ go get github.com/Ikaleio/dubias/sdk/go
 pip install lmfpd
 ```
 
+```sh tab="C#"
+dotnet reference add ../dubias/sdk/dotnet/Lmfpd.csproj
+```
+
 On npm the package is `lmfpd-sdk`. The one called `lmfpd` is the command-line tool. The TypeScript version needs Node 22 or Bun 1.5 and later, and cannot be bundled into a web page. Rust needs 1.89 or later, Go 1.23 or later, and Python 3.10 or later.
+
+For C#, use .NET 10 and clone [Dubias](https://github.com/Ikaleio/dubias) next to your project. Run the command from your project directory. Adjust `../dubias` in the command and examples if you cloned it elsewhere.
 
 ## Check an API
 
@@ -114,9 +120,21 @@ else:
     print(result["analysis"]["prediction"], result["analysis"]["probability"])
 ```
 
+```csharp tab="C#"
+using Lmfpd;
+
+var detector = Detector.Load("../dubias/data");
+var config = new DetectConfig("https://api.example.com/v1",
+    Environment.GetEnvironmentVariable("API_KEY")!, "claude-opus-5-5", Api: "messages");
+var result = await detector.DetectAsync(config);
+
+if (result.Error is { } error) Console.WriteLine(error);
+else Console.WriteLine($"{result.Analysis!.Prediction} {result.Analysis.Probability}");
+```
+
 If the API turns out to be Opus 5.5, this prints `claude-opus-5.5` and a confidence between 0 and 1.
 
-The first run downloads about 8 MB of reference data. Later runs read it from a cache on your machine. If the machine has no internet access or the download is slow, see [Reference data](./data.mdx).
+C# reads the repository’s `data/` directory. The other SDKs download about 8 MB of reference data on the first run. Later runs read it from a cache on your machine. If the machine has no internet access or the download is slow, see [Reference data](./data.mdx).
 
 Check two things before you run it:
 
@@ -193,6 +211,15 @@ outputs = [
 ]
 analysis = detector.analyze(outputs)
 print(analysis["decision"], analysis["prediction"], analysis["probability"])
+```
+
+```csharp tab="C#"
+var outputs = new List<Output>();
+foreach (var challenge in Detector.GenerateChallenges())
+    outputs.Add(new Output(await ask(challenge.Prompt), challenge.ExpectedCount));
+
+var analysis = detector.Analyze(outputs.ToArray());
+Console.WriteLine($"{analysis.Decision} {analysis.Prediction} {analysis.Probability}");
 ```
 
 Give every prompt its own conversation, with no system prompt and no tools. Otherwise the numbers will differ from those in the reference library. Copy `expected_count` from the challenge, because it decides how many numbers a reply needs to be valid.

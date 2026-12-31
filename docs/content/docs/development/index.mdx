@@ -33,7 +33,7 @@ bun run dev
 | `web/` | 检测页和样本库页面 |
 | `cli/` | 命令行工具，包括采样、入库和重训 |
 | `shared/` | 网页、命令行和 SDK 共用的代码 |
-| `sdk/` | 四种语言的 SDK |
+| `sdk/` | 各语言的 SDK 和共用的测试数据 |
 | `worker/` | 转发代理 |
 | `api/` | 本站代理多加的限制和限速 |
 | `docs/` | 你正在看的文档 |
@@ -61,9 +61,9 @@ bun run dev
 | 模型列表 | `model-list.ts` |
 | 参考数据的格式、入库时的统计 | `reference.ts`、`builder.ts` |
 
-Rust、Go 和 Python 的 SDK 各自实现了一遍打分和请求。改了读数字、打分或请求的规则，要在三种语言里跟着改，再用下面的 `sdk:check` 核对结果是否一致。
+改了读数字、打分或请求的规则，要同步检查 Rust、Go、Python 和 C# 的实现，再用下面的 `sdk:check` 核对结果是否一致。
 
-改 `rerank-kernel.rs` 之后运行 `bun sdk/scripts/build-rerank.ts` 重新生成 `rerank-wasm.ts`，需要 Rust 和 `wasm32-unknown-unknown` 目标。
+改 `rerank-kernel.rs` 后，先用 `bun sdk/scripts/build-rerank.ts` 重新生成 `shared/rerank-wasm.ts`，再用 `bun run sdk:generate` 将同一份内核写入 `sdk/dotnet/rerank.wasm`。第一步需要 Rust 和 `wasm32-unknown-unknown` 目标。
 
 ## 提交前检查
 
@@ -79,7 +79,7 @@ bun run build
 | 改了什么 | 还要运行 |
 | --- | --- |
 | 打分代码 | `bun run holdout:evaluate`，在 `holdout/report/latest.md` 里看识别结果有没有变差 |
-| SDK，或者共用的题目、读数字、打分、请求代码 | `bun run sdk:generate`，再运行 `bun run sdk:check`；需要装好 Rust、Go 和 uv |
+| SDK，或者共用的题目、读数字、打分、请求代码 | `bun run sdk:generate`，再运行 `bun run sdk:check`；需要装好 Rust、Go、uv 和 .NET 10 SDK |
 | `data/` 里的参考数据 | 同上 |
 
 这些命令都不会请求模型 API。`holdout:collect` 会，而且按你的 API 计费，只在要采新的评估回答时用。
@@ -96,7 +96,7 @@ bun run build
 | --- | --- |
 | 命令行 `lmfpd` | 改动合进 `main` 后自动发布，版本号按时间生成 |
 | SDK 用的数据包 `lmfpd-data` | 参考数据合进 `main` 后自动发布，内容没变就跳过 |
-| 四种语言的 SDK | 推送 `sdk/v` 开头的标签 |
+| TypeScript、Rust、Go 和 Python SDK | 推送 `sdk/v` 开头的标签 |
 | 网站 | `bun run build`，再运行 `bun run deploy:pages` |
 | 本站代理 | `bun run deploy:proxy` |
 

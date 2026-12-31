@@ -1,0 +1,29 @@
+name: Check .NET SDK
+
+on:
+  pull_request:
+    paths: &dotnet_paths
+      - 'sdk/dotnet/**'
+      - 'sdk/conformance/**'
+      - 'sdk/scripts/build-rerank.ts'
+      - 'sdk/scripts/generate.ts'
+      - 'shared/rerank-wasm.ts'
+      - 'data/shared_detector.bin'
+      - 'data/unified_bank.json'
+      - '.github/workflows/dotnet.yml'
+  push:
+    branches: [main]
+    paths: *dotnet_paths
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet run --project sdk/dotnet/Conformance -c Release -- sdk/conformance data
