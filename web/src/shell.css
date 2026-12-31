@@ -20,10 +20,16 @@
   .fp-repository-star { width: 2rem; padding: 0; }
 }
 .fp-nav { position: relative; display: flex; gap: 1.5rem; justify-self: center; height: 100%; }
-.fp-nav a { position: relative; display: flex; align-items: center; height: 100%; font-size: 0.875rem; color: var(--muted-foreground); text-decoration: none; }
+.fp-nav a { position: relative; display: flex; align-items: center; height: 100%; font-size: 0.875rem; color: var(--muted-foreground); text-decoration: none; white-space: nowrap; }
 .fp-nav a:hover, .fp-nav a[aria-current="page"] { color: var(--foreground); }
 .fp-nav a[aria-current="page"] { font-weight: 500; }
 .fp-nav-indicator { position: absolute; pointer-events: none; left: 0; bottom: -1px; height: 2px; background: var(--primary); }
+@media (max-width: 375px), (min-width: 640px) and (max-width: 767px) {
+  .fp-nav { gap: .75rem; }
+}
+@media (min-width: 640px) and (max-width: 767px) {
+  .fp-topbar-inner { grid-template-columns: 1fr auto minmax(max-content, 1fr); }
+}
 @media (max-width: 639px) {
   :root { --fp-topbar-height: 88px; }
   .fp-topbar-inner { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 56px 32px; }

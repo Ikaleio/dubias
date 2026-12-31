@@ -61,8 +61,7 @@ function ThemeMenu({ locale }: { locale: Locale }) {
 }
 
 /**
- * The detector's top bar (design.md 3「应用外壳」) with the docs as the current section: "Detect" and "Library" lead
- * back into the detector, which is another app, so they are plain links.
+ * The docs share the detector's top bar. Links back to the detector cross apps.
  */
 export function SiteHeader({ locale }: { locale: Locale }) {
   const text = siteText[locale]
@@ -95,6 +94,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
         </Link>
         <nav ref={navRef} className="fp-nav" aria-label={text.navigation}>
           <a href={`${appUrl}#/`}>{text.detect}</a>
+          <a href={`${appUrl}#/history`}>{text.history}</a>
           <a href={`${appUrl}#/library`}>{text.library}</a>
           <Link to={home} aria-current="page">{text.docs}</Link>
           {indicator && <span aria-hidden="true" className="fp-nav-indicator" style={{ width: indicator.width, transform: `translateX(${indicator.x}px)` }} />}

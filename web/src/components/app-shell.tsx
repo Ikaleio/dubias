@@ -16,6 +16,7 @@ import brandLogo from '@/assets/branding/logo.webp'
 import { LOCALES, useI18n, type Locale } from '@/i18n'
 import { useMotionPreset } from '@/lib/motion'
 import { BankContext } from '@/lib/bank-context'
+import { HistoryContext, useHistoryStore } from '@/lib/detection-history'
 import { docsHref } from '@/lib/docs'
 import { markStarVisited, REPOSITORY_URL } from '@/lib/star'
 import * as client from '@/lib/client'
@@ -100,6 +101,7 @@ export function AppShell({ detect }: { detect: ReactNode }) {
   const { smooth, reduced } = useMotionPreset()
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const history = useHistoryStore()
   const pageTransition = useRef<ViewTransition | null>(null)
   const navRef = useRef<HTMLElement>(null)
   const [indicator, setIndicator] = useState<{ x: number; width: number } | null>(null)
@@ -124,18 +126,19 @@ export function AppShell({ detect }: { detect: ReactNode }) {
   }, [pathname, t])
   const links = [
     { to: '/', label: t('app.detect'), end: true },
+    { to: '/history', label: t('app.history'), end: false },
     { to: '/library', label: t('app.library'), end: false },
   ]
 
   function navigatePage(event: MouseEvent<HTMLAnchorElement>, to: string) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    const fromLibrary = pathname.startsWith('/library')
-    const toLibrary = to === '/library'
-    if (fromLibrary === toLibrary || window.matchMedia('(prefers-reduced-motion: reduce)').matches || !document.startViewTransition) return
+    const from = links.findIndex(link => link.to === pathname || pathname.startsWith(link.to + '/'))
+    const dest = links.findIndex(link => link.to === to)
+    if (from === dest || window.matchMedia('(prefers-reduced-motion: reduce)').matches || !document.startViewTransition) return
 
     event.preventDefault()
     pageTransition.current?.skipTransition()
-    document.documentElement.dataset.pageDirection = toLibrary ? 'forward' : 'back'
+    document.documentElement.dataset.pageDirection = dest > from ? 'forward' : 'back'
     const transition = document.startViewTransition(() => {
       flushSync(() => navigate(to))
     })
@@ -199,10 +202,12 @@ export function AppShell({ detect }: { detect: ReactNode }) {
       </header>
       <main>
         <BankBoundary>
-          <div style={{ display: pathname === '/' ? 'contents' : 'none' }} aria-hidden={pathname !== '/'}>
-            {detect}
-          </div>
-          {pathname !== '/' && <Suspense fallback={null}><Outlet /></Suspense>}
+          <HistoryContext.Provider value={history}>
+            <div style={{ display: pathname === '/' ? 'contents' : 'none' }} aria-hidden={pathname !== '/'}>
+              {detect}
+            </div>
+            {pathname !== '/' && <Suspense fallback={null}><Outlet /></Suspense>}
+          </HistoryContext.Provider>
         </BankBoundary>
       </main>
       <footer className="fp-footer text-meta text-muted-foreground">
@@ -238,7 +243,7 @@ function useBank() {
   return { bank, failed, reload: load }
 }
 
-/** 样本库是两个页面的共同依赖：加载中显示骨架，失败显示重试。 */
+/** 各页共用样本库，加载中显示骨架，失败显示重试。 */
 function BankBoundary({ children }: { children: ReactNode }) {
   const { t } = useI18n()
   const { bank, failed, reload } = useBank()

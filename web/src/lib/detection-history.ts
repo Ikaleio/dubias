@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type { Analysis, Challenge } from '@lmfpd/shared/types'
 import type { Mode } from '@/components/sample-card'
@@ -66,10 +66,9 @@ function savedTokenizer(session: TokenizerSession) {
   }
 }
 
-export function useDetectionHistory(result: Analysis | null, session: TokenizerSession) {
+export function useHistoryStore() {
   const { t } = useI18n()
   const [records, setRecords] = useState<DetectionRecord[]>([])
-  const current = useRef<DetectionRecord | null>(null)
 
   const sync = useCallback(() => {
     try { setRecords(readHistory()) }
@@ -108,6 +107,19 @@ export function useDetectionHistory(result: Analysis | null, session: TokenizerS
     } catch { toast.error(t('history.storageError'), { id: key }) }
   }, [t])
 
+  function remove(id?: string) {
+    change(entries => id ? entries.filter(entry => entry.id !== id) : [])
+  }
+
+  return { records, change, remove }
+}
+
+export const HistoryContext = createContext<ReturnType<typeof useHistoryStore> | null>(null)
+
+export function useHistoryRecorder(result: Analysis | null, session: TokenizerSession) {
+  const { change } = useContext(HistoryContext)!
+  const current = useRef<DetectionRecord | null>(null)
+
   // Late palette and probe results can update a record, never recreate a deleted one.
   const patch = useCallback((id: string, fields: Partial<DetectionRecord>) => {
     change(entries => {
@@ -124,7 +136,7 @@ export function useDetectionHistory(result: Analysis | null, session: TokenizerS
     patch(entry.id, { tokenizer: savedTokenizer(session) })
   }, [result, session, patch])
 
-  function save(snapshot: Pick<DetectionRecord, 'result' | 'mode' | 'anomalous' | 'samples'>, requests: WebApiConfig[]) {
+  return function save(snapshot: Pick<DetectionRecord, 'result' | 'mode' | 'anomalous' | 'samples'>, requests: WebApiConfig[]) {
     const entry: DetectionRecord = {
       ...snapshot, id: crypto.randomUUID(), createdAt: Date.now(),
       targets: [...new Set(requests.map(target))],
@@ -135,10 +147,4 @@ export function useDetectionHistory(result: Analysis | null, session: TokenizerS
     change(entries => [entry, ...entries])
     return (palette: string[]) => patch(entry.id, { palette })
   }
-
-  function remove(id?: string) {
-    change(entries => id ? entries.filter(entry => entry.id !== id) : [])
-  }
-
-  return { records, save, remove }
 }

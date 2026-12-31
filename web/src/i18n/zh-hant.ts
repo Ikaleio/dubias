@@ -5,6 +5,7 @@ export const zhHant: Messages = {
     name: 'Dubias',
     description: '讓模型隨手寫幾百個整數，辨識 API 背後的大型語言模型。',
     detect: '檢測',
+    history: '歷史',
     library: '樣本庫',
     docs: '文件',
     toggleTheme: '切換主題，目前：{theme}',
@@ -146,7 +147,7 @@ export const zhHant: Messages = {
   },
   history: {
     title: '檢測歷史',
-    local: '提示詞、回覆和檢測結果僅儲存在目前的瀏覽器中，保留 {n} 天。',
+    local: '提示詞、回覆和結果僅在目前的瀏覽器保留 {n} 天。',
     prompts: '提示詞與回覆',
     noSamples: '這筆舊記錄未儲存提示詞和回覆。',
     noReply: '本輪沒有提交這道題的回覆。',

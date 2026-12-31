@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowUpRight, Copy, Download, History, Loader2, MoreVertical, RefreshCw, Star, Terminal } from 'lucide-react'
+import { ArrowUpRight, Copy, Download, Loader2, MoreVertical, RefreshCw, Star, Terminal } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -12,7 +12,6 @@ import { downloadBytes, downloadFraction, ProgressCells } from '@/components/det
 import { useDetectorDownload } from '@/lib/detector'
 import { Segmented } from '@/components/segmented'
 import { RecentModels } from '@/components/recent-models'
-import { DetectionHistory } from '@/components/detection-history'
 import { ManualPoll, offerManualPoll, type ManualAnswer } from '@/components/manual-poll'
 import { ResultPanel } from '@/components/result-panel'
 import { MonoizeStrip } from '@/components/monoize-strip'
@@ -31,7 +30,7 @@ import { trackDetection, trackEvent } from '@/lib/telemetry'
 import { apiEffortLabel, apiHostname, apiStatsEnabled } from '@/lib/detection-stats'
 import { SITE_PROXY } from '@/lib/route'
 import { useTokenizerProbe } from '@/lib/use-tokenizer-probe'
-import { useDetectionHistory } from '@/lib/detection-history'
+import { useHistoryRecorder } from '@/lib/detection-history'
 import { useConnectionRoute } from '@/lib/use-connection-route'
 import { docsHref } from '@/lib/docs'
 import { markStarVisited, REPOSITORY_URL, starPromptAllowed } from '@/lib/star'
@@ -58,7 +57,8 @@ export default function DetectRoute() {
   const i18n = useI18n()
   const { t, percent } = i18n
   const { snappy, smooth, reduced } = useMotionPreset()
-  const active = useLocation().pathname === '/'
+  const { pathname } = useLocation()
+  const active = pathname === '/'
   const [params, setParams] = useSearchParams()
   const [mode, setMode] = useState<Mode>(() => params.get('mode') === 'api' || replayModel ? 'api' : 'manual')
   useEffect(() => {
@@ -78,8 +78,7 @@ export default function DetectRoute() {
   const [detection, setResult] = useState<{ result: Analysis; anomalous: number[] } | null>(null)
   const result = detection?.result ?? null
   const anomalous = detection?.anomalous ?? []
-  const history = useDetectionHistory(result, tokenizer.session)
-  const [historyOpen, setHistoryOpen] = useState(false)
+  const saveHistory = useHistoryRecorder(result, tokenizer.session)
   const warnings = result ? resultWarnings(result, anomalous) : undefined
   /** Palette of the answers behind `result`; it arrives after the result and stays null when it cannot be drawn. */
   const [palette, setPalette] = useState<string[] | null>(null)
@@ -125,7 +124,7 @@ export default function DetectRoute() {
   const locked = sampling || computing || connection.checking
   const canSample = configComplete(config) && !computing && !connection.checking
   const probeShown = mode === 'api' && tokenizer.session.phase !== 'idle'
-  useModelMatchCelebration(result, resultModel, active && !historyOpen && mode === 'api' && phase === 'result')
+  useModelMatchCelebration(result, resultModel, active && mode === 'api' && phase === 'result')
 
   function replaceSamples(next: SampleUI[]) {
     samplesRef.current = next
@@ -165,11 +164,11 @@ export default function DetectRoute() {
   }
 
   useEffect(() => {
-    if (!active) {
-      stop()
-      setErrorDetail(null)
-    }
-  }, [active])
+    if (pathname === '/') return
+    // Looking up a previous result should not cancel the current run.
+    if (pathname !== '/history') stop()
+    setErrorDetail(null)
+  }, [pathname])
 
   /** Opens the API configuration and focuses the first missing field. Returns whether the configuration is usable. */
   function requireConfig(requestConfig: WebApiConfig) {
@@ -317,7 +316,7 @@ export default function DetectRoute() {
         text: redactSecrets(replies[i].text, sampled.current[i]?.apiKey ?? config.apiKey),
         capped: replies[i].state === 'capped',
       }))
-      const savePalette = history.save({ result: analysis, mode, anomalous: anomalies, samples: savedSamples }, requests)
+      const savePalette = saveHistory({ result: analysis, mode, anomalous: anomalies, samples: savedSamples }, requests)
       if (model) {
         const origin = sampledOrigin(analysis)
         if (origin) void trackDetection(model, analysis, origin)
@@ -579,15 +578,14 @@ export default function DetectRoute() {
           {t('detect.starRequest')}
         </a>
         <div className="fp-actionbar">
-          {(phase === 'edit' || phase === 'result') && (
+          {phase === 'result' && result && (
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="ghost" size="icon-lg" aria-label={t('detect.more')} title={t('detect.more')} />}><MoreVertical /></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuGroup>
-                  <DropdownMenuItem onClick={() => setHistoryOpen(true)}><History />{t('history.title')}</DropdownMenuItem>
-                  {result && <DropdownMenuItem onClick={() => client.exportAnalysis(result, warnings, probeShown ? client.resultTokenizer(tokenizer.session) : undefined)}>
+                  <DropdownMenuItem onClick={() => client.exportAnalysis(result, warnings, probeShown ? client.resultTokenizer(tokenizer.session) : undefined)}>
                     <Download />{t('detect.exportJson')}
-                  </DropdownMenuItem>}
+                  </DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -635,7 +633,6 @@ export default function DetectRoute() {
         </div>
       </div>
 
-      {active && <DetectionHistory open={historyOpen} onOpenChange={setHistoryOpen} records={history.records} onRemove={history.remove} />}
       <Dialog open={active && errorDetail !== null} onOpenChange={open => !open && setErrorDetail(null)}>
         <DialogContent>
           <DialogHeader>

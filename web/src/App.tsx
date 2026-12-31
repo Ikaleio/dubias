@@ -7,7 +7,8 @@ import { AppShell } from '@/components/app-shell'
 import { I18nProvider, useI18n } from '@/i18n'
 import DetectRoute from '@/routes/detect'
 
-// 参考库页面不在首屏，按需加载。
+// Load secondary pages on demand.
+const HistoryRoute = lazy(() => import('@/routes/history'))
 const LibraryRoute = lazy(() => import('@/routes/library'))
 const LibraryModelRoute = lazy(() => import('@/routes/library-model'))
 
@@ -31,6 +32,7 @@ export default function App() {
               <Routes>
                 <Route element={<AppShell detect={<DetectRoute />} />}>
                   <Route index element={null} />
+                  <Route path="/history" element={<HistoryRoute />} />
                   <Route path="/library" element={<LibraryRoute />} />
                   <Route path="/library/:modelId" element={<LibraryModelRoute />} />
                   <Route path="*" element={<NotFound />} />

@@ -77,6 +77,8 @@ type FingerprintPaletteProps = Omit<ComponentProps<'canvas'>, 'children' | 'widt
   cells: string[]
   /** Accessible name of the picture. */
   label: string
+  /** Virtualized thumbnails should not replay the reveal on every remount. */
+  animate?: boolean
 }
 
 /**
@@ -84,9 +86,9 @@ type FingerprintPaletteProps = Omit<ComponentProps<'canvas'>, 'children' | 'widt
  * Ink is the canvas's `color` and paper its `background-color`; give it the surface's token classes.
  * The host sets the square's size; any CSS size works because the canvas draws in device pixels.
  */
-export function FingerprintPalette({ cells, label, className, ...props }: FingerprintPaletteProps) {
+export function FingerprintPalette({ cells, label, animate = true, className, ...props }: FingerprintPaletteProps) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const { reduced } = useMotionPreset()
+  const reduced = useMotionPreset().reduced || !animate
   const key = cells.join('')
   useEffect(() => {
     const canvas = ref.current!, context = canvas.getContext('2d')

@@ -5,6 +5,7 @@ export const fr: Messages = {
     name: 'Dubias',
     description: 'Identifiez le grand modèle de langage derrière une API à partir de quelques centaines d’entiers écrits au hasard.',
     detect: 'Détecter',
+    history: 'Historique',
     library: 'Bibliothèque',
     docs: 'Docs',
     toggleTheme: 'Changer de thème, actuel : {theme}',
