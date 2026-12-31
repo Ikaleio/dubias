@@ -111,11 +111,19 @@ function restore(): StoredApiProfiles {
   try { return readProfiles() } catch { return { activeId: '', profiles: [] } }
 }
 
-export function useApiConfig(onPersistError?: () => void) {
+export function useApiConfig(onPersistError?: () => void, replayModel?: string | null) {
   const [saved, setSaved] = useState(restore)
   const [initial] = useState<ApiProfile>(() => ({ ...defaultConfig, id: generateId(), name: 'OpenRouter' }))
-  const [selectedId, select] = useState(saved.activeId || initial.id)
-  const [drafts, setDrafts] = useState(() => new Map<string, ApiProfile>())
+  // A dev link opens a separate unsaved profile without touching the user's keys or active profile.
+  const [drafts, setDrafts] = useState(() => {
+    const drafts = new Map<string, ApiProfile>()
+    if (import.meta.env.DEV && replayModel) {
+      const id = generateId()
+      drafts.set(id, { ...defaultConfig, id, name: 'Local replay', baseUrl: location.origin + '/__replay/v1', model: replayModel, apiKey: 'dev-only' })
+    }
+    return drafts
+  })
+  const [selectedId, select] = useState(() => drafts.keys().next().value ?? (saved.activeId || initial.id))
   const onError = useRef(onPersistError)
   onError.current = onPersistError
 

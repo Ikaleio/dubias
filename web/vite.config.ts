@@ -6,6 +6,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { detectorCard, detectorImage, docsBase, siteOrigin } from '../docs/site.config.ts'
 import { zh } from './src/i18n/messages.ts'
 import { apiProxy } from './scripts/vite-proxy.ts'
+import { replayApi } from './scripts/vite-replay.ts'
 import telemetry from './telemetry.json' with { type: 'json' }
 
 // The detector sits one level above the docs, and its preview image is rendered by the docs build.
@@ -35,6 +36,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     apiProxy(),
+    replayApi(),
     {
       name: 'telemetry',
       apply: 'build',

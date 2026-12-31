@@ -18,6 +18,8 @@ bun run dev
 
 Open `http://127.0.0.1:5173` for the detection page. It reloads when you change the code. The local site includes the relay proxy, so "This site's proxy" works right away.
 
+To debug the UI, open `http://127.0.0.1:5173/?mode=api&replay=gpt-6.2-sol` or enter `http://127.0.0.1:5173/__replay/v1` as the base URL and `dev-only` as the key. Fetch the model list to choose a reference model. The dev server cycles through its recorded replies for all four protocols, with or without streaming. It makes no upstream calls and does not simulate tokenizer usage. Replay results tell you nothing about a live endpoint.
+
 To run the other parts:
 
 | Command | What it does |

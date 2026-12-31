@@ -47,6 +47,7 @@ type Expanded = number | 'tokenizer' | null
 const idle = (): SampleUI => ({ text: '', state: 'idle' })
 const cliCommand = 'bunx lmfpd@latest --help'
 const MotionRefresh = motion.create(RefreshCw)
+const replayModel = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('replay') : null
 
 function safeError(message: string | undefined, key: string): string | undefined {
   if (!message) return undefined
@@ -59,7 +60,7 @@ export default function DetectRoute() {
   const { snappy, smooth, reduced } = useMotionPreset()
   const active = useLocation().pathname === '/'
   const [params, setParams] = useSearchParams()
-  const [mode, setMode] = useState<Mode>(() => params.get('mode') === 'api' ? 'api' : 'manual')
+  const [mode, setMode] = useState<Mode>(() => params.get('mode') === 'api' || replayModel ? 'api' : 'manual')
   useEffect(() => {
     if (active && (params.get('mode') === 'api') !== (mode === 'api')) {
       setParams(mode === 'api' ? { mode: 'api' } : {}, { replace: true })
@@ -90,7 +91,7 @@ export default function DetectRoute() {
   /** Turns the rotate icon half a turn per rotation. */
   const [rotations, setRotations] = useState(0)
   const askedStar = useRef(false)
-  const [config, update, profileManager] = useApiConfig(() => toast.error(t('api.profileStorageFailed')))
+  const [config, update, profileManager] = useApiConfig(() => toast.error(t('api.profileStorageFailed')), replayModel)
   const previousProfileId = useRef(profileManager.activeId)
   const [apiConfigOpen, setApiConfigOpen] = useState(() => !configComplete(config))
   const apiConfigRef = useRef<HTMLDivElement>(null)
