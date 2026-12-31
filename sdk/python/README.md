@@ -42,7 +42,7 @@ their `TypedDict`s. Invalid input raises `lmfpd.LmfpdError`.
 
 - `load(source, cache, ttl) -> Detector`: load reference data from URLs (cached) or a local directory.
 - `Detector.built_at`: the data build identifier.
-- `Detector.analyze(outputs, strict=False) -> Analysis`: score one to three `{"text", "expected_count"}` replies.
+- `Detector.analyze(outputs, strict=False) -> Analysis`: score one to three `{"text", "expected_count"}` replies. Check `analysis["replay"]` before using `probability`. Exact replay suppresses confidence.
 - `Detector.detect(base_url, api_key, model, *, api="responses", effort="", service_tier="default", stream=True,
   strict=False, count=3, parallel=3, timeout=120.0, on_sample=None) -> DetectResult`: send `count` challenges and
   score the replies. `api` is `responses`, `chat_completions`, or `messages`. `timeout` limits the wait for the first

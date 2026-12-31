@@ -3,7 +3,7 @@ title: How to read a result
 description: Use a detection result to judge whether your provider swapped the model, and find out what to check next.
 ---
 
-Look at two things first: whether the top name is the model you paid for, and whether its confidence is at least 75%.
+If you see a [possible replay](#replay) warning, retry with new prompts first. Otherwise, check whether the top name is the model you paid for and whether its confidence is at least 75%.
 
 | Top name | Confidence | What it means | What to do next |
 | --- | --- | --- | --- |
@@ -91,6 +91,17 @@ Turn on "Tokenizer probe" and sample again. If the API's tokenizer does not fit 
 </Steps>
 
 Before you contact the seller, collect the time of each test, the results of several rounds, and the comparison with the official API. The image and JSON exported from the website do not contain the model's replies, but you can review them in this browser’s [detection history](./web/index.mdx#history) for seven days. The `report.json` from the command above contains the replies but not your key, so it makes a better record.
+
+## Possible replay [#replay]
+
+Select **Compare** to see which sequences matched. Dubias checks replies against each other in the same round and against samples in the reference library. The details can show both kinds of matches.
+
+- If two sequences match from the start through the end of the shorter one, the ranking remains available without confidence. For replies of 330 and 306 numbers, the first 306 numbers must match exactly.
+- A few insertions, deletions or substitutions trigger a warning and leave the ranking and confidence unchanged. A sequence of 300 numbers allows up to six edits. See [Replay checks](./principles/ranking.mdx#replay).
+
+Check for duplicate pastes, then retry with fresh prompts. Even at 100% confidence, check for cached or repeated replies before relying on the result. The warning alone cannot identify who reused a reply.
+
+Exported PNGs show the warning. JSON exports include the comparison details in `warnings.replay`.
 
 ## Abnormal distribution [#abnormal]
 

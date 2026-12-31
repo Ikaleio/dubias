@@ -13,7 +13,10 @@ public sealed record Evidence(string Label, string Reason, string Method, bool I
 public sealed record Analysis(string Decision, string Prediction, string PredictionName, string FamilyPrediction,
     string FamilyPredictionName, Candidate[] Results, double? RankingScore, double? Probability, string ProbabilityStatus,
     string? ProbabilityScope, Calibration? Calibration, int UsedOutputs, Diagnostic[] Diagnostics, Sequence? Sequence,
-    string Method, ModelVersion ModelVersion, Evidence Evidence);
+    string Method, ModelVersion ModelVersion, Evidence Evidence)
+{
+    public Replay? Replay { get; init; }
+}
 
 public sealed partial class Detector
 {
@@ -80,7 +83,9 @@ public sealed partial class Detector
         var scored = used == 3;
         var decision = used == 0 || strict && !scored ? "unscorable" :
             sequence?.ModelLike != true ? "not_model" : scored ? "scored" : "partial";
-        var calibrated = decision == "scored" ? calibration : null;
+        var replay = replayIndex.Check(accepted, diagnostics);
+        bool exact = replay != null && (replay.References.Any(m => m.Edits == 0) || replay.Pairs.Any(p => p.Edits == 0));
+        var calibrated = decision == "scored" && !exact ? calibration : null;
         Evidence evidence = decision switch
         {
             "unscorable" => new("Not enough valid samples",
@@ -89,18 +94,20 @@ public sealed partial class Detector
                 "Consecutive numbers change differently from the language-model replies in the reference bank. Program-generated, sorted or shuffled numbers often do this. No ranking was produced.", "sequence-shape"),
             "partial" => new("Partial sample ranking",
                 $"Ranked {used} valid sample{(used == 1 ? "" : "s")}. Confidence requires three valid samples.", "partial-sample-ranking"),
+            _ when exact => new("Possible replay",
+                "Repeated number sequences detected. Confidence is unavailable for this round.", "exact-replay"),
             _ when calibrated != null => new("Calibrated ranking",
                 "Confidence is a closed-set probability within the reference bank.", "reference-calibrated-ranking"),
             _ => new("Uncalibrated ranking",
                 "The confidence calibration does not match this detector. Confidence is unavailable.", "uncalibrated-ranking")
         };
-        Candidate[] ranking = decision is "partial" or "scored" ? Ranking(accepted) : [];
+        Candidate[] ranking = decision is "partial" or "scored" ? Ranking(accepted, calibrated) : [];
         var first = ranking.FirstOrDefault();
         string fallback = decision == "unscorable" ? "Not scored" : "Not a model reply";
         return new(decision, first?.Model ?? "", first?.DisplayName ?? fallback, first?.Family ?? "",
             first?.FamilyName ?? "", ranking, first?.Score, first?.Probability,
             calibrated == null ? "unavailable" : "reference_calibrated", calibrated == null ? null : "reference-closed-set",
             calibrated, used, diagnostics, sequence, decision == "partial" ? "shared-ranker-partial-v1" : "shared-detector-v2",
-            new(data.BaseSha256), evidence);
+            new(data.BaseSha256), evidence) { Replay = replay };
     }
 }

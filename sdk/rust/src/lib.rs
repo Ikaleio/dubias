@@ -10,6 +10,7 @@ mod data;
 mod error;
 mod features;
 mod numeric;
+mod replay;
 mod rerank;
 mod ranker;
 mod request;
@@ -25,6 +26,7 @@ pub use challenge::generate_challenges;
 pub use data::DEFAULT_DATA_URLS;
 pub use error::Error;
 pub use features::parse_numbers;
+pub use replay::{ReferenceMatch, Replay, SamplePair};
 pub use request::{Request, build_request};
 pub use sample::request_sample;
 
@@ -177,6 +179,7 @@ pub struct Analysis {
     pub probability_status: ProbabilityStatus,
     pub probability_scope: Option<String>,
     pub calibration: Option<Calibration>,
+    pub replay: Option<Replay>,
     pub used_outputs: usize,
     pub diagnostics: Vec<Diagnostic>,
     pub sequence: Option<Sequence>,
@@ -282,8 +285,8 @@ impl Detector {
         &self.data.built_at
     }
 
-    /// Scores one to three saved replies. Three valid replies give a calibrated ranking; fewer give a partial
-    /// ranking unless `strict` is set.
+    /// Scores one to three saved replies. Confidence requires three valid replies without exact replay.
+    /// Fewer replies give a partial ranking unless `strict` is set.
     pub fn analyze(&self, outputs: &[Output], strict: bool) -> Result<Analysis, Error> {
         analysis::analyze_outputs(outputs, &self.data, strict)
     }

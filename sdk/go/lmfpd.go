@@ -122,6 +122,7 @@ type Analysis struct {
 	ProbabilityStatus string       `json:"probability_status"`
 	ProbabilityScope  *string      `json:"probability_scope"`
 	Calibration       *Calibration `json:"calibration"`
+	Replay            *Replay      `json:"replay"`
 	UsedOutputs       int          `json:"used_outputs"`
 	Diagnostics       []Diagnostic `json:"diagnostics"`
 	Sequence          *Sequence    `json:"sequence"`
@@ -185,8 +186,8 @@ type Detector struct {
 // BuiltAt is the built_at of the reference bank, which identifies the data build.
 func (d *Detector) BuiltAt() string { return d.bank.BuiltAt }
 
-// Analyze scores one to three saved replies like `fpd --input`. Three valid replies give a calibrated ranking;
-// fewer give a partial ranking unless strict is set.
+// Analyze scores one to three saved replies like `fpd --input`. Confidence requires three valid replies
+// without exact replay. Fewer replies give a partial ranking unless strict is set.
 func (d *Detector) Analyze(outputs []Output, strict bool) (*Analysis, error) {
 	if len(outputs) < 1 || len(outputs) > 3 {
 		return nil, errInvalidOutputs

@@ -13,7 +13,7 @@ from ._analysis import SCORING_FAILED, Scorer
 from ._challenge import generate_challenges
 from ._data import DEFAULT_DATA_URLS, load_data
 from ._features import parse_numbers
-from ._types import Analysis, Challenge, DetectResult, LmfpdError, Output, Sample
+from ._types import Analysis, Challenge, DetectResult, LmfpdError, Output, ReferenceMatch, Replay, Sample, SamplePair
 
 
 class Detector:
@@ -31,8 +31,8 @@ class Detector:
         return self._built_at
 
     def analyze(self, outputs: Sequence[Output], strict: bool = False) -> Analysis:
-        """Scores one to three saved replies. Three valid replies give a calibrated ranking; fewer give a partial
-        ranking unless `strict` is set."""
+        """Scores one to three saved replies. Confidence requires three valid replies without exact replay.
+        Fewer replies give a partial ranking unless `strict` is set."""
         return self._scorer.analyze(outputs, strict)
 
     def detect(self, base_url: str, api_key: str, model: str, *, api: str = "responses", effort: str = "",
@@ -115,6 +115,6 @@ def request_sample(config: Mapping[str, Any], challenge: Challenge) -> Sample:
 
 
 __all__ = [
-    "DEFAULT_DATA_URLS", "Analysis", "Challenge", "DetectResult", "Detector", "LmfpdError", "Output", "Sample",
+    "DEFAULT_DATA_URLS", "Analysis", "Challenge", "DetectResult", "Detector", "LmfpdError", "Output", "ReferenceMatch", "Replay", "Sample", "SamplePair",
     "build_request", "generate_challenges", "load", "parse_numbers", "request_sample",
 ]

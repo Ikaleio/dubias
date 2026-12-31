@@ -9,7 +9,7 @@ Save the replies with `--output report.json`. Run `npx lmfpd@latest --input repo
 
 ```sh
 bun run detect --input report.json --json \
-  | jq '.rounds[0].analysis | {sequence, calibration, results}'
+  | jq '.rounds[0].analysis | {sequence, replay, calibration, results}'
 ```
 
 `sequence` reports `autocorrelation`, `small_step_share` and the verdict `model_like`. To check the third measure, $q$, calculate it from the replies using the formula below. After the check passes, look at `score` in `results`. Only three valid replies yield a `probability` and a `calibration.tau`.
@@ -23,6 +23,12 @@ It takes every run of digits in the text. If there is a letter of any script bet
 If the prompt asks for $N$ numbers, that piece needs at least $\max(80, \lceil 0.55N \rceil)$ of them, or the reply is rejected. If the model wrote too many, only the first $N$ are used. The three default prompts have distinct values of $N$ between 292 and 332.
 
 Code: [`shared/fingerprint-core.js`](https://github.com/Ikaleio/dubias/blob/main/shared/fingerprint-core.js)
+
+## Replay checks [#replay]
+
+Dubias compares accepted replies in pairs and checks each against the reference library. Both sequences need at least 80 numbers. Starting at the first number, inserting, deleting or replacing one number costs one edit. Once either sequence ends, the remaining tail is free. The minimum cost must be at most 2% of the shorter length, rounded down.
+
+The check never changes candidate scores or order. A cost of zero suppresses confidence for the entire round. Other matches only trigger a [warning](../results.mdx#replay).
 
 ## Checking the order of the numbers [#sequence-check]
 

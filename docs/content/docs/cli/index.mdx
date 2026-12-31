@@ -130,13 +130,14 @@ jq -r '.analysis | "\(.prediction) \(.probability)"' report.json
 | 字段 | 内容 |
 | --- | --- |
 | `analysis.prediction` | 第一名在参考库里的名字。没有排名时为空，或者整个 `analysis` 都没有。 |
-| `analysis.probability` | 第一名的置信度，0 到 1；有效回答不足三条时是 `null`。 |
+| `analysis.probability` | 第一名的置信度，0 到 1；精确重放或有效回答不足三条时是 `null`。 |
+| `analysis.replay` | 本轮样本之间或与参考库的[比对详情](../sdk/api.mdx)，未命中时为 `null`。 |
 | `analysis.results` | 完整排名，每项有 `model`、`score` 和 `probability`。 |
 | `rounds` | 每一轮的题目、回答和排名。用了 `-n` 时，从 `rounds[].analysis` 里取结果，顶层没有 `analysis`。 |
 | `rounds[].samples[].responseModel` | 接口自己报的模型名。 |
 | `results` | 同时测几个模型时才有，每个模型一份上面这样的报告。 |
 
-只要这一轮给出了排名，退出码就是 0，哪怕只有一条有效回答。所以脚本里还要判断 `probability` 是不是 `null`。想让这种情况直接算失败，加 `--strict`。
+只要有排名，退出码就是 0。脚本还要检查 `analysis.replay` 和 `analysis.probability`。文本、`--image` 和离线重算都会检查[疑似重放](../results.mdx#replay)，不会增加请求。`--strict` 要求三条有效回答，遇到重放警告仍可给出排名。
 
 ## 退出码 [#exit-codes]
 

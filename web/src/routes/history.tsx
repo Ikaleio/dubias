@@ -50,6 +50,8 @@ function RecordSummary({ entry, compact = false }: { entry: DetectionRecord; com
           {top && <span className="sr-only">{t('history.candidate')} </span>}
           {candidate}
         </span>
+        {result.replay && <TriangleAlert className="size-4 shrink-0 text-warning" role="img"
+          aria-label={t(result.replay.references.length ? 'replay.library' : 'replay.repeated')} />}
       </span>
       <span className="flex items-center gap-3 max-md:me-9">
         <span className="sr-only">{t('detect.confidence')} </span>

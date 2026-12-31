@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { decodeDetector } from '../../shared/detector-codec'
 import { redactPrivateMetadata } from '../../shared/privacy'
 import rerankWasm from '../../shared/rerank-wasm'
 import { buildRequest, loadDetector, parseNumbers, requestSample, type Api, type Output } from '../ts/src/index'
@@ -120,8 +121,22 @@ const issue40 = `286 137 62 70 351 249 31 127 305 251
 297 61 283 320 212 11 102 327 28 204
 192 235 253 40 99 262 114 314 355 172
 130 140 8 204 270 49 124 188 144 34`
+// Bank replies are now exact matches. Use reversed sequences to exercise ordinary calibration too.
+const output = (seq: number[]): Output => ({ text: seq.join(' '), expected_count: seq.length })
+const original = firsts[0].map(o => parseNumbers(o.text).slice(0, o.expected_count))
+const fresh = original.map(seq => seq.slice().reverse())
+const prefix = fresh.flat().slice(0, 330)
+const replace = (seq: number[], count: number) => seq.map((n, i) => i % 8 === 0 && i < count * 8 ? n % 355 + 1 : n)
 const inputs: { name: string; strict: boolean; outputs: Output[] }[] = [
   ...firsts.map((outputs, i) => ({ name: names[i], strict: false, outputs })),
+  { name: 'independent', strict: false, outputs: fresh.map(output) },
+  { name: 'issue-85-prefix', strict: false, outputs: [330, 328, 306].map(n => output(prefix.slice(0, n))) },
+  { name: 'replay-gapped', strict: false, outputs: [output(prefix), { text: '', expected_count: 300 }, output(prefix.slice(0, 306))] },
+  ...[6, 7].map(k => ({ name: `pair-${k}-edits`, strict: false,
+    outputs: [output(prefix), output(replace(prefix.slice(0, 300), k)), output(fresh[2])] })),
+  { name: 'reference-edits', strict: true, outputs: [
+    output([42, ...original[0].slice(0, 270)]), output(original[1].slice(1)), output(replace(original[2], 2)),
+  ] },
   { name: 'partial-two', strict: false, outputs: firsts[0].slice(0, 2) },
   { name: 'partial-one', strict: false, outputs: firsts[0].slice(0, 1) },
   { name: 'truncated', strict: false, outputs: firsts[0].map(output => ({ ...output, expected_count: 100 })) },
@@ -132,6 +147,8 @@ const inputs: { name: string; strict: boolean; outputs: Output[] }[] = [
   { name: 'partial-issue-40', strict: false, outputs: [{ text: issue40, expected_count: 80 }] },
   { name: 'not-model-sorted', strict: false, outputs: Array(3).fill({ text: sorted, expected_count: 300 }) },
 ]
+const extra = decodeDetector(await readFile('data/shared_detector.bin')).replay_extra?.[0]
+if (extra) inputs.push({ name: 'reference-outside-triples', strict: false, outputs: [output(extra.slice(1))] })
 const detector = await loadDetector({ source: 'data' })
 await write('analyze.json', {
   data: { built_at: detector.builtAt },

@@ -48,6 +48,8 @@ export async function exportResultImage(result: Analysis, palette: string[] | nu
     blocks.push({ lines, baseline: HERO_BOTTOM + 56 + warningHeight })
     warningHeight += 52 + (lines.length - 1) * lineHeight
   }
+  if (warnings?.replay?.references.length) addWarning(i18n.t('replay.library'))
+  if (warnings?.replay?.pairs.length) addWarning(i18n.t('replay.repeated'))
   if (warnings?.anomalous_samples) {
     addWarning(i18n.t('detect.anomalousSamples', { samples: warnings.anomalous_samples.join(', ') }))
   }

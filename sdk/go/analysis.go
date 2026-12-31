@@ -40,7 +40,9 @@ func (d *Detector) score(outputs []Output, strict bool) (analysis *Analysis, err
 		}
 	}
 	used := len(accepted)
+	replay, exact := det.replay.check(scored, diagnostics)
 	a := &Analysis{
+		Replay:  replay,
 		Results: []AnalysisResult{}, ProbabilityStatus: "unavailable", UsedOutputs: used, Diagnostics: diagnostics,
 		Method: "shared-detector-v2", ModelVersion: ModelVersion{BaseSHA256: det.baseSHA256},
 		Evidence: Evidence{Insufficient: true},
@@ -62,7 +64,7 @@ func (d *Detector) score(outputs []Output, strict bool) (analysis *Analysis, err
 			return err
 		}
 		var probabilities []float64
-		if a.Decision == "scored" {
+		if a.Decision == "scored" && !exact {
 			probabilities = det.calibrate(ranking)
 		}
 		order := make([]int, len(det.modelIDs))
@@ -122,7 +124,11 @@ func (d *Detector) score(outputs []Output, strict bool) (analysis *Analysis, err
 	if ranked(scored) != nil {
 		return nil, errScoringFailed
 	}
-	if a.Calibration != nil {
+	if exact {
+		a.Evidence.Label = "Possible replay"
+		a.Evidence.Reason = "Repeated number sequences detected. Confidence is unavailable for this round."
+		a.Evidence.Method = "exact-replay"
+	} else if a.Calibration != nil {
 		a.Evidence.Label = "Calibrated ranking"
 		a.Evidence.Reason = "Confidence is a closed-set probability within the reference bank."
 		a.Evidence.Method = "reference-calibrated-ranking"

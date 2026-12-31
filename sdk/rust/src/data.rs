@@ -37,6 +37,7 @@ pub(crate) struct ReferenceData {
     pub base_sha256: String,
     pub ranker: Ranker,
     pub rerank: Option<Vec<Vec<u32>>>,
+    pub replay: crate::replay::ReplayIndex,
     pub transitions: bool,
     /// The calibration output and its temperature, present only when its binding matches this detector.
     pub calibration: Option<(Calibration, f64)>,
@@ -125,7 +126,17 @@ fn decode_data(bank: &[u8], detector: &[u8], bank_name: &str, detector_name: &st
     } else {
         None
     };
+    let mut extra = Vec::new();
+    if let Some(value) = header.get("replay_extra") {
+        for row in value.as_array().ok_or_else(cannot_read_detector)? {
+            let numbers = decoded.vec(row).ok_or_else(cannot_read_detector)?;
+            extra.push(numbers.into_iter().map(|x| x as u32).collect());
+        }
+    }
+    let replay = crate::replay::ReplayIndex::new(rerank.as_deref().unwrap_or_default(), extra, model_ids.len())
+        .ok_or_else(cannot_read_detector)?;
     Ok(ReferenceData {
+        replay,
         built_at: bank.built_at.unwrap_or_default(),
         base_sha256: string(header, "base_sha256").ok_or_else(cannot_read_detector)?.into(),
         models: bank

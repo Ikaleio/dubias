@@ -219,7 +219,8 @@ These are the field names in TypeScript, Rust and Python. Go and C# use names li
 | `family_prediction`, `family_prediction_name` | The family of the top model |
 | `results` | All candidates, most similar first. An empty list when there is no ranking |
 | `ranking_score` | The score of the top model. Compare it only within the same result |
-| `probability` | Confidence in the top model, 0 to 1. Empty without three valid replies |
+| `probability` | Confidence in the top model, 0 to 1. Empty for exact replay or fewer than three valid replies |
+| `replay` | Reference matches and repeated sample pairs, or `null` if none |
 | `probability_status` | `reference_calibrated` when there is a confidence, `unavailable` when there is none |
 | `probability_scope` | `reference-closed-set` when there is a confidence: it is shared out among the models in the reference library |
 | `calibration` | ID and parameters of the confidence calibration, for recording versions |
@@ -229,6 +230,8 @@ These are the field names in TypeScript, Rust and Python. Go and C# use names li
 | `method` | Name of the ranking method |
 | `model_version` | SHA-256 of the detector, for recording versions |
 | `evidence` | A sentence in English that explains the `decision` |
+
+In `replay.references`, each `sample` has at most one closest match with its `model`, `reply_length`, `reference_length` and `edits`. Each entry in `replay.pairs` lists samples `a` and `b`, the shorter `length` and `edits`. Sample numbers start at 1 and keep their original positions even if another reply was rejected. Any zero-edit match clears all candidate probabilities and `calibration` for the round. Positive edit counts only trigger a [warning](../results.mdx#replay).
 
 Each entry of `results` has `model`, `display_name`, `family`, `family_name`, `score` and `probability`.
 

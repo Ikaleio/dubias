@@ -73,7 +73,10 @@ pub(crate) fn score(outputs: &[(&str, u64)], data: &ReferenceData, strict: bool)
     let used = accepted.len();
     let sequence = (used > 0).then(|| sequence_shape(&accepted, data.rerank.is_some()));
     let model_like = sequence.as_ref().is_some_and(|s| s.model_like);
+    let replay = data.replay.check(&scored, &diagnostics, data.rerank.as_deref().unwrap_or_default(), &data.models);
+    let exact = replay.as_ref().is_some_and(|r| r.exact());
     let mut analysis = Analysis {
+        replay,
         decision: Decision::Unscorable,
         prediction: String::new(),
         prediction_name: "Not scored".into(),
@@ -133,7 +136,7 @@ pub(crate) fn score(outputs: &[(&str, u64)], data: &ReferenceData, strict: bool)
             }
         }
     }
-    let calibration = if partial { None } else { data.calibration.as_ref() };
+    let calibration = if partial || exact { None } else { data.calibration.as_ref() };
     let probabilities = calibration.map(|(_, tau)| calibrate(&ranking, *tau));
     // Stable: ties keep bank order.
     let mut order: Vec<usize> = (0..ranking.len()).collect();
@@ -182,6 +185,11 @@ pub(crate) fn score(outputs: &[(&str, u64)], data: &ReferenceData, strict: bool)
                 "reference-calibrated-ranking",
             )
         }
+        None if exact => evidence(
+            "Possible replay",
+            "Repeated number sequences detected. Confidence is unavailable for this round.".into(),
+            "exact-replay",
+        ),
         None => evidence(
             "Uncalibrated ranking",
             "The confidence calibration does not match this detector. Confidence is unavailable.".into(),

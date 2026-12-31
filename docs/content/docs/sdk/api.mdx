@@ -219,7 +219,8 @@ var result = await detector.DetectAsync(config, (index, sample) =>
 | `family_prediction`、`family_prediction_name` | 排第一的模型属于哪个系列 |
 | `results` | 全部候选，从最像到最不像；没有排名时是空列表 |
 | `ranking_score` | 排第一的分数，只能在同一次结果里比大小 |
-| `probability` | 排第一的置信度，0 到 1；没有三条有效回答时为空 |
+| `probability` | 排第一的置信度，0 到 1；精确重放或不足三条有效回答时为空 |
+| `replay` | 参考库命中和本轮重复样本对，未命中时为 `null` |
 | `probability_status` | `reference_calibrated` 表示有置信度，`unavailable` 表示没有 |
 | `probability_scope` | 有置信度时是 `reference-closed-set`，表示只在参考库的模型之间分配 |
 | `calibration` | 置信度校准的编号和参数，记录版本时用 |
@@ -229,6 +230,8 @@ var result = await detector.DetectAsync(config, (index, sample) =>
 | `method` | 打分方法的名称 |
 | `model_version` | 检测器的 SHA-256，记录版本时用 |
 | `evidence` | 一句英文说明，写着为什么是这个 `decision` |
+
+`replay.references` 为每条命中的回答保留一个最接近的参考样本，字段为 `sample`、`model`、`reply_length`、`reference_length` 和 `edits`。`replay.pairs` 给出样本编号 `a`、`b`、较短数列的长度 `length` 和改动次数 `edits`。编号从 1 开始，跳过无效回答时保留原编号。任一项的 `edits` 为 0 时，所有候选的置信度和本轮 `calibration` 都为空。仅有非零命中时只给[警告](../results.mdx#replay)。
 
 `results` 里每一项有 `model`、`display_name`、`family`、`family_name`、`score` 和 `probability`。
 

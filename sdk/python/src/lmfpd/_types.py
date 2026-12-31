@@ -63,6 +63,27 @@ class Evidence(TypedDict):
     method: str
 
 
+class ReferenceMatch(TypedDict):
+    sample: int
+    model: str
+    reply_length: int
+    reference_length: int
+    edits: int
+
+
+class SamplePair(TypedDict):
+    a: int
+    b: int
+    length: int
+    edits: int
+
+
+class Replay(TypedDict):
+    """Sample numbers start at 1. Zero edits means an exact match through the shorter sequence."""
+    references: List[ReferenceMatch]
+    pairs: List[SamplePair]
+
+
 class Analysis(TypedDict):
     """Every key is always present."""
     decision: Literal["scored", "partial", "unscorable", "not_model"]
@@ -78,6 +99,7 @@ class Analysis(TypedDict):
     probability_status: Literal["unavailable", "reference_calibrated"]
     probability_scope: Optional[str]
     calibration: Optional[Calibration]
+    replay: Optional[Replay]
     used_outputs: int
     diagnostics: List[Diagnostic]
     sequence: Optional[Sequence]

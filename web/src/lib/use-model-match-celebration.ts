@@ -26,7 +26,7 @@ export function useModelMatchCelebration(result: Analysis | null, selectedModel:
   useEffect(() => {
     if (lastResult.current === result) return
     lastResult.current = result
-    if (!enabled || reduced || !result || !selectedModel || !isModelMatch(result, selectedModel)) return
+    if (!enabled || reduced || !result || result.replay || !selectedModel || !isModelMatch(result, selectedModel)) return
 
     const reach = document.documentElement.clientWidth * 0.75
     const rise = document.documentElement.clientHeight * 0.6

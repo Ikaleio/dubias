@@ -6,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FingerprintPalette } from '@/components/fingerprint-palette'
 import { PixelShader } from '@/components/pixel-shader'
+import { ReplayWarning } from '@/components/replay-warning'
 import { SponsorLink } from '@/components/sponsor-link'
 import type { Mode } from '@/components/sample-card'
 import { useI18n } from '@/i18n'
@@ -13,6 +14,7 @@ import { brandLogos } from '@/lib/brand-logos'
 import { listItem, listStagger, spring as motionSpring, useMotionPreset } from '@/lib/motion'
 import { isUnscorable, type ResultWarnings } from '@/lib/result-confidence'
 import type { Analysis } from '@lmfpd/shared/types'
+import { exactReplay } from '@lmfpd/shared/replay'
 
 const VISIBLE = 8
 // gpt-6.1-sol shares this fingerprint identity; the result explains why they cannot be separated.
@@ -98,6 +100,7 @@ export function ResultPanel({ result, palette, warnings, mode, onReplacePrompts 
           </div>
         )}
       </div>
+      {warnings?.replay && <ReplayWarning replay={warnings.replay} />}
       {sampleNumbers && (
         <Alert variant="warning" className="p-4">
           <TriangleAlert aria-hidden="true" />
@@ -123,7 +126,8 @@ export function ResultPanel({ result, palette, warnings, mode, onReplacePrompts 
       )}
       {!unscorable && (
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 text-body">
-          <p className="text-muted-foreground">{result.used_outputs < 3 ? t('detect.partialNote', { n: result.used_outputs }) : t('detect.rankingNote')}</p>
+          <p className="text-muted-foreground">{exactReplay(result.replay) ? t('replay.noConfidence')
+            : result.used_outputs < 3 ? t('detect.partialNote', { n: result.used_outputs }) : t('detect.rankingNote')}</p>
           {onReplacePrompts && <SponsorLink slot="result" />}
         </div>
       )}

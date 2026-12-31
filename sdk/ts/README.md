@@ -50,7 +50,7 @@ Bun reads `HTTPS_PROXY` for every request. Node reads it only with `NODE_USE_ENV
 |---|---|
 | `loadDetector({ source?, cache?, ttl? })` | Loads the reference data from URLs through the cache file, or from a local directory. |
 | `detector.builtAt` | Build time of the reference bank. |
-| `detector.analyze(outputs, { strict? })` | Scores one to three replies. Three valid replies give a calibrated ranking; fewer give a partial ranking unless `strict`. |
+| `detector.analyze(outputs, { strict? })` | Scores one to three replies. With fewer than three valid replies, the ranking is partial unless `strict` is set. |
 | `detector.detect(config, { signal?, onSample? })` | Generates `config.count` challenges, sends them to the model API, and scores the replies. |
 | `generateChallenges(count = 3)` | One to three random challenges, each asking for a distinct count from 292 to 332. |
 | `parseNumbers(text)` | The numbers 1 to 355 of the longest run in a reply. |
@@ -75,4 +75,4 @@ const result = await detector.detect(config, {
 ```
 
 `Analysis.decision` is `scored`, `partial`, `unscorable`, or `not_model`. `results` lists the candidates by ranking
-score; `probability` is the closed-set probability of the top candidate and is null without three valid replies.
+score. Check `analysis.replay` before using `probability`. Confidence requires three valid replies without an exact replay match.

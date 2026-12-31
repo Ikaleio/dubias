@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-31T01:47:39.065Z",
-  "fingerprint": "18e1b44b60b238cb42e88bcdf798cd27ab972bef42371f2b083b26cbd0e9b206",
+  "generated_at": "2026-12-31T10:04:22.840Z",
+  "fingerprint": "232f77e05c8b4905dcab6eba190069fb707b014be494790553f215fe7e285774",
   "bank_sha256": "25029b7342d9236babfe37312906c0eb3a56eee93d4d52c3dda695149c5a70b6",
   "reference_sha256": "c336b7a51751903e2d43523a4e265e58aed0395609ccd98fbd47089da03d2a93",
   "dataset_sha256": "0fa2d267919ba02e133805244aa25657be4203838ee2a744ae1b8915a2e464af",
-  "evaluator_sha256": "ccafdb3c4b5a04ec8be6560a94cbde9c62836ca9d13d55500502e4be869c570e",
+  "evaluator_sha256": "89bb6d3bd40eeae5a98d07cd4d2b8f98ef19eaf9f5240e13f395726e68ec08ec",
   "suite_sha256": "e2bf7052a838734d0cc1235cc3a200eeaf201c1718a5eed94d211d83d991c75e",
-  "scorer_sha256": "db1c0fb837a7b18a0d2a669b35c3afe111ea5a18ef6ded466ee1c2f92a7fb3ba",
+  "scorer_sha256": "eda76db08d9d67cae94057e7e36eeeaa8f44d89c90ee8a5368e1a204923df789",
   "test_set_id": "holdout-1eae36fa-5cae-46c5-ac47-877414c628f0",
   "status": "complete-with-failures",
   "collection_complete": true,
@@ -14,7 +14,7 @@
     "planned_groups": 182,
     "complete_groups": 180,
     "correct_complete_groups": 169,
-    "selected_confidence_binary_nll": 0.15396259393915782,
+    "selected_confidence_binary_nll": 0.15396259393915784,
     "selected_confidence_binary_brier": 0.04844071130320525,
     "selected_confidence_ece": 0.045457022412732404,
     "selected_confidence_thresholds": {
@@ -54,7 +54,7 @@
     "ui_top1_over_planned": 0.9285714285714286,
     "family_accuracy_over_complete": 0.9777777777777777,
     "mean_reciprocal_rank": 0.9624098124098124,
-    "mean_nll": 0.22298737305984306
+    "mean_nll": 0.22298737305984312
   },
   "uncovered_models": [],
   "retired_models": [
@@ -2247,7 +2247,7 @@
           {
             "model": "deepseek-v3.2",
             "probability": 0.0000020372479842037116,
-            "score": 1.664898589277196
+            "score": 1.6648985892771961
           },
           {
             "model": "grok-4.5",
@@ -2551,8 +2551,8 @@
           },
           {
             "model": "mimo-v2.5-pro",
-            "probability": 7.225385858676586e-8,
-            "score": 1.639007062874526
+            "probability": 7.22538585867656e-8,
+            "score": 1.6390070628745255
           }
         ],
         "family_correct": true
@@ -2585,8 +2585,8 @@
           },
           {
             "model": "mimo-v2.5-pro",
-            "probability": 7.225385858676586e-8,
-            "score": 1.639007062874526
+            "probability": 7.22538585867656e-8,
+            "score": 1.6390070628745255
           }
         ],
         "family_correct": true
@@ -2963,17 +2963,17 @@
           {
             "model": "claude-opus-4.6",
             "probability": 0.9999924579718372,
-            "score": 4.757012649924054
+            "score": 4.757012649924052
           },
           {
             "model": "mimo-v2.5-pro",
-            "probability": 0.0000021129280182194217,
-            "score": 1.7391326063226284
+            "probability": 0.0000021129280182194365,
+            "score": 1.7391326063226282
           },
           {
             "model": "mimo-v2.5",
-            "probability": 0.000001320670433920051,
-            "score": 1.6306026107424558
+            "probability": 0.0000013206704339200556,
+            "score": 1.6306026107424554
           }
         ],
         "family_correct": true
@@ -2997,17 +2997,17 @@
           {
             "model": "claude-opus-4.6",
             "probability": 0.9999924579718372,
-            "score": 4.757012649924054
+            "score": 4.757012649924052
           },
           {
             "model": "mimo-v2.5-pro",
-            "probability": 0.0000021129280182194217,
-            "score": 1.7391326063226284
+            "probability": 0.0000021129280182194365,
+            "score": 1.7391326063226282
           },
           {
             "model": "mimo-v2.5",
-            "probability": 0.000001320670433920051,
-            "score": 1.6306026107424558
+            "probability": 0.0000013206704339200556,
+            "score": 1.6306026107424554
           }
         ],
         "family_correct": true
@@ -3102,17 +3102,17 @@
           {
             "model": "claude-opus-4.7",
             "probability": 0.9520854380663525,
-            "score": 3.126247653617239
+            "score": 3.1262476536172388
           },
           {
             "model": "claude-opus-5",
-            "probability": 0.041934073109852234,
-            "score": 2.4051034905002413
+            "probability": 0.04193407310985216,
+            "score": 2.405103490500241
           },
           {
             "model": "claude-opus-4.8",
-            "probability": 0.0009818500707451353,
-            "score": 1.5380334838611023
+            "probability": 0.000981850070745136,
+            "score": 1.538033483861102
           }
         ],
         "family_correct": true
@@ -3278,16 +3278,16 @@
           {
             "model": "claude-opus-4.8",
             "probability": 0.9899277547665971,
-            "score": 4.173696592857065
+            "score": 4.173696592857066
           },
           {
             "model": "claude-opus-4.7",
-            "probability": 0.010007130078417486,
+            "probability": 0.010007130078417449,
             "score": 3.112650081982586
           },
           {
             "model": "mimo-v2.6-flash",
-            "probability": 0.000017700951360100372,
+            "probability": 0.000017700951360100314,
             "score": 1.6490401565008237
           }
         ],
@@ -3387,13 +3387,13 @@
           },
           {
             "model": "claude-opus-4.7",
-            "probability": 0.02889891232798107,
-            "score": 2.9434994427544363
+            "probability": 0.02889891232798112,
+            "score": 2.9434994427544368
           },
           {
             "model": "claude-opus-5",
-            "probability": 0.00010374851509860938,
-            "score": 1.6433640963463354
+            "probability": 0.00010374851509860974,
+            "score": 1.6433640963463358
           }
         ],
         "family_correct": true
@@ -3698,16 +3698,16 @@
           {
             "model": "claude-fable-5.1",
             "probability": 0.9999537327456728,
-            "score": 4.484003058244099
+            "score": 4.484003058244098
           },
           {
             "model": "claude-fable-5",
-            "probability": 0.00003775970374617736,
-            "score": 2.131990182955154
+            "probability": 0.000037759703746177295,
+            "score": 2.1319901829551533
           },
           {
             "model": "claude-opus-5.5",
-            "probability": 0.000002465646893597966,
+            "probability": 0.000002465646893597975,
             "score": 1.5017854089311065
           }
         ],
@@ -3732,16 +3732,16 @@
           {
             "model": "claude-fable-5.1",
             "probability": 0.9999537327456728,
-            "score": 4.484003058244099
+            "score": 4.484003058244098
           },
           {
             "model": "claude-fable-5",
-            "probability": 0.00003775970374617736,
-            "score": 2.131990182955154
+            "probability": 0.000037759703746177295,
+            "score": 2.1319901829551533
           },
           {
             "model": "claude-opus-5.5",
-            "probability": 0.000002465646893597966,
+            "probability": 0.000002465646893597975,
             "score": 1.5017854089311065
           }
         ],
@@ -3807,13 +3807,13 @@
           },
           {
             "model": "claude-fable-5",
-            "probability": 0.000009601586078077188,
-            "score": 1.5071096242260538
+            "probability": 0.00000960158607807717,
+            "score": 1.5071096242260533
           },
           {
             "model": "claude-opus-5",
-            "probability": 0.000008077253241153719,
-            "score": 1.4671843749515467
+            "probability": 0.000008077253241153703,
+            "score": 1.4671843749515463
           }
         ],
         "family_correct": true
@@ -3841,13 +3841,13 @@
           },
           {
             "model": "claude-fable-5",
-            "probability": 0.000009601586078077188,
-            "score": 1.5071096242260538
+            "probability": 0.00000960158607807717,
+            "score": 1.5071096242260533
           },
           {
             "model": "claude-opus-5",
-            "probability": 0.000008077253241153719,
-            "score": 1.4671843749515467
+            "probability": 0.000008077253241153703,
+            "score": 1.4671843749515463
           }
         ],
         "family_correct": true
@@ -3912,8 +3912,8 @@
           },
           {
             "model": "claude-fable-5.1",
-            "probability": 0.0001832671027642568,
-            "score": 2.8751418112747382
+            "probability": 0.00018326710276425647,
+            "score": 2.875141811274738
           },
           {
             "model": "claude-opus-5",
@@ -3953,7 +3953,7 @@
           {
             "model": "claude-opus-5",
             "probability": null,
-            "score": 2.51885399370709
+            "score": 2.5188539937070904
           }
         ],
         "family_correct": true
@@ -4128,8 +4128,8 @@
           },
           {
             "model": "gemini-3.7-flash",
-            "probability": 3.1166178999795193e-8,
-            "score": 1.378004303485035
+            "probability": 3.116617899979509e-8,
+            "score": 1.3780043034850349
           }
         ],
         "family_correct": true
@@ -4162,8 +4162,8 @@
           },
           {
             "model": "gemini-3.7-flash",
-            "probability": 3.1166178999795193e-8,
-            "score": 1.378004303485035
+            "probability": 3.116617899979509e-8,
+            "score": 1.3780043034850349
           }
         ],
         "family_correct": true
@@ -4651,8 +4651,8 @@
           },
           {
             "model": "gemini-3.8-flash",
-            "probability": 0.00015609365782993738,
-            "score": 2.165344244228789
+            "probability": 0.00015609365782993766,
+            "score": 2.1653442442287893
           },
           {
             "model": "gemini-3.6-flash",
@@ -4685,8 +4685,8 @@
           },
           {
             "model": "gemini-3.8-flash",
-            "probability": 0.00015609365782993738,
-            "score": 2.165344244228789
+            "probability": 0.00015609365782993766,
+            "score": 2.1653442442287893
           },
           {
             "model": "gemini-3.6-flash",
@@ -4761,7 +4761,7 @@
           },
           {
             "model": "gemini-3.7-flash",
-            "probability": 0.020269051961194193,
+            "probability": 0.020269051961194197,
             "score": 2.5918003613459515
           }
         ],
@@ -4795,7 +4795,7 @@
           },
           {
             "model": "gemini-3.7-flash",
-            "probability": 0.020269051961194193,
+            "probability": 0.020269051961194197,
             "score": 2.5918003613459515
           }
         ],
@@ -4857,16 +4857,16 @@
           {
             "model": "gemini-3.6-flash",
             "probability": 0.9998934087567556,
-            "score": 4.601715608021472
+            "score": 4.601715608021471
           },
           {
             "model": "gemini-3.8-flash",
-            "probability": 0.00005420802296071304,
+            "probability": 0.00005420802296071323,
             "score": 2.333223873847038
           },
           {
             "model": "gemini-3.7-flash",
-            "probability": 0.00004880103164699679,
+            "probability": 0.00004880103164699696,
             "score": 2.3089565742414035
           }
         ],
@@ -4891,16 +4891,16 @@
           {
             "model": "gemini-3.6-flash",
             "probability": 0.9998934087567556,
-            "score": 4.601715608021472
+            "score": 4.601715608021471
           },
           {
             "model": "gemini-3.8-flash",
-            "probability": 0.00005420802296071304,
+            "probability": 0.00005420802296071323,
             "score": 2.333223873847038
           },
           {
             "model": "gemini-3.7-flash",
-            "probability": 0.00004880103164699679,
+            "probability": 0.00004880103164699696,
             "score": 2.3089565742414035
           }
         ],
@@ -5166,22 +5166,22 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 1,
-        "truth_probability": 0.7001365063982139,
-        "top1_probability": 0.7001365063982139,
+        "truth_probability": 0.7001365063982147,
+        "top1_probability": 0.7001365063982147,
         "top3": [
           {
             "model": "gemini-3.8-flash",
-            "probability": 0.7001365063982139,
+            "probability": 0.7001365063982147,
             "score": 3.919085363952515
           },
           {
             "model": "gemini-3.7-flash",
-            "probability": 0.28914793460306154,
-            "score": 3.7148506390668947
+            "probability": 0.2891479346030608,
+            "score": 3.714850639066894
           },
           {
             "model": "gemini-3.6-flash",
-            "probability": 0.010570206289862834,
+            "probability": 0.010570206289862846,
             "score": 2.950671156019588
           }
         ],
@@ -5200,22 +5200,22 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 1,
-        "truth_probability": 0.7001365063982139,
-        "top1_probability": 0.7001365063982139,
+        "truth_probability": 0.7001365063982147,
+        "top1_probability": 0.7001365063982147,
         "top3": [
           {
             "model": "gemini-3.8-flash",
-            "probability": 0.7001365063982139,
+            "probability": 0.7001365063982147,
             "score": 3.919085363952515
           },
           {
             "model": "gemini-3.7-flash",
-            "probability": 0.28914793460306154,
-            "score": 3.7148506390668947
+            "probability": 0.2891479346030608,
+            "score": 3.714850639066894
           },
           {
             "model": "gemini-3.6-flash",
-            "probability": 0.010570206289862834,
+            "probability": 0.010570206289862846,
             "score": 2.950671156019588
           }
         ],
@@ -5271,22 +5271,22 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 2,
-        "truth_probability": 0.2568228916623426,
-        "top1_probability": 0.7415001255544027,
+        "truth_probability": 0.2568228916623423,
+        "top1_probability": 0.741500125554403,
         "top3": [
           {
             "model": "gemini-3.7-flash",
-            "probability": 0.7415001255544027,
+            "probability": 0.741500125554403,
             "score": 3.602567158705532
           },
           {
             "model": "gemini-3.8-flash",
-            "probability": 0.2568228916623426,
-            "score": 3.3576969527433618
+            "probability": 0.2568228916623423,
+            "score": 3.3576969527433613
           },
           {
             "model": "gemini-3.6-flash",
-            "probability": 0.0005934638058411484,
+            "probability": 0.0005934638058411487,
             "score": 1.955811927712872
           }
         ],
@@ -5305,22 +5305,22 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 2,
-        "truth_probability": 0.2568228916623426,
-        "top1_probability": 0.7415001255544027,
+        "truth_probability": 0.2568228916623423,
+        "top1_probability": 0.741500125554403,
         "top3": [
           {
             "model": "gemini-3.7-flash",
-            "probability": 0.7415001255544027,
+            "probability": 0.741500125554403,
             "score": 3.602567158705532
           },
           {
             "model": "gemini-3.8-flash",
-            "probability": 0.2568228916623426,
-            "score": 3.3576969527433618
+            "probability": 0.2568228916623423,
+            "score": 3.3576969527433613
           },
           {
             "model": "gemini-3.6-flash",
-            "probability": 0.0005934638058411484,
+            "probability": 0.0005934638058411487,
             "score": 1.955811927712872
           }
         ],
@@ -5417,17 +5417,17 @@
           {
             "model": "grok-4.5",
             "probability": null,
-            "score": 3.369589649392937
+            "score": 3.369589649392938
           },
           {
             "model": "grok-4.6",
             "probability": null,
-            "score": 2.56064744902528
+            "score": 2.5606474490252804
           },
           {
             "model": "mimo-v2.5-pro",
             "probability": null,
-            "score": 2.1633722254240912
+            "score": 2.1633722254240917
           }
         ],
         "family_correct": true
@@ -5594,7 +5594,7 @@
           {
             "model": "grok-4.6",
             "probability": 0.9973540783637286,
-            "score": 3.86357352930144
+            "score": 3.8635735293014406
           },
           {
             "model": "grok-4.5",
@@ -5628,7 +5628,7 @@
           {
             "model": "grok-4.6",
             "probability": 0.9973540783637286,
-            "score": 3.86357352930144
+            "score": 3.8635735293014406
           },
           {
             "model": "grok-4.5",
@@ -5699,16 +5699,16 @@
           {
             "model": "grok-4.6",
             "probability": 0.9974506997238787,
-            "score": 4.203679647233226
+            "score": 4.203679647233225
           },
           {
             "model": "grok-4.5",
-            "probability": 0.0024862632013564843,
+            "probability": 0.0024862632013564925,
             "score": 2.819287428933028
           },
           {
             "model": "qwen3.8-flash",
-            "probability": 0.000019856370895112963,
+            "probability": 0.000019856370895113034,
             "score": 1.703812055753401
           }
         ],
@@ -5733,16 +5733,16 @@
           {
             "model": "grok-4.6",
             "probability": 0.9974506997238787,
-            "score": 4.203679647233226
+            "score": 4.203679647233225
           },
           {
             "model": "grok-4.5",
-            "probability": 0.0024862632013564843,
+            "probability": 0.0024862632013564925,
             "score": 2.819287428933028
           },
           {
             "model": "qwen3.8-flash",
-            "probability": 0.000019856370895112963,
+            "probability": 0.000019856370895113034,
             "score": 1.703812055753401
           }
         ],
@@ -6372,7 +6372,7 @@
           {
             "model": "claude-sonnet-5.5",
             "probability": null,
-            "score": 1.611292248430837
+            "score": 1.6112922484308372
           },
           {
             "model": "deepseek-v4-flash",
@@ -6447,8 +6447,8 @@
           },
           {
             "model": "deepseek-v4-pro-0813",
-            "probability": 0.0018570471554347435,
-            "score": 1.715346769330059
+            "probability": 0.0018570471554347468,
+            "score": 1.7153467693300595
           }
         ],
         "family_correct": true
@@ -6554,7 +6554,7 @@
           {
             "model": "gemini-4-neon",
             "probability": 7.033619992832485e-8,
-            "score": 1.2700779046658217
+            "score": 1.270077904665822
           }
         ],
         "family_correct": true
@@ -6625,8 +6625,8 @@
           },
           {
             "model": "mimo-v2.5-pro",
-            "probability": 0.0007464545849155745,
-            "score": 1.5730799572576057
+            "probability": 0.0007464545849155739,
+            "score": 1.5730799572576055
           }
         ],
         "family_correct": true
@@ -6659,8 +6659,8 @@
           },
           {
             "model": "mimo-v2.5-pro",
-            "probability": 0.0007464545849155745,
-            "score": 1.5730799572576057
+            "probability": 0.0007464545849155739,
+            "score": 1.5730799572576055
           }
         ],
         "family_correct": true
@@ -6974,8 +6974,8 @@
           },
           {
             "model": "claude-opus-5",
-            "probability": 3.2415773961111253e-7,
-            "score": 1.6892890808293248
+            "probability": 3.241577396111131e-7,
+            "score": 1.689289080829325
           },
           {
             "model": "glm-5.3-flash",
@@ -7186,17 +7186,17 @@
           {
             "model": "muse-spark-1.2",
             "probability": 0.9999795134865881,
-            "score": 5.0147128308857205
+            "score": 5.014712830885719
           },
           {
             "model": "muse-spark-1.3",
-            "probability": 0.000019891587409391995,
+            "probability": 0.000019891587409392137,
             "score": 2.514669702100538
           },
           {
             "model": "kimi-k3.2-flash",
-            "probability": 1.4273730683584027e-7,
-            "score": 1.3744749394402107
+            "probability": 1.427373068358413e-7,
+            "score": 1.374474939440211
           }
         ],
         "family_correct": true
@@ -7515,12 +7515,12 @@
           {
             "model": "grok-4.7",
             "probability": null,
-            "score": 3.307759406147268
+            "score": 3.3077594061472686
           },
           {
             "model": "grok-4.6",
             "probability": null,
-            "score": 2.397754256335642
+            "score": 2.3977542563356424
           },
           {
             "model": "kimi-k3.1-pro",
@@ -7586,17 +7586,17 @@
           {
             "model": "grok-4.7",
             "probability": 0.9984573235582631,
-            "score": 3.710727522714462
+            "score": 3.7107275227144623
           },
           {
             "model": "grok-4.6",
-            "probability": 0.0005893811015542,
-            "score": 1.9936630257124481
+            "probability": 0.000589381101554201,
+            "score": 1.9936630257124486
           },
           {
             "model": "grok-4.5",
-            "probability": 0.00032206417907017855,
-            "score": 1.854096788368217
+            "probability": 0.0003220641790701791,
+            "score": 1.8540967883682173
           }
         ],
         "family_correct": true
@@ -7621,7 +7621,7 @@
           {
             "model": "grok-4.7",
             "probability": null,
-            "score": 3.4765803796723325
+            "score": 3.476580379672333
           },
           {
             "model": "grok-4.6",
@@ -7686,23 +7686,23 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 1,
-        "truth_probability": 0.7426006667572514,
-        "top1_probability": 0.7426006667572514,
+        "truth_probability": 0.7426006667572512,
+        "top1_probability": 0.7426006667572512,
         "top3": [
           {
             "model": "mimo-v2.5",
-            "probability": 0.7426006667572514,
-            "score": 2.349830016058486
+            "probability": 0.7426006667572512,
+            "score": 2.3498300160584855
           },
           {
             "model": "mimo-v2.6-flash",
-            "probability": 0.11808254704772018,
+            "probability": 0.11808254704772038,
             "score": 1.925171028253399
           },
           {
             "model": "mimo-v2.5-pro",
-            "probability": 0.022313414566644606,
-            "score": 1.5403685121757333
+            "probability": 0.022313414566644617,
+            "score": 1.5403685121757331
           }
         ],
         "family_correct": true
@@ -7758,22 +7758,22 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 7,
-        "truth_probability": 0.019276594339228133,
-        "top1_probability": 0.43780803987384403,
+        "truth_probability": 0.019276594339228136,
+        "top1_probability": 0.43780803987384415,
         "top3": [
           {
             "model": "minimax-m3.1-flash",
-            "probability": 0.43780803987384403,
+            "probability": 0.43780803987384415,
             "score": 1.9476597813541234
           },
           {
             "model": "mimo-v2.6-flash",
-            "probability": 0.22447452461866485,
-            "score": 1.7933831236008904
+            "probability": 0.2244745246186647,
+            "score": 1.7933831236008901
           },
           {
             "model": "step-5",
-            "probability": 0.12625603588150808,
+            "probability": 0.1262560358815081,
             "score": 1.6604847385741257
           }
         ],
@@ -7876,7 +7876,7 @@
           {
             "model": "mimo-v2.5",
             "probability": null,
-            "score": 2.653513167172167
+            "score": 2.6535131671721675
           },
           {
             "model": "grok-4.5",
@@ -8297,17 +8297,17 @@
           {
             "model": "mimo-v2.6-pro",
             "probability": 0.9945929358264033,
-            "score": 3.248885194323585
+            "score": 3.2488851943235852
           },
           {
             "model": "mimo-v2.6-flash",
-            "probability": 0.001203272335753086,
+            "probability": 0.0012032723357530818,
             "score": 1.6975492208148697
           },
           {
             "model": "qwen3.8-flash",
-            "probability": 0.0009622966088706679,
-            "score": 1.645937855950457
+            "probability": 0.0009622966088706653,
+            "score": 1.6459378559504572
           }
         ],
         "family_correct": true
@@ -8379,7 +8379,7 @@
           {
             "model": "swe-2.1",
             "probability": 0.00006761601659909957,
-            "score": 1.558664911611096
+            "score": 1.5586649116110958
           }
         ],
         "family_correct": true
@@ -8580,16 +8580,16 @@
           {
             "model": "claude-opus-5.5",
             "probability": 0.9999568205597189,
-            "score": 4.369654444157704
+            "score": 4.369654444157705
           },
           {
             "model": "claude-opus-5.6",
-            "probability": 0.000017666604115562618,
+            "probability": 0.000017666604115562557,
             "score": 1.8422214652988496
           },
           {
             "model": "claude-fable-5.1",
-            "probability": 0.000008775128444026045,
+            "probability": 0.000008775128444026013,
             "score": 1.6806154001208906
           }
         ],
@@ -8614,16 +8614,16 @@
           {
             "model": "claude-opus-5.5",
             "probability": 0.9999568205597189,
-            "score": 4.369654444157704
+            "score": 4.369654444157705
           },
           {
             "model": "claude-opus-5.6",
-            "probability": 0.000017666604115562618,
+            "probability": 0.000017666604115562557,
             "score": 1.8422214652988496
           },
           {
             "model": "claude-fable-5.1",
-            "probability": 0.000008775128444026045,
+            "probability": 0.000008775128444026013,
             "score": 1.6806154001208906
           }
         ],
@@ -8899,13 +8899,13 @@
           },
           {
             "model": "gpt-6.1-terra",
-            "probability": 4.300797770385426e-7,
-            "score": 1.2816739410879185
+            "probability": 4.300797770385433e-7,
+            "score": 1.2816739410879188
           },
           {
             "model": "ergo-1.0",
-            "probability": 3.7669126749473586e-7,
-            "score": 1.251063154026641
+            "probability": 3.766912674947365e-7,
+            "score": 1.2510631540266415
           }
         ],
         "family_correct": true
@@ -9327,16 +9327,16 @@
           {
             "model": "deepseek-v4.1-flash",
             "probability": 0.9912882079387187,
-            "score": 3.3811151201715854
+            "score": 3.381115120171586
           },
           {
             "model": "deepseek-v4.1-flash-1017",
-            "probability": 0.0038975736590554284,
+            "probability": 0.0038975736590554214,
             "score": 2.1019816768615165
           },
           {
             "model": "deepseek-v4.1-flash-1214",
-            "probability": 0.0038881681672808272,
+            "probability": 0.0038881681672808203,
             "score": 2.101423690527769
           }
         ],
@@ -9399,17 +9399,17 @@
           {
             "model": "deepseek-v4-flash",
             "probability": 0.9969115941866112,
-            "score": 3.734875843974078
+            "score": 3.7348758439740775
           },
           {
             "model": "deepseek-v4-flash-0731",
-            "probability": 0.0027890586173586695,
-            "score": 2.377149636257211
+            "probability": 0.0027890586173586647,
+            "score": 2.3771496362572107
           },
           {
             "model": "kimi-k3.2-flash",
-            "probability": 0.0000542042531975117,
-            "score": 1.4670577913641507
+            "probability": 0.0000542042531975118,
+            "score": 1.467057791364151
           }
         ],
         "family_correct": true
@@ -9437,7 +9437,7 @@
           },
           {
             "model": "deepseek-v4-flash-0731",
-            "probability": 0.17862741034178467,
+            "probability": 0.1786274103417847,
             "score": 1.8478285071615868
           },
           {
@@ -9532,23 +9532,23 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 1,
-        "truth_probability": 0.2742101067981822,
-        "top1_probability": 0.2742101067981822,
+        "truth_probability": 0.2742101067981823,
+        "top1_probability": 0.2742101067981823,
         "top3": [
           {
             "model": "deepseek-v4-flash",
-            "probability": 0.2742101067981822,
+            "probability": 0.2742101067981823,
             "score": 1.8328314006105162
           },
           {
             "model": "deepseek-v4-pro-0813",
-            "probability": 0.27332557613807296,
-            "score": 1.8320852221932329
+            "probability": 0.27332557613807285,
+            "score": 1.8320852221932327
           },
           {
             "model": "kimi-k3.1-pro",
-            "probability": 0.15173655113868018,
-            "score": 1.6961689355796403
+            "probability": 0.15173655113868015,
+            "score": 1.69616893557964
           }
         ],
         "family_correct": true
@@ -9609,16 +9609,16 @@
           {
             "model": "deepseek-v4-pro-0813",
             "probability": 0.9757795614822915,
-            "score": 3.437855906034216
+            "score": 3.4378559060342164
           },
           {
             "model": "deepseek-v4-pro",
             "probability": 0.022983976207149242,
-            "score": 2.5721660236622577
+            "score": 2.572166023662258
           },
           {
             "model": "kimi-k3",
-            "probability": 0.0005582412540012284,
+            "probability": 0.0005582412540012273,
             "score": 1.713561142535549
           }
         ],
@@ -10027,23 +10027,23 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 2,
-        "truth_probability": 0.0820953067386153,
-        "top1_probability": 0.9176800338497566,
+        "truth_probability": 0.0820953067386149,
+        "top1_probability": 0.9176800338497569,
         "top3": [
           {
             "model": "deepseek-v4-flash",
-            "probability": 0.9176800338497566,
-            "score": 3.724726812373028
+            "probability": 0.9176800338497569,
+            "score": 3.7247268123730284
           },
           {
             "model": "deepseek-v4-flash-0731",
-            "probability": 0.0820953067386153,
-            "score": 3.167228775286942
+            "probability": 0.0820953067386149,
+            "score": 3.1672287752869415
           },
           {
             "model": "step-5-preview",
-            "probability": 0.00003412859565690238,
-            "score": 1.3691927723023012
+            "probability": 0.00003412859565690221,
+            "score": 1.369192772302301
           }
         ],
         "family_correct": true
@@ -10253,7 +10253,7 @@
           {
             "model": "mimo-v2.5",
             "probability": 0.000005150183523363251,
-            "score": 1.3152422079174988
+            "score": 1.3152422079174986
           }
         ],
         "family_correct": true
@@ -10353,8 +10353,8 @@
           },
           {
             "model": "deepseek-v4.1-flash-1214",
-            "probability": 0.0030971784027459493,
-            "score": 1.5803238006776048
+            "probability": 0.0030971784027459524,
+            "score": 1.580323800677605
           },
           {
             "model": "mistral-5-flash",
@@ -10421,12 +10421,12 @@
           {
             "model": "gpt-6-sol",
             "probability": 0.9989897672125976,
-            "score": 3.724810088794872
+            "score": 3.7248100887948716
           },
           {
             "model": "gpt-5.5",
-            "probability": 0.0003461174776631232,
-            "score": 1.884690726752538
+            "probability": 0.00034611747766312255,
+            "score": 1.8846907267525377
           },
           {
             "model": "gpt-6.1-terra",
@@ -10503,7 +10503,7 @@
           {
             "model": "gpt-5.6-sol",
             "probability": 0.0000833692594802817,
-            "score": 1.6959689182664668
+            "score": 1.695968918266467
           }
         ],
         "family_correct": true
@@ -10641,13 +10641,13 @@
           },
           {
             "model": "claude-opus-5.5",
-            "probability": 0.000003063872039372353,
-            "score": 1.4705454220389849
+            "probability": 0.0000030638720393723586,
+            "score": 1.470545422038985
           },
           {
             "model": "glm-5.4",
-            "probability": 0.0000030449932253699124,
-            "score": 1.4691179836072892
+            "probability": 0.0000030449932253699234,
+            "score": 1.4691179836072894
           }
         ],
         "family_correct": true
@@ -10919,16 +10919,16 @@
           {
             "model": "gpt-6-astra",
             "probability": 0.9995182505312361,
-            "score": 3.754152721114749
+            "score": 3.7541527211147496
           },
           {
             "model": "gpt-6.3-astra",
-            "probability": 0.0001064935634468748,
-            "score": 1.6416957424275869
+            "probability": 0.00010649356344687423,
+            "score": 1.6416957424275866
           },
           {
             "model": "gpt-6.1-terra",
-            "probability": 0.000053363094772260613,
+            "probability": 0.000053363094772260424,
             "score": 1.4821195904122368
           }
         ],
@@ -11162,23 +11162,23 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 4,
-        "truth_probability": 0.014275817396821752,
-        "top1_probability": 0.8853986973282153,
+        "truth_probability": 0.014275817396821742,
+        "top1_probability": 0.8853986973282155,
         "top3": [
           {
             "model": "kimi-k3.2-flash",
-            "probability": 0.8853986973282153,
-            "score": 2.461261756469869
+            "probability": 0.8853986973282155,
+            "score": 2.4612617564698693
           },
           {
             "model": "deepseek-v4.1-flash-1214",
-            "probability": 0.028758043583835727,
+            "probability": 0.028758043583835678,
             "score": 1.6697794215602841
           },
           {
             "model": "deepseek-v4.1-flash-1017",
-            "probability": 0.014436743350206407,
-            "score": 1.5106245675907046
+            "probability": 0.014436743350206397,
+            "score": 1.5106245675907048
           }
         ],
         "family_correct": false
@@ -11196,23 +11196,23 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 78,
-        "truth_probability": 6.388113500382693e-7,
-        "top1_probability": 0.37403326695493566,
+        "truth_probability": 6.388113500382692e-7,
+        "top1_probability": 0.3740332669549356,
         "top3": [
           {
             "model": "deepseek-v4-pro",
-            "probability": 0.37403326695493566,
+            "probability": 0.3740332669549356,
             "score": 2.111191210670329
           },
           {
             "model": "mistral-5-nano",
-            "probability": 0.3199861884383363,
+            "probability": 0.31998618843833626,
             "score": 2.075148066055547
           },
           {
             "model": "deepseek-v4-flash-0731",
-            "probability": 0.12222525955802431,
-            "score": 1.8528821236785669
+            "probability": 0.1222252595580245,
+            "score": 1.8528821236785675
           }
         ],
         "family_correct": false
@@ -11273,17 +11273,17 @@
           {
             "model": "gpt-5.5",
             "probability": 0.9995785088861113,
-            "score": 3.8715463781107275
+            "score": 3.871546378110728
           },
           {
             "model": "ergo-1.0",
-            "probability": 0.0001585412417751166,
+            "probability": 0.00015854124177511604,
             "score": 1.8509761643272338
           },
           {
             "model": "gpt-6-sol",
-            "probability": 0.00013339608898004133,
-            "score": 1.8110935217417106
+            "probability": 0.00013339608898004063,
+            "score": 1.8110935217417103
           }
         ],
         "family_correct": true
@@ -11307,17 +11307,17 @@
           {
             "model": "gpt-5.5",
             "probability": 0.9995785088861113,
-            "score": 3.8715463781107275
+            "score": 3.871546378110728
           },
           {
             "model": "ergo-1.0",
-            "probability": 0.0001585412417751166,
+            "probability": 0.00015854124177511604,
             "score": 1.8509761643272338
           },
           {
             "model": "gpt-6-sol",
-            "probability": 0.00013339608898004133,
-            "score": 1.8110935217417106
+            "probability": 0.00013339608898004063,
+            "score": 1.8110935217417103
           }
         ],
         "family_correct": true
@@ -11805,12 +11805,12 @@
           {
             "model": "gpt-6-sol",
             "probability": 0.0000016031247194060824,
-            "score": 1.6542680568041552
+            "score": 1.6542680568041555
           },
           {
             "model": "gpt-5.5",
-            "probability": 0.0000013786821580271151,
-            "score": 1.6194351469009947
+            "probability": 0.0000013786821580271174,
+            "score": 1.6194351469009949
           }
         ],
         "family_correct": true
@@ -12010,17 +12010,17 @@
           {
             "model": "gpt-5.6-luna",
             "probability": 0.9999988040842984,
-            "score": 5.047705211148604
+            "score": 5.047705211148605
           },
           {
             "model": "gpt-6-luna",
-            "probability": 2.434091884004539e-7,
+            "probability": 2.43409188400453e-7,
             "score": 1.5307279194138192
           },
           {
             "model": "gpt-5.6-sol",
-            "probability": 1.959089242569579e-7,
-            "score": 1.4805907549497581
+            "probability": 1.9590892425695756e-7,
+            "score": 1.4805907549497583
           }
         ],
         "family_correct": true
@@ -12044,17 +12044,17 @@
           {
             "model": "gpt-5.6-luna",
             "probability": 0.9999988040842984,
-            "score": 5.047705211148604
+            "score": 5.047705211148605
           },
           {
             "model": "gpt-6-luna",
-            "probability": 2.434091884004539e-7,
+            "probability": 2.43409188400453e-7,
             "score": 1.5307279194138192
           },
           {
             "model": "gpt-5.6-sol",
-            "probability": 1.959089242569579e-7,
-            "score": 1.4805907549497581
+            "probability": 1.9590892425695756e-7,
+            "score": 1.4805907549497583
           }
         ],
         "family_correct": true
@@ -12366,12 +12366,12 @@
           {
             "model": "seed-2.1-turbo",
             "probability": null,
-            "score": 2.182806041882305
+            "score": 2.1828060418823054
           },
           {
             "model": "gemini-3.5-flash-lite",
             "probability": null,
-            "score": 1.8614154104758607
+            "score": 1.861415410475861
           }
         ],
         "family_correct": true
@@ -13058,23 +13058,23 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 4,
-        "truth_probability": 0.020844261466784544,
-        "top1_probability": 0.8629970984366218,
+        "truth_probability": 0.020844261466784534,
+        "top1_probability": 0.862997098436622,
         "top3": [
           {
             "model": "mimo-v2.6-flash",
-            "probability": 0.8629970984366218,
-            "score": 2.4463637001842446
+            "probability": 0.862997098436622,
+            "score": 2.446363700184245
           },
           {
             "model": "mimo-v2.5",
-            "probability": 0.027224222689086842,
+            "probability": 0.027224222689086804,
             "score": 1.6481414921903716
           },
           {
             "model": "mimo-v2.5-pro",
-            "probability": 0.021747681523225544,
-            "score": 1.59627086204441
+            "probability": 0.02174768152322553,
+            "score": 1.5962708620444102
           }
         ],
         "family_correct": false
@@ -13285,7 +13285,7 @@
           {
             "model": "claude-fable-5.1",
             "probability": 5.301493921233594e-10,
-            "score": 1.0169723125439907
+            "score": 1.0169723125439905
           }
         ],
         "family_correct": true
@@ -13319,7 +13319,7 @@
           {
             "model": "claude-fable-5.1",
             "probability": 5.301493921233594e-10,
-            "score": 1.0169723125439907
+            "score": 1.0169723125439905
           }
         ],
         "family_correct": true
@@ -13384,8 +13384,8 @@
           },
           {
             "model": "muse-ember",
-            "probability": 3.518166830922962e-7,
-            "score": 2.058462149436575
+            "probability": 3.5181668309229686e-7,
+            "score": 2.0584621494365756
           },
           {
             "model": "muse-ember-1.1",
@@ -13418,8 +13418,8 @@
           },
           {
             "model": "muse-ember",
-            "probability": 3.518166830922962e-7,
-            "score": 2.058462149436575
+            "probability": 3.5181668309229686e-7,
+            "score": 2.0584621494365756
           },
           {
             "model": "muse-ember-1.1",
@@ -13494,8 +13494,8 @@
           },
           {
             "model": "qwen4-max",
-            "probability": 3.4381648640167825e-7,
-            "score": 1.5331130117416996
+            "probability": 3.4381648640167703e-7,
+            "score": 1.5331130117416991
           }
         ],
         "family_correct": true
@@ -13528,8 +13528,8 @@
           },
           {
             "model": "qwen4-max",
-            "probability": 3.4381648640167825e-7,
-            "score": 1.5331130117416996
+            "probability": 3.4381648640167703e-7,
+            "score": 1.5331130117416991
           }
         ],
         "family_correct": true
@@ -13594,8 +13594,8 @@
           },
           {
             "model": "deepseek-v4.1-flash-1214",
-            "probability": 0.008744644962948323,
-            "score": 2.57435670181437
+            "probability": 0.008744644962948338,
+            "score": 2.5743567018143705
           },
           {
             "model": "deepseek-v4.1-flash",
@@ -13628,8 +13628,8 @@
           },
           {
             "model": "deepseek-v4.1-flash-1214",
-            "probability": 0.008744644962948323,
-            "score": 2.57435670181437
+            "probability": 0.008744644962948338,
+            "score": 2.5743567018143705
           },
           {
             "model": "deepseek-v4.1-flash",
@@ -13689,22 +13689,22 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 1,
-        "truth_probability": 0.9804378372523784,
-        "top1_probability": 0.9804378372523784,
+        "truth_probability": 0.9804378372523782,
+        "top1_probability": 0.9804378372523782,
         "top3": [
           {
             "model": "deepseek-v4.1-flash-1017",
-            "probability": 0.9804378372523784,
+            "probability": 0.9804378372523782,
             "score": 3.678578196605254
           },
           {
             "model": "deepseek-v4.1-flash-1214",
-            "probability": 0.01903116097699052,
-            "score": 2.7682042432591722
+            "probability": 0.019031160976990553,
+            "score": 2.7682042432591727
           },
           {
             "model": "deepseek-v4.1-flash",
-            "probability": 0.00034092217732751705,
+            "probability": 0.000340922177327517,
             "score": 1.8392951562319415
           }
         ],
@@ -13723,22 +13723,22 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 1,
-        "truth_probability": 0.9804378372523784,
-        "top1_probability": 0.9804378372523784,
+        "truth_probability": 0.9804378372523782,
+        "top1_probability": 0.9804378372523782,
         "top3": [
           {
             "model": "deepseek-v4.1-flash-1017",
-            "probability": 0.9804378372523784,
+            "probability": 0.9804378372523782,
             "score": 3.678578196605254
           },
           {
             "model": "deepseek-v4.1-flash-1214",
-            "probability": 0.01903116097699052,
-            "score": 2.7682042432591722
+            "probability": 0.019031160976990553,
+            "score": 2.7682042432591727
           },
           {
             "model": "deepseek-v4.1-flash",
-            "probability": 0.00034092217732751705,
+            "probability": 0.000340922177327517,
             "score": 1.8392951562319415
           }
         ],
@@ -13835,7 +13835,7 @@
           {
             "model": "kimi-k3.1-pro",
             "probability": null,
-            "score": 2.4107798429984313
+            "score": 2.4107798429984317
           },
           {
             "model": "swe-2.1",
@@ -13845,7 +13845,7 @@
           {
             "model": "grok-4.6",
             "probability": null,
-            "score": 1.4796068029513294
+            "score": 1.4796068029513296
           }
         ],
         "family_correct": true
@@ -14221,16 +14221,16 @@
           {
             "model": "minimax-m3.1-flash",
             "probability": 0.9999250957188797,
-            "score": 4.20346750370376
+            "score": 4.203467503703761
           },
           {
             "model": "mistral-5-nano",
-            "probability": 0.000027753652242253676,
+            "probability": 0.000027753652242253578,
             "score": 1.7803585013445669
           },
           {
             "model": "mimo-v2.5",
-            "probability": 0.000019798683591992534,
+            "probability": 0.000019798683591992463,
             "score": 1.7023557777462925
           }
         ],
@@ -14331,8 +14331,8 @@
           },
           {
             "model": "mistral-5-nano",
-            "probability": 0.000005378100937785208,
-            "score": 1.5314164683311244
+            "probability": 0.000005378100937785198,
+            "score": 1.5314164683311242
           },
           {
             "model": "gpt-6.3-astra",
@@ -14365,8 +14365,8 @@
           },
           {
             "model": "mistral-5-nano",
-            "probability": 0.000005378100937785208,
-            "score": 1.5314164683311244
+            "probability": 0.000005378100937785198,
+            "score": 1.5314164683311242
           },
           {
             "model": "gpt-6.3-astra",
@@ -14537,17 +14537,17 @@
           {
             "model": "gpt-6.1-terra",
             "probability": 0.9998308248244464,
-            "score": 3.9496084119263304
+            "score": 3.94960841192633
           },
           {
             "model": "gpt-6-sol",
-            "probability": 0.00004131431145891371,
-            "score": 1.618401388028922
+            "probability": 0.00004131431145891386,
+            "score": 1.6184013880289219
           },
           {
             "model": "gpt-6-astra",
-            "probability": 0.000019599960188621064,
-            "score": 1.4461886890025692
+            "probability": 0.000019599960188621097,
+            "score": 1.446188689002569
           }
         ],
         "family_correct": true
@@ -14571,17 +14571,17 @@
           {
             "model": "gpt-6.1-terra",
             "probability": 0.9998308248244464,
-            "score": 3.9496084119263304
+            "score": 3.94960841192633
           },
           {
             "model": "gpt-6-sol",
-            "probability": 0.00004131431145891371,
-            "score": 1.618401388028922
+            "probability": 0.00004131431145891386,
+            "score": 1.6184013880289219
           },
           {
             "model": "gpt-6-astra",
-            "probability": 0.000019599960188621064,
-            "score": 1.4461886890025692
+            "probability": 0.000019599960188621097,
+            "score": 1.446188689002569
           }
         ],
         "family_correct": true
@@ -14747,16 +14747,16 @@
           {
             "model": "muse-ember",
             "probability": 0.9999988267853619,
-            "score": 5.080956594105962
+            "score": 5.080956594105963
           },
           {
             "model": "muse-ember-1.1",
-            "probability": 6.549673689945142e-7,
-            "score": 1.7925799665439943
+            "probability": 6.54967368994513e-7,
+            "score": 1.7925799665439945
           },
           {
             "model": "mistral-5-nano",
-            "probability": 1.2101911841044433e-7,
+            "probability": 1.210191184104439e-7,
             "score": 1.4025947754605639
           }
         ],
@@ -14781,16 +14781,16 @@
           {
             "model": "muse-ember",
             "probability": 0.9999988267853619,
-            "score": 5.080956594105962
+            "score": 5.080956594105963
           },
           {
             "model": "muse-ember-1.1",
-            "probability": 6.549673689945142e-7,
-            "score": 1.7925799665439943
+            "probability": 6.54967368994513e-7,
+            "score": 1.7925799665439945
           },
           {
             "model": "mistral-5-nano",
-            "probability": 1.2101911841044433e-7,
+            "probability": 1.210191184104439e-7,
             "score": 1.4025947754605639
           }
         ],
@@ -15066,13 +15066,13 @@
           },
           {
             "model": "gemini-4-argon",
-            "probability": 0.007997095376534038,
-            "score": 2.9340080827129276
+            "probability": 0.007997095376534024,
+            "score": 2.934008082712927
           },
           {
             "model": "gemini-4-hydrogen",
-            "probability": 0.00020488107384110675,
-            "score": 2.087725907454925
+            "probability": 0.00020488107384110713,
+            "score": 2.0877259074549253
           }
         ],
         "family_correct": true
@@ -15581,22 +15581,22 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 1,
-        "truth_probability": 0.9248582280420218,
-        "top1_probability": 0.9248582280420218,
+        "truth_probability": 0.9248582280420219,
+        "top1_probability": 0.9248582280420219,
         "top3": [
           {
             "model": "gemini-4-hydrogen",
-            "probability": 0.9248582280420218,
-            "score": 3.520666213873811
+            "probability": 0.9248582280420219,
+            "score": 3.5206662138738114
           },
           {
             "model": "gemini-4-neon",
-            "probability": 0.05816898311827898,
+            "probability": 0.05816898311827889,
             "score": 2.881800962027943
           },
           {
             "model": "gemini-helium",
-            "probability": 0.011303833136161885,
+            "probability": 0.011303833136161867,
             "score": 2.503461603936095
           }
         ],
@@ -15615,22 +15615,22 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 1,
-        "truth_probability": 0.9248582280420218,
-        "top1_probability": 0.9248582280420218,
+        "truth_probability": 0.9248582280420219,
+        "top1_probability": 0.9248582280420219,
         "top3": [
           {
             "model": "gemini-4-hydrogen",
-            "probability": 0.9248582280420218,
-            "score": 3.520666213873811
+            "probability": 0.9248582280420219,
+            "score": 3.5206662138738114
           },
           {
             "model": "gemini-4-neon",
-            "probability": 0.05816898311827898,
+            "probability": 0.05816898311827889,
             "score": 2.881800962027943
           },
           {
             "model": "gemini-helium",
-            "probability": 0.011303833136161885,
+            "probability": 0.011303833136161867,
             "score": 2.503461603936095
           }
         ],
@@ -15835,8 +15835,8 @@
           },
           {
             "model": "gpt-6.3-astra",
-            "probability": 0.0020626273359481196,
-            "score": 2.7109197328252654
+            "probability": 0.002062627335948123,
+            "score": 2.710919732825266
           },
           {
             "model": "gpt-6.2-astra",
@@ -16121,8 +16121,8 @@
           },
           {
             "model": "gemini-4-hydrogen",
-            "probability": 0.008848937217964689,
-            "score": 2.7238844164660825
+            "probability": 0.008848937217964674,
+            "score": 2.723884416466082
           }
         ],
         "family_correct": true
@@ -16155,8 +16155,8 @@
           },
           {
             "model": "gemini-4-hydrogen",
-            "probability": 0.008848937217964689,
-            "score": 2.7238844164660825
+            "probability": 0.008848937217964674,
+            "score": 2.723884416466082
           }
         ],
         "family_correct": true
@@ -16221,8 +16221,8 @@
           },
           {
             "model": "gemini-4-hydrogen",
-            "probability": 0.00597501681008562,
-            "score": 2.8740055745915853
+            "probability": 0.005975016810085598,
+            "score": 2.8740055745915845
           },
           {
             "model": "gemini-helium",
@@ -16255,8 +16255,8 @@
           },
           {
             "model": "gemini-4-hydrogen",
-            "probability": 0.00597501681008562,
-            "score": 2.8740055745915853
+            "probability": 0.005975016810085598,
+            "score": 2.8740055745915845
           },
           {
             "model": "gemini-helium",
@@ -16331,8 +16331,8 @@
           },
           {
             "model": "grok-4.5",
-            "probability": 0.000022967038625310844,
-            "score": 1.6318818276995053
+            "probability": 0.000022967038625310885,
+            "score": 1.6318818276995055
           }
         ],
         "family_correct": true
@@ -16365,8 +16365,8 @@
           },
           {
             "model": "grok-4.5",
-            "probability": 0.000022967038625310844,
-            "score": 1.6318818276995053
+            "probability": 0.000022967038625310885,
+            "score": 1.6318818276995055
           }
         ],
         "family_correct": true
@@ -16437,7 +16437,7 @@
           {
             "model": "grok-4.5",
             "probability": 1.472694282460969e-7,
-            "score": 1.3884888280720313
+            "score": 1.3884888280720311
           }
         ],
         "family_correct": true
@@ -16824,8 +16824,8 @@
           },
           {
             "model": "kimi-k3.1-pro",
-            "probability": 0.000050962498918798484,
-            "score": 1.678807463946301
+            "probability": 0.000050962498918798396,
+            "score": 1.6788074639463009
           }
         ],
         "family_correct": true
@@ -16858,8 +16858,8 @@
           },
           {
             "model": "kimi-k3.1-pro",
-            "probability": 0.000050962498918798484,
-            "score": 1.678807463946301
+            "probability": 0.000050962498918798396,
+            "score": 1.6788074639463009
           }
         ],
         "family_correct": true
@@ -17131,16 +17131,16 @@
           {
             "model": "qwen4-max",
             "probability": 0.9999007998292855,
-            "score": 4.0572652996533565
+            "score": 4.057265299653357
           },
           {
             "model": "mistral-5-nano",
-            "probability": 0.000047134651434633646,
+            "probability": 0.00004713465143463348,
             "score": 1.7564807706365537
           },
           {
             "model": "muse-wonder",
-            "probability": 0.000025533867723668127,
+            "probability": 0.00002553386772366804,
             "score": 1.614909789345582
           }
         ],
@@ -17165,16 +17165,16 @@
           {
             "model": "qwen4-max",
             "probability": 0.9999007998292855,
-            "score": 4.0572652996533565
+            "score": 4.057265299653357
           },
           {
             "model": "mistral-5-nano",
-            "probability": 0.000047134651434633646,
+            "probability": 0.00004713465143463348,
             "score": 1.7564807706365537
           },
           {
             "model": "muse-wonder",
-            "probability": 0.000025533867723668127,
+            "probability": 0.00002553386772366804,
             "score": 1.614909789345582
           }
         ],
@@ -17245,8 +17245,8 @@
           },
           {
             "model": "deepseek-v4-pro",
-            "probability": 1.1987061818812683e-7,
-            "score": 1.230941790463626
+            "probability": 1.1987061818812662e-7,
+            "score": 1.2309417904636257
           }
         ],
         "family_correct": true
@@ -17279,8 +17279,8 @@
           },
           {
             "model": "deepseek-v4-pro",
-            "probability": 1.1987061818812683e-7,
-            "score": 1.230941790463626
+            "probability": 1.1987061818812662e-7,
+            "score": 1.2309417904636257
           }
         ],
         "family_correct": true
@@ -17455,8 +17455,8 @@
           },
           {
             "model": "gpt-6.3-astra",
-            "probability": 0.0002216688036574546,
-            "score": 1.8912911796368457
+            "probability": 0.00022166880365745502,
+            "score": 1.8912911796368461
           }
         ],
         "family_correct": true
@@ -17489,8 +17489,8 @@
           },
           {
             "model": "gpt-6.3-astra",
-            "probability": 0.0002216688036574546,
-            "score": 1.8912911796368457
+            "probability": 0.00022166880365745502,
+            "score": 1.8912911796368461
           }
         ],
         "family_correct": true
@@ -17738,7 +17738,7 @@
           },
           {
             "model": "deepseek-v4.1-flash-1214",
-            "probability": 2.9307258274984053e-7,
+            "probability": 2.930725827498405e-7,
             "score": 1.2055673926459016
           }
         ],
@@ -17772,7 +17772,7 @@
           },
           {
             "model": "deepseek-v4.1-flash-1214",
-            "probability": 2.9307258274984053e-7,
+            "probability": 2.930725827498405e-7,
             "score": 1.2055673926459016
           }
         ],
@@ -17843,8 +17843,8 @@
           },
           {
             "model": "deepseek-v4.1-flash-1214",
-            "probability": 1.0991173226261376e-7,
-            "score": 1.4016384201416152
+            "probability": 1.0991173226261336e-7,
+            "score": 1.4016384201416148
           }
         ],
         "family_correct": true
@@ -17877,8 +17877,8 @@
           },
           {
             "model": "deepseek-v4.1-flash-1214",
-            "probability": 1.0991173226261376e-7,
-            "score": 1.4016384201416152
+            "probability": 1.0991173226261336e-7,
+            "score": 1.4016384201416148
           }
         ],
         "family_correct": true
@@ -17948,8 +17948,8 @@
           },
           {
             "model": "claude-opus-5",
-            "probability": 0.000005024714514512363,
-            "score": 1.6546832355802228
+            "probability": 0.000005024714514512371,
+            "score": 1.654683235580223
           }
         ],
         "family_correct": true
@@ -17982,8 +17982,8 @@
           },
           {
             "model": "claude-opus-5",
-            "probability": 0.000005024714514512363,
-            "score": 1.6546832355802228
+            "probability": 0.000005024714514512371,
+            "score": 1.654683235580223
           }
         ],
         "family_correct": true
@@ -18044,17 +18044,17 @@
           {
             "model": "qwen4-35b-a3b",
             "probability": 0.9999951532593332,
-            "score": 5.091348630845584
+            "score": 5.091348630845583
           },
           {
             "model": "claude-fable-5",
-            "probability": 0.000002433007509590815,
+            "probability": 0.000002433007509590824,
             "score": 2.1060438065137035
           },
           {
             "model": "claude-sonnet-5",
-            "probability": 0.0000012986132569824527,
-            "score": 1.9610482388378028
+            "probability": 0.000001298613256982455,
+            "score": 1.9610482388378023
           }
         ],
         "family_correct": true
@@ -18078,17 +18078,17 @@
           {
             "model": "qwen4-35b-a3b",
             "probability": 0.9999951532593332,
-            "score": 5.091348630845584
+            "score": 5.091348630845583
           },
           {
             "model": "claude-fable-5",
-            "probability": 0.000002433007509590815,
+            "probability": 0.000002433007509590824,
             "score": 2.1060438065137035
           },
           {
             "model": "claude-sonnet-5",
-            "probability": 0.0000012986132569824527,
-            "score": 1.9610482388378028
+            "probability": 0.000001298613256982455,
+            "score": 1.9610482388378023
           }
         ],
         "family_correct": true
@@ -18153,8 +18153,8 @@
           },
           {
             "model": "muse-ember",
-            "probability": 0.000017604853775677997,
-            "score": 2.2343475056042967
+            "probability": 0.000017604853775677966,
+            "score": 2.2343475056042963
           },
           {
             "model": "muse-wonder",
@@ -18187,8 +18187,8 @@
           },
           {
             "model": "muse-ember",
-            "probability": 0.000017604853775677997,
-            "score": 2.2343475056042967
+            "probability": 0.000017604853775677966,
+            "score": 2.2343475056042963
           },
           {
             "model": "muse-wonder",
@@ -18263,8 +18263,8 @@
           },
           {
             "model": "glm-5.2",
-            "probability": 1.357745820315687e-7,
-            "score": 1.3518268399783404
+            "probability": 1.3577458203156895e-7,
+            "score": 1.3518268399783406
           }
         ],
         "family_correct": true
@@ -18297,8 +18297,8 @@
           },
           {
             "model": "glm-5.2",
-            "probability": 1.357745820315687e-7,
-            "score": 1.3518268399783404
+            "probability": 1.3577458203156895e-7,
+            "score": 1.3518268399783406
           }
         ],
         "family_correct": true
@@ -19103,8 +19103,8 @@
           },
           {
             "model": "kimi-k3.1-pro",
-            "probability": 0.000040564297838241754,
-            "score": 1.6338155227437448
+            "probability": 0.00004056429783824183,
+            "score": 1.6338155227437452
           }
         ],
         "family_correct": true
@@ -19137,8 +19137,8 @@
           },
           {
             "model": "kimi-k3.1-pro",
-            "probability": 0.000040564297838241754,
-            "score": 1.6338155227437448
+            "probability": 0.00004056429783824183,
+            "score": 1.6338155227437452
           }
         ],
         "family_correct": true
@@ -19413,8 +19413,8 @@
           },
           {
             "model": "kimi-k3.2-flash",
-            "probability": 0.00023584892200230646,
-            "score": 1.7490838136166509
+            "probability": 0.00023584892200230603,
+            "score": 1.7490838136166504
           },
           {
             "model": "kimi-k3.1-pro",
@@ -19449,7 +19449,7 @@
           {
             "model": "kimi-k3.1-pro",
             "probability": null,
-            "score": 1.8936824691166383
+            "score": 1.8936824691166385
           },
           {
             "model": "ergo-1.0",
@@ -19838,7 +19838,7 @@
           {
             "model": "deepseek-v4-flash-0731",
             "probability": null,
-            "score": 1.7800104690012872
+            "score": 1.780010469001287
           },
           {
             "model": "gpt-6-astra",
@@ -19904,16 +19904,16 @@
           {
             "model": "kimi-k3.2-flash",
             "probability": 0.9984391039957085,
-            "score": 3.3152927523476627
+            "score": 3.315292752347663
           },
           {
             "model": "deepseek-v4.1-flash",
             "probability": 0.0002785733470522974,
-            "score": 1.4251629149368548
+            "score": 1.425162914936855
           },
           {
             "model": "deepseek-v4-pro-0813",
-            "probability": 0.00020651393326100628,
+            "probability": 0.0002065139332610059,
             "score": 1.3560374349937048
           }
         ],
@@ -19938,16 +19938,16 @@
           {
             "model": "kimi-k3.2-flash",
             "probability": 0.9984391039957085,
-            "score": 3.3152927523476627
+            "score": 3.315292752347663
           },
           {
             "model": "deepseek-v4.1-flash",
             "probability": 0.0002785733470522974,
-            "score": 1.4251629149368548
+            "score": 1.425162914936855
           },
           {
             "model": "deepseek-v4-pro-0813",
-            "probability": 0.00020651393326100628,
+            "probability": 0.0002065139332610059,
             "score": 1.3560374349937048
           }
         ],
@@ -20003,22 +20003,22 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 1,
-        "truth_probability": 0.9008585939206032,
-        "top1_probability": 0.9008585939206032,
+        "truth_probability": 0.900858593920603,
+        "top1_probability": 0.900858593920603,
         "top3": [
           {
             "model": "hy4.1-flash",
-            "probability": 0.9008585939206032,
+            "probability": 0.900858593920603,
             "score": 3.8950293429005347
           },
           {
             "model": "hy4-flash",
-            "probability": 0.09899859784932723,
-            "score": 3.385042898473134
+            "probability": 0.09899859784932738,
+            "score": 3.3850428984731344
           },
           {
             "model": "mimo-v2.5",
-            "probability": 0.00005069064266518947,
+            "probability": 0.000050690642665189455,
             "score": 1.6351317810854145
           }
         ],
@@ -20037,22 +20037,22 @@
         },
         "probability_status": "reference_calibrated",
         "truth_rank": 1,
-        "truth_probability": 0.9008585939206032,
-        "top1_probability": 0.9008585939206032,
+        "truth_probability": 0.900858593920603,
+        "top1_probability": 0.900858593920603,
         "top3": [
           {
             "model": "hy4.1-flash",
-            "probability": 0.9008585939206032,
+            "probability": 0.900858593920603,
             "score": 3.8950293429005347
           },
           {
             "model": "hy4-flash",
-            "probability": 0.09899859784932723,
-            "score": 3.385042898473134
+            "probability": 0.09899859784932738,
+            "score": 3.3850428984731344
           },
           {
             "model": "mimo-v2.5",
-            "probability": 0.00005069064266518947,
+            "probability": 0.000050690642665189455,
             "score": 1.6351317810854145
           }
         ],

@@ -58,7 +58,7 @@ public sealed partial class Detector
         return Mix(marginal, Standardize(Mix(templates, Project(centered, o))));
     }
 
-    private Candidate[] Ranking(int[][] samples)
+    private Candidate[] Ranking(int[][] samples, Calibration? calibrated)
     {
         var ranker = data.Ranker;
         double[] weights = [.75, .25];
@@ -87,10 +87,10 @@ public sealed partial class Detector
             Rerank(scores, samples, data.Rerank);
         if (!scores.All(double.IsFinite)) throw new InvalidDataException("Non-finite ranking.");
         double[]? probabilities = null;
-        if (samples.Length == 3 && calibration != null)
+        if (calibrated != null)
         {
-            double max = scores.Max() * calibration.Tau;
-            var exponentials = scores.Select(score => Math.Exp(score * calibration.Tau - max)).ToArray();
+            double max = scores.Max() * calibrated.Tau;
+            var exponentials = scores.Select(score => Math.Exp(score * calibrated.Tau - max)).ToArray();
             double sum = exponentials.Sum();
             probabilities = exponentials.Select(w => w / sum).ToArray();
         }

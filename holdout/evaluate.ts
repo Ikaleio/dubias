@@ -47,7 +47,7 @@ const referenceLabel = (label: string) => ({
   'claude-opus-5-5': 'claude-opus-5.5',
   ...mergedLabels,
 } as Record<string, string>)[label] ?? label
-const scorerHash = hash(Buffer.concat([await readFile(join(root,'shared/fingerprint-core.js')),await readFile(join(root,'shared/shared-detector.ts')),await readFile(join(root,'shared/positional.ts')),await readFile(join(root,'shared/rerank.ts')),await readFile(join(root,'shared/rerank-wasm.ts')),detectorBytes]))
+const scorerHash = hash(Buffer.concat([await readFile(join(root,'shared/fingerprint-core.js')),await readFile(join(root,'shared/shared-detector.ts')),await readFile(join(root,'shared/replay.ts')),await readFile(join(root,'shared/positional.ts')),await readFile(join(root,'shared/rerank.ts')),await readFile(join(root,'shared/rerank-wasm.ts')),detectorBytes]))
 const evaluatorHash = hash(await readFile(join(root, 'holdout/evaluate.ts')))
 const suiteHash = hash(await readFile(manifestPath))
 const datasetHash = hash(sampleBytes)
@@ -112,7 +112,7 @@ for (const model of bank.models) {
         const result = analyzeSharedOutputs(outputs, bank, detector, { allowPartial })
         const rank = result.results.findIndex(r => r.model === model.id) + 1
         return {prediction: result.prediction, correct: result.prediction === model.id, used_outputs: result.used_outputs,
-          evidence: result.evidence, decision:result.decision, probability_status:result.probability_status,
+          evidence: result.evidence, ...(result.replay ? {replay: result.replay} : {}), decision:result.decision, probability_status:result.probability_status,
           truth_rank: rank || null, truth_probability: result.results[rank - 1]?.probability ?? null, top1_probability: result.probability,
           top3: result.results.slice(0, 3).map(r => ({model: r.model, probability: r.probability,score:r.score})),
           family_correct: result.family_prediction === model.family}

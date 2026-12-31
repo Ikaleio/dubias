@@ -9,7 +9,7 @@ description: 从三条回答到排名和置信度，每一步的公式、参数�
 
 ```sh
 bun run detect --input report.json --json \
-  | jq '.rounds[0].analysis | {sequence, calibration, results}'
+  | jq '.rounds[0].analysis | {sequence, replay, calibration, results}'
 ```
 
 `sequence` 给出相邻自相关 `autocorrelation`、相邻近数比例 `small_step_share` 和检查结论 `model_like`。第三个指标 $q$ 没有单独输出，可按下文公式从原回答重算。通过检查后看 `results` 里的 `score`。三条都有效时才有置信度 `probability` 和校准参数 `calibration.tau`。
@@ -23,6 +23,12 @@ bun run detect --input report.json --json \
 题目要求写 $N$ 个数时，这一段至少要有 $\max(80, \lceil 0.55N \rceil)$ 个，否则这条回答作废。写多了只用前 $N$ 个。默认生成的三道检测题，$N$ 在 292 到 332 之间，互不相同。
 
 代码：[`shared/fingerprint-core.js`](https://github.com/Ikaleio/dubias/blob/main/shared/fingerprint-core.js)
+
+## 重放检查 [#replay]
+
+本轮有效回答两两比较，每条也和参考库里的数列比较。两边都至少要有 80 项。从第一项开始对齐，每插入、删除或替换一个数算一次改动。任一边到末尾就停止，另一边多出的尾部不计。最少改动次数不超过较短数列长度的 2%（向下取整）就会提示。
+
+检查不改变候选的分数和顺序。只要有一组比对需要的改动次数为零，整轮都不给置信度。其余命中只显示[警告](../results.mdx#replay)。
 
 ## 检查像不像语言模型写的 [#sequence-check]
 

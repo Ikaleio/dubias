@@ -34,7 +34,7 @@ Every HTTP request uses `HTTPS_PROXY`, `HTTP_PROXY`, and `NO_PROXY`. Loopback ad
 
 - `Load(ctx, LoadOptions) (*Detector, error)`: load reference data from the sources or a local directory, using the cache file.
 - `(*Detector).BuiltAt() string`: the bank's `built_at`, which identifies the data build.
-- `(*Detector).Analyze(outputs []Output, strict bool) (*Analysis, error)`: score 1–3 saved replies. Three valid replies give a calibrated ranking. Fewer give a partial ranking unless `strict` is set.
+- `(*Detector).Analyze(outputs []Output, strict bool) (*Analysis, error)`: score 1–3 saved replies. Check `Analysis.Replay` before using `Probability`. Confidence requires three valid replies without exact replay. Fewer replies give a partial ranking unless `strict` is set.
 - `(*Detector).Detect(ctx, DetectConfig, ...DetectOption) (*DetectResult, error)`: send one round of challenges and score the replies. It returns an error only for an invalid config. `OnSample` reports live progress.
 - `GenerateChallenges(count int) ([]Challenge, error)`: generate 1–3 random challenges.
 - `ParseNumbers(text string) []int`: return the numbers 1–355 from the longest run in a reply.

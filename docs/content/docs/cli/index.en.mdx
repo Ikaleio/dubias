@@ -130,13 +130,14 @@ These are the fields scripts usually need:
 | Field | Content |
 | --- | --- |
 | `analysis.prediction` | Name of the top model in the reference bank. Empty when there is no ranking, or the whole `analysis` is missing. |
-| `analysis.probability` | Confidence of the top model, from 0 to 1. `null` with fewer than three valid answers. |
+| `analysis.probability` | Confidence of the top model, from 0 to 1. `null` for exact replay or fewer than three valid answers. |
+| `analysis.replay` | [Replay matches](../sdk/api.mdx) against the library or within the round. `null` if none. |
 | `analysis.results` | The full ranking. Each entry has `model`, `score`, and `probability`. |
 | `rounds` | Questions, answers, and ranking of every round. With `-n`, read `rounds[].analysis`, because there is no top-level `analysis`. |
 | `rounds[].samples[].responseModel` | The model name that the API itself reports. |
 | `results` | Only present when you test several models. Holds one report like the above for each model. |
 
-The exit code is 0 whenever the round produced a ranking, even from a single valid answer, so your script should also check whether `probability` is `null`. Add `--strict` if you want that case to count as a failure.
+A ranked round exits with code 0 even if it triggers a [possible replay](../results.mdx#replay) warning. Check both `analysis.replay` and `analysis.probability` in scripts. The check runs for text, `--image` and saved replies without extra requests. `--strict` requires three valid replies and still allows replay warnings.
 
 ## Exit codes [#exit-codes]
 

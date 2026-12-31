@@ -151,7 +151,7 @@ Look at `error` first. When it is empty there is always a ranking: `analysis.pre
 
 | `decision` | Meaning | What to do |
 | --- | --- | --- |
-| `scored` | All three replies are valid, with a ranking and a confidence | Read `prediction` and `probability` |
+| `scored` | All three replies are valid and ranked | Check `replay` and `probability_status` before using `probability` |
 | `partial` | Only one or two replies are valid. There is a ranking, but `probability` is empty | Run it again if you need a confidence |
 | `not_model` | The order of the numbers does not look like a language model's, so there is no ranking | Check whether the other side generates or sorts the numbers with a program |
 | `unscorable` | Too few valid replies, so there is no ranking | Supply all three replies. You only see this from `analyze` |

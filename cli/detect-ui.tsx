@@ -29,6 +29,20 @@ const colors: Record<Sample['state'], string> = {
   queued: 'gray', waiting: 'yellow', streaming: 'cyan', complete: 'green', truncated: 'green', failed: 'red', cancelled: 'yellow',
 }
 
+function replayWarnings(analysis?: Analysis) {
+  if (!analysis?.replay) return []
+  const { references, pairs } = analysis.replay
+  const detail = (n: number, edits: number) => edits
+    ? `edit distance ${edits} (limit ${Math.floor(n / 50)})`
+    : `first ${n} numbers identical`
+  return [
+    references.length ? 'Possible replay of reference samples. This result may be unreliable.'
+      : 'Possible replay across samples. This result may be unreliable.',
+    ...references.map(m => `  Sample ${m.sample} · ${m.model} · ${detail(Math.min(m.reply_length, m.reference_length), m.edits)}`),
+    ...pairs.map(p => `  Samples ${p.a} and ${p.b} · ${detail(p.length, p.edits)}`),
+  ]
+}
+
 function Ranking({ analysis, compact, safe }: { analysis: Analysis; compact: boolean; safe: (text: string) => string }) {
   const calibrated = analysis.probability_status === 'reference_calibrated'
   return <Box flexDirection="column" marginTop={1}>
@@ -46,9 +60,10 @@ function Ranking({ analysis, compact, safe }: { analysis: Analysis; compact: boo
       <Box width={12} justifyContent="flex-end"><Text color={index === 0 ? 'cyan' : undefined}>{percentage(row.probability)}</Text></Box>
     </Box>)}
     <Text dimColor>{analysis.decision === 'partial' ? 'Partial ranking · confidence unavailable'
+      : analysis.evidence.method === 'exact-replay' ? 'Exact sequence match · confidence unavailable for this round'
       : calibrated ? 'Confidence is relative to the reference bank; it does not prove identity.'
       : 'Confidence unavailable for this detector.'}</Text>
-    {!compact && <Text dimColor>{safe(analysis.evidence.label)}</Text>}
+    {!compact && !analysis.replay && <Text dimColor>{safe(analysis.evidence.label)}</Text>}
   </Box>
 }
 
@@ -156,6 +171,7 @@ function Dashboard({ state, options, bankSize, tokenizerBank, cancel, saved, fat
       })}
     </Box>}
     {latest?.error && <Text color="yellow">{safe(latest.error)}</Text>}
+    {replayWarnings(latest?.analysis).map(line => <Text key={line} color="yellow">{safe(line)}</Text>)}
     {anomalous.length > 0 && <Text color="yellow">Sample {anomalous.map(index => index + 1).join(', ')}: abnormal distribution. This result is unreliable. The prompt causes it, so {options.challenges ? 'replace these prompts in the --challenges file' : 'rerun to draw new prompts'}.</Text>}
     {latest?.analysis && latest.analysis.results.length > 0 && <Ranking analysis={latest.analysis} compact={compact} safe={safe} />}
     {tokenizerBank && <TokenizerResult run={state.tokenizer} bank={tokenizerBank} model={state.tokenizerModel ?? activeModel}
@@ -164,6 +180,7 @@ function Dashboard({ state, options, bankSize, tokenizerBank, cancel, saved, fat
       <Text bold color="cyan">ROUNDS <Text dimColor> · {completed}/{state.total} settled · {scored} scored</Text></Text>
       {visibleHistory.map(round => <Box key={round.index}>
         <Box width={5}><Text dimColor>#{round.index}</Text></Box>
+        {round.analysis?.replay && <Text color="yellow">Possible replay · </Text>}
         <Box flexGrow={1} flexBasis={0}><Text wrap="truncate-end" color={round.error ? 'yellow' : undefined}>{safe(round.analysis?.prediction_name || 'Not scored')}</Text></Box>
         <Box width={7} justifyContent="flex-end"><Text dimColor>{round.samples.filter(acceptedSample).length}/{round.samples.length}</Text></Box>
         <Box width={10} justifyContent="flex-end"><Text>{percentage(round.analysis?.probability)}</Text></Box>
@@ -241,6 +258,9 @@ export function createDisplay(options: DetectOptions, bankSize: number, cancel: 
         if (round?.finishedAt && !settled.has(`${round.index}`)) {
           settled.add(`${round.index}`)
           const analysis = round.analysis?.results.length ? round.analysis : undefined
+          for (const line of replayWarnings(round.analysis)) {
+            process.stderr.write(`${prefix()}[${round.index}/${state.total}] ${clean(line)}\n`)
+          }
           process.stderr.write(`${prefix()}[${round.index}/${state.total}] ${analysis ? `Leading: ${clean(analysis.prediction_name)} · ${percentage(analysis.probability)}` : `Not scored: ${clean(round.error ?? '')}`}\n`)
         }
         if (state.roundsFinishedAt && state.tokenizerSettled === false && !state.cancelled && !settled.has('final')) {

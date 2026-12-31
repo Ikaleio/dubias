@@ -22,6 +22,7 @@ export function canonicalAnalysis(a: CoreAnalysis): Analysis {
     probability_status: extra.probability_status!,
     probability_scope: extra.probability_scope ?? null,
     calibration: extra.calibration ?? null,
+    replay: a.replay ?? null,
     used_outputs: a.used_outputs,
     diagnostics: a.diagnostics as Analysis['diagnostics'],
     sequence: a.sequence ?? null,

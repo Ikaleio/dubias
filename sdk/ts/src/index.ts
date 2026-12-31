@@ -31,8 +31,8 @@ export class Detector {
   }
 
   /**
-   * Scores one to three saved replies. Three valid replies give a calibrated ranking; fewer give a partial ranking
-   * unless `strict` is set.
+   * Scores one to three saved replies. Confidence requires three valid replies without exact replay.
+   * Fewer replies give a partial ranking unless `strict` is set.
    */
   analyze(outputs: Output[], options: { strict?: boolean } = {}): Analysis {
     return analyzeOutputs(outputs, this.#data.bank, this.#data.detector, options.strict ?? false)

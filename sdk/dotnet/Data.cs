@@ -22,8 +22,9 @@ public sealed partial class Detector
         double? TransitionTau, string CalibrationRun);
     private sealed record Weights(string Schema, string BankBuiltAt, string[] ModelIds, double[] ResponseCounts,
         string BaseSha256, string SourceReferenceSha256, Ranker Ranker, Confidence? Calibration, string? CalibrationSha256,
-        double[][]? Rerank, int RerankVersion);
+        double[][]? Rerank, int RerankVersion, double[][]? ReplayExtra);
 
+    private readonly ReplayIndex replayIndex;
     private readonly Weights data;
     private readonly Model[] models;
     private readonly Calibration? calibration;
@@ -37,6 +38,7 @@ public sealed partial class Detector
             || !models.Select(m => m.Id).SequenceEqual(weights.ModelIds)
             || !models.Select(m => (double)m.ResponseCount).SequenceEqual(weights.ResponseCounts))
             throw new InvalidDataException("The reference bank does not match its detector.");
+        replayIndex = new(weights);
         var c = data.Calibration;
         var tau = data switch
         {

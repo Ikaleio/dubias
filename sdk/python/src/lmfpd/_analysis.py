@@ -9,6 +9,7 @@ import numpy as np
 
 from ._features import parse_numbers, raw_out_of_range_count
 from ._ranker import Ranker
+from ._replay import ReplayIndex
 from ._types import Analysis, LmfpdError, Output
 
 SCORING_FAILED = "Scoring failed. Check that the reference bank and detector files are valid."
@@ -27,6 +28,7 @@ class Scorer:
 
     def __init__(self, bank: dict[str, Any], detector: dict[str, Any]):
         self.ranker = Ranker(detector)
+        self.replay = ReplayIndex(detector)
         self.models = [(m.get("id"), m.get("display_name"), m.get("family"), m.get("family_name"))
                        for m in bank["models"]]
         self.base_sha256 = detector["base_sha256"]
@@ -59,6 +61,9 @@ class Scorer:
         # Diagnostics count what was written; the ranking sees what enrollment kept of every reference answer.
         scored = [numbers[:o["expected_count"] or None] for numbers, o in zip(parsed, outputs)]
         accepted = [numbers for numbers, d in zip(scored, diagnostics) if d["accepted"]]
+        replay = self.replay.check([s if d["accepted"] else [] for s, d in zip(scored, diagnostics)])
+        exact = replay is not None and (any(m["edits"] == 0 for m in replay["references"])
+                                      or any(p["edits"] == 0 for p in replay["pairs"]))
         used = len(accepted)
         sequence = _sequence_shape(accepted, self.ranker.shortlist is not None) if used else None
         analysis: dict[str, Any] = {
@@ -66,7 +71,7 @@ class Scorer:
             "family_prediction_name": "", "results": [], "ranking_score": None, "probability": None,
             "probability_status": "unavailable", "probability_scope": None, "calibration": None,
             "used_outputs": used, "diagnostics": diagnostics, "sequence": sequence, "method": "shared-detector-v2",
-            "model_version": {"base_sha256": self.base_sha256},
+            "replay": replay, "model_version": {"base_sha256": self.base_sha256},
         }
         not_model = {"decision": "not_model", "prediction_name": "Not a model reply", "evidence": _evidence(
             "Not like a language model reply",
@@ -95,7 +100,7 @@ class Scorer:
         if not sequence["model_like"]:
             return {**analysis, **not_model}
         scores = self.ranker.rank(scored)
-        calibrated_scores = self.ranker.calibrate(scores)
+        calibrated_scores = None if exact else self.ranker.calibrate(scores)
         ranking = scores.tolist()
         probabilities = None if calibrated_scores is None else calibrated_scores.tolist()
         results, first = self._results(ranking, probabilities)
@@ -111,6 +116,9 @@ class Scorer:
                     "Calibrated ranking",
                     "Confidence is a closed-set probability within the reference bank.",
                     "reference-calibrated-ranking") if calibrated else _evidence(
+                    "Possible replay",
+                    "Repeated number sequences detected. Confidence is unavailable for this round.",
+                    "exact-replay") if exact else _evidence(
                     "Uncalibrated ranking",
                     "The confidence calibration does not match this detector. Confidence is unavailable.",
                     "uncalibrated-ranking")}

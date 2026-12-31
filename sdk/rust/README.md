@@ -48,7 +48,7 @@ and honor `NO_PROXY`.
 - `Detector::load(&LoadOptions) -> Result<Detector, Error>`: loads from URLs (cached) or a local directory, as
   described above.
 - `Detector::built_at(&self) -> &str`: the data build identifier.
-- `Detector::analyze(&self, &[Output], strict) -> Result<Analysis, Error>`: scores one to three saved replies.
+- `Detector::analyze(&self, &[Output], strict) -> Result<Analysis, Error>`: scores one to three saved replies. Check `analysis.replay` before using `probability`. Exact replay suppresses confidence.
 - `Detector::detect(&self, &DetectConfig) -> Result<DetectResult, Error>`: sends one round of challenges and scores
   the replies. It errors only on an invalid config.
 - `Detector::detect_with(&self, &DetectConfig, on_sample) -> Result<DetectResult, Error>`: `detect` that reports

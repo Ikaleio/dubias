@@ -30,6 +30,12 @@ export function referencePanel(rows: ReferenceRow[], ids: string[]): ReferenceGr
   })
 }
 
+/** Preserve answers not in any complete triple for replay checks without changing the ranker. */
+export function replayExtras(ids: string[], rows: ReferenceRow[], panel: ReferenceGroup[]) {
+  const used = new Set(panel.flatMap(g => g.row_ids))
+  return rows.filter(row => !used.has(row.row_id)).map(row => [ids.indexOf(row.source), ...row.numbers])
+}
+
 /** Each row starts with its number of triples, in model order. Only training rows are eligible. */
 export function packReferences(ids: string[], rows: ReferenceRow[], panel: ReferenceGroup[]) {
   const byId = new Map(rows.map(row => [row.row_id, row.numbers]))

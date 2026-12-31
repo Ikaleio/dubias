@@ -20,7 +20,7 @@ Console.WriteLine($"{analysis.Decision} {analysis.Prediction} {analysis.Probabil
 
 - `Detector.Load(directory)` reads `unified_bank.json` and `shared_detector.bin`. `Detector.Load(bankStream, detectorStream)` accepts the same data and leaves both streams open. The bank can be reduced to its `built_at` and `models` metadata. Keep both files from the same build. `detector.BuiltAt` identifies it.
 - Loading is local. The SDK does not download, update or cache data. Reuse the detector between calls.
-- `Analyze(outputs, strict: true)` requires three valid replies for a ranking. In relaxed mode, one or two valid replies can produce a partial ranking. Only complete, calibrated rankings include closed-set probabilities. A candidate outside the reference bank cannot appear in the results.
+- `Analyze(outputs, strict: true)` requires three valid replies for a ranking. In relaxed mode, one or two valid replies can produce a partial ranking. Check `Analysis.Replay` before using `Probability`. Confidence requires three valid replies without exact replay. A candidate outside the reference bank cannot appear in the results.
 - `Detector.ParseNumbers(text)` extracts the longest run of integers between 1 and 355.
 - To match the shared JSON keys, pass `new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower }` to `System.Text.Json`.
 

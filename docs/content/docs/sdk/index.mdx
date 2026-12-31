@@ -151,7 +151,7 @@ C# 直接读仓库的 `data/` 目录。其他 SDK 第一次运行会下载约 8 
 
 | `decision` | 意思 | 接下来怎么做 |
 | --- | --- | --- |
-| `scored` | 三条回答都有效，有排名和置信度 | 读 `prediction` 和 `probability` |
+| `scored` | 三条回答都有效，有排名 | 先看 `replay` 和 `probability_status`，再读 `probability` |
 | `partial` | 只有一两条有效，有排名，`probability` 为空 | 想要置信度就再测一次 |
 | `not_model` | 数字的排列不像语言模型写的，没有排名 | 查一下对方是不是用程序生成或排序过数字 |
 | `unscorable` | 有效回答不够，没有排名 | 补齐三条回答；只有调用 `analyze` 时会遇到 |

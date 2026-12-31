@@ -10,8 +10,9 @@ export function isUnscorable(result: Analysis) {
 export function resultWarnings(result: Analysis, anomalous: number[]) {
   const confidence = result.results[0]?.probability ?? null
   const lowConfidence = !isUnscorable(result) && confidence !== null && confidence < NORMAL_CONFIDENCE_THRESHOLD
-  if (!anomalous.length && !lowConfidence) return
+  if (!anomalous.length && !lowConfidence && !result.replay) return
   return {
+    replay: result.replay ?? undefined,
     anomalous_samples: anomalous.length ? anomalous.map(i => i + 1) : undefined,
     low_confidence: lowConfidence || undefined,
   }

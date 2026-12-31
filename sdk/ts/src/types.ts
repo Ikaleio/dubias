@@ -45,7 +45,13 @@ export interface Diagnostic {
   raw_out_of_range_count: number
 }
 
-/** Every key is always present, so the shape matches the Rust, Go, and Python SDKs. */
+/** Sample numbers start at 1. Zero edits means an exact match through the shorter sequence. */
+export interface Replay {
+  references: { sample: number; model: string; reply_length: number; reference_length: number; edits: number }[]
+  pairs: { a: number; b: number; length: number; edits: number }[]
+}
+
+/** Every key is always present, so the shape matches the other SDKs. */
 export interface Analysis {
   decision: 'scored' | 'partial' | 'unscorable' | 'not_model'
   prediction: string
@@ -55,11 +61,12 @@ export interface Analysis {
   /** Candidates by ranking score, best first. Empty unless the decision is `scored` or `partial`. */
   results: AnalysisResult[]
   ranking_score: number | null
-  /** Closed-set probability of the top candidate within the reference bank. Null without calibration or three replies. */
+  /** Closed-set probability of the top candidate within the reference bank. Null for exact replay, missing calibration or fewer than three replies. */
   probability: number | null
   probability_status: 'unavailable' | 'reference_calibrated'
   probability_scope: string | null
   calibration: { method: string; run: string; tau: number; sha256: string | null } | null
+  replay: Replay | null
   used_outputs: number
   diagnostics: Diagnostic[]
   sequence: { autocorrelation: number; small_step_share: number; model_like: boolean } | null

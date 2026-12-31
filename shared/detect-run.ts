@@ -49,6 +49,9 @@ export function englishAnalysis(analysis: Analysis): Analysis {
   } else if (analysis.decision === 'partial') {
     label = 'Partial sample ranking'
     reason = `Ranked ${analysis.used_outputs} valid sample${analysis.used_outputs === 1 ? '' : 's'}. Confidence requires three valid samples.`
+  } else if (analysis.evidence.method === 'exact-replay') {
+    label = 'Possible replay'
+    reason = 'Repeated number sequences detected. Confidence is unavailable for this round.'
   } else if (analysis.probability_status === 'reference_calibrated') {
     label = 'Calibrated ranking'
     reason = 'Confidence is a closed-set probability within the reference bank.'
