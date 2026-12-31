@@ -147,6 +147,8 @@ export const fr: Messages = {
   },
   history: {
     title: 'Historique des détections',
+    candidate: 'Premier candidat',
+    time: 'Date de détection',
     local: 'Les invites, les réponses et les résultats restent dans ce navigateur pendant {n} jours.',
     prompts: 'Invites et réponses',
     noSamples: 'Les invites et réponses de cette ancienne détection n’ont pas été enregistrées.',

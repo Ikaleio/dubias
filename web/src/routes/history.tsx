@@ -12,7 +12,7 @@ import { SampleStrip, StateBadge } from '@/components/sample-card'
 import { useI18n } from '@/i18n'
 import { exportAnalysis } from '@/lib/client'
 import { HISTORY_DAYS, HistoryContext, type DetectionRecord } from '@/lib/detection-history'
-import { resultWarnings } from '@/lib/result-confidence'
+import { isUnscorable, resultWarnings } from '@/lib/result-confidence'
 import { useMotionPreset } from '@/lib/motion'
 
 function RecordSummary({ entry, compact = false }: { entry: DetectionRecord; compact?: boolean }) {
@@ -21,20 +21,58 @@ function RecordSummary({ entry, compact = false }: { entry: DetectionRecord; com
   const verdict = tokenizer?.verdict
   const time = new Date(entry.createdAt)
   const [model, address] = entry.targets.length === 1 ? entry.targets[0].split(' · ') : []
-  return (
+  const source = model || entry.targets.join(' / ') || t(entry.mode === 'manual' ? 'detect.modeManual' : 'detect.modeApi')
+  const timestamp = <time dateTime={time.toISOString()}>{date(time)} {time.toLocaleTimeString(locale, compact ? { hour: '2-digit', minute: '2-digit' } : undefined)}</time>
+  const details = <>
+    {t('history.samples', { n: result.used_outputs })}
+    {!compact && entry.mode === 'api' && <> · {t(entry.probe ? 'history.probeOn' : 'history.probeOff')}</>}
+    {tokenizer?.error && <> · {t(tokenizer.cancelled ? 'tokenizer.state.stopped' : 'tokenizer.state.failed')}</>}
+    {verdict && <> · {t(`tokenizer.kind.${verdict.kind}`)} · {verdict.top.id} {percent(verdict.confidence)}</>}
+  </>
+
+  if (!compact) return (
     <span className="flex min-w-0 flex-col gap-1 text-body [overflow-wrap:anywhere]">
-      <span className="font-medium">
-        {model || entry.targets.join(' / ') || t(entry.mode === 'manual' ? 'detect.modeManual' : 'detect.modeApi')}
-      </span>
-      {address && <span className={compact ? 'truncate fp-mono text-meta text-muted-foreground' : 'fp-mono text-meta text-muted-foreground'} title={address}>{address}</span>}
-      <span className="text-meta text-muted-foreground">
-        <time dateTime={time.toISOString()}>{date(time)} {time.toLocaleTimeString(locale, compact ? { hour: '2-digit', minute: '2-digit' } : undefined)}</time>
-        {' · '}<span className="whitespace-nowrap">{t('history.samples', { n: result.used_outputs })}</span>
-        {!compact && entry.mode === 'api' && <> · {t(entry.probe ? 'history.probeOn' : 'history.probeOff')}</>}
-        {tokenizer?.error && <> · {t(tokenizer.cancelled ? 'tokenizer.state.stopped' : 'tokenizer.state.failed')}</>}
-        {verdict && <> · {t(`tokenizer.kind.${verdict.kind}`)} · {verdict.top.id} {percent(verdict.confidence)}</>}
-      </span>
+      <span className="font-medium">{source}</span>
+      {address && <span className="fp-mono text-meta text-muted-foreground">{address}</span>}
+      <span className="text-meta text-muted-foreground">{timestamp} · {details}</span>
     </span>
+  )
+
+  const top = isUnscorable(result) ? undefined : result.results[0]
+  const score = top?.probability
+  const candidate = top?.display_name || t(result.decision === 'not_model' ? 'detect.notModel' : 'detect.unscorable')
+  const sameModel = address && model === top?.display_name
+  return (
+    <>
+      <span className="flex min-h-8 min-w-0 items-center gap-2.5 lg:gap-3">
+        {entry.palette && <FingerprintPalette animate={false} cells={entry.palette} label={t('detect.palette')} title={t('library.paletteHint')} className="size-8 bg-card md:size-10" />}
+        <span className="text-card-title [overflow-wrap:anywhere]">
+          {top && <span className="sr-only">{t('history.candidate')} </span>}
+          {candidate}
+        </span>
+      </span>
+      <span className="flex items-center gap-3 max-md:me-9">
+        <span className="sr-only">{t('detect.confidence')} </span>
+        {score != null ? <>
+          <span className="text-card-title whitespace-nowrap lg:min-w-14">{percent(score)}</span>
+          <span className="fp-bar hidden flex-1 lg:block" aria-hidden="true"><span style={{ width: `${score * 100}%` }} /></span>
+        </> : <span className="text-body text-muted-foreground [overflow-wrap:anywhere]">
+          <span className="max-md:sr-only">{t('detect.scoreUnavailable')}</span>
+          <span aria-hidden="true" className="md:hidden">—</span>
+        </span>}
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5 max-md:col-span-full max-md:text-muted-foreground">
+        <span className={sameModel ? 'hidden truncate text-body md:block' : 'text-body [overflow-wrap:anywhere]'} title={source}>
+          {entry.targets.length > 0 && <span className="text-muted-foreground md:sr-only">{t('library.requestModel')} </span>}
+          {source}
+        </span>
+        {address && <span className="fp-mono truncate text-meta text-muted-foreground" title={address}>{address}</span>}
+      </span>
+      <span className="text-meta text-muted-foreground [overflow-wrap:anywhere] max-md:col-span-full md:flex md:flex-col md:gap-0.5">
+        <span className="md:text-body md:text-foreground">{timestamp}</span>
+        <span><span className="md:hidden"> · </span>{details}</span>
+      </span>
+    </>
   )
 }
 
@@ -84,51 +122,48 @@ function HistorySamples({ entry }: { entry: DetectionRecord }) {
   )
 }
 
+const historyColumns = 'md:grid-cols-[minmax(0,1fr)_4.5rem_minmax(0,1.15fr)_9rem] md:gap-x-4 lg:grid-cols-[minmax(0,1fr)_10rem_minmax(0,1.25fr)_10rem] lg:gap-x-10'
+
 function HistoryList({ records, onSelect, onDelete }: { records: DetectionRecord[]; onSelect: (id: string) => void; onDelete: (id: string) => void }) {
-  const { t, percent } = useI18n()
-  const list = useRef<HTMLDivElement>(null)
+  const { t } = useI18n()
+  const list = useRef<HTMLOListElement>(null)
   const [margin, setMargin] = useState(0)
   useLayoutEffect(() => {
     const element = list.current!
-    const measure = () => setMargin(element.getBoundingClientRect().top + window.scrollY + element.clientTop)
+    const measure = () => setMargin(element.getBoundingClientRect().top + window.scrollY)
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element.parentElement!)
     return () => observer.disconnect()
-  }, [])
+  }, [t])
   const rows = useWindowVirtualizer({
     count: records.length,
     getItemKey: useCallback((i: number) => records[i].id, [records]),
-    estimateSize: () => window.innerWidth < 768 ? 173 : 96,
+    estimateSize: () => window.innerWidth < 768 ? 99 : 65,
     scrollMargin: margin,
     overscan: 4,
   })
   return (
-    <div ref={list} className="fp-card overflow-clip">
-      <ol className="relative" style={{ height: rows.getTotalSize() }}>
+    <div className="fp-card overflow-clip">
+      <div aria-hidden="true" className={`me-13 hidden min-h-11 items-center px-4 py-2 text-meta font-medium text-muted-foreground md:grid ${historyColumns}`}>
+        <span>{t('history.candidate')}</span>
+        <span>{t('detect.confidence')}</span>
+        <span>{t('library.requestModel')} / {t('api.baseUrl')}</span>
+        <span>{t('history.time')}</span>
+      </div>
+      <ol ref={list} className="relative" style={{ height: rows.getTotalSize() }}>
         {rows.getVirtualItems().map(row => {
           const entry = records[row.index]
           return (
             <li key={row.key} ref={rows.measureElement} data-index={row.index}
               aria-posinset={row.index + 1} aria-setsize={records.length}
               style={{ transform: `translateY(${row.start - margin}px)` }}
-              className="absolute inset-x-0 top-0 flex items-center border-t border-border data-[index=0]:border-t-0 md:gap-2 md:pe-2">
+              className="absolute inset-x-0 top-0 flex items-center border-t border-border max-md:data-[index=0]:border-t-0 md:gap-2 md:pe-2">
               <button type="button" data-rybbit-event="" onClick={() => onSelect(entry.id)}
-                className="grid min-w-0 flex-1 cursor-pointer gap-3 px-4 py-3 text-left hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:grid-cols-[1.2fr_1fr] md:items-center md:gap-6">
-                <span className="flex min-w-0 items-center gap-3 max-md:pe-9">
-                  {entry.palette && <FingerprintPalette animate={false} cells={entry.palette} label={t('detect.palette')} title={t('library.paletteHint')} className="size-12 bg-card" />}
-                  <RecordSummary entry={entry} compact />
-                </span>
-                <span className="flex min-w-0 flex-col gap-1 text-body">
-                  {entry.result.results.length ? entry.result.results.slice(0, 3).map((candidate, index) => (
-                    <span key={candidate.model} className={`flex justify-between gap-2 ${index === 0 ? 'font-medium' : 'text-muted-foreground'}`}>
-                      <span className="truncate" title={candidate.display_name}>{candidate.display_name}</span>
-                      <span className="shrink-0 tabular-nums">{candidate.probability === null ? '—' : percent(candidate.probability)}</span>
-                    </span>
-                  )) : t(entry.result.decision === 'not_model' ? 'detect.notModel' : 'detect.unscorable')}
-                </span>
+                className={`grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] cursor-pointer items-center gap-x-2 gap-y-1 px-3 py-3 text-left hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:px-4 ${historyColumns}`}>
+                <RecordSummary entry={entry} compact />
               </button>
-              <Button variant="ghost" size="icon-lg" className="max-md:absolute max-md:end-1 max-md:top-1 max-md:size-11" aria-label={t('history.remove')} title={t('history.remove')} onClick={() => onDelete(entry.id)}>
+              <Button variant="ghost" size="icon-lg" className="text-muted-foreground hover:text-destructive max-md:absolute max-md:end-1 max-md:top-1 max-md:size-11" aria-label={t('history.remove')} title={t('history.remove')} onClick={() => onDelete(entry.id)}>
                 <Trash2 />
               </Button>
             </li>
@@ -155,7 +190,7 @@ export default function HistoryRoute() {
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <h1 className="text-h1">{t('history.title')} <span className="text-body text-muted-foreground">{number(records.length)}</span></h1>
           {records.length > 0 && (
-            <Button variant="destructive" className="max-md:h-11" onClick={() => setPending('all')}>
+            <Button variant="ghost" className="text-muted-foreground hover:text-destructive max-md:h-11" onClick={() => setPending('all')}>
               <Trash2 data-icon="inline-start" />{t('history.clear')}
             </Button>
           )}

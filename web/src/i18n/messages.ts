@@ -174,6 +174,8 @@ export const zh = {
   },
   history: {
     title: '检测历史',
+    candidate: '第一候选',
+    time: '检测时间',
     local: '提示词、回复和结果仅在当前浏览器保留 {n} 天。',
     prompts: '提示词与回复',
     noSamples: '这条旧记录未保存提示词和回复。',
@@ -644,6 +646,8 @@ export const en: Messages = {
   },
   history: {
     title: 'Detection history',
+    candidate: 'Top candidate',
+    time: 'Detected at',
     local: 'Prompts, replies and results stay in this browser for {n} days.',
     prompts: 'Prompts and replies',
     noSamples: 'This older record has no saved prompts or replies.',

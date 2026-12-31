@@ -147,6 +147,8 @@ export const zhHant: Messages = {
   },
   history: {
     title: '檢測歷史',
+    candidate: '第一候選',
+    time: '檢測時間',
     local: '提示詞、回覆和結果僅在目前的瀏覽器保留 {n} 天。',
     prompts: '提示詞與回覆',
     noSamples: '這筆舊記錄未儲存提示詞和回覆。',

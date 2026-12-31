@@ -147,6 +147,8 @@ export const ja: Messages = {
   },
   history: {
     title: '検出履歴',
+    candidate: '第 1 候補',
+    time: '検出日時',
     local: 'プロンプト、回答、検出結果はこのブラウザーにのみ {n} 日間保存されます。',
     prompts: 'プロンプトと回答',
     noSamples: 'この古い記録にはプロンプトと回答が保存されていません。',
