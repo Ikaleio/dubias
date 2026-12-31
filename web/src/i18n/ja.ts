@@ -148,6 +148,12 @@ export const ja: Messages = {
     dismiss: '今回はスキップ',
     decline: 'お断り（1 週間非表示）',
   },
+  monoize: {
+    label: '新しいプロジェクトもどうぞ',
+    title: 'Monoize：使いやすい LLM ゲートウェイ',
+    body: '複数の API をまとめて、Claude Code や Codex から使えます。オープンソース、セルフホスト対応。',
+    link: 'Monoize を見る',
+  },
   disclaimer: {
     title: 'ご利用にあたって',
     intro: '本サイトは作者が自分用に作った個人の研究プロジェクトで、研究と参考のためにのみ公開しています。引き続き利用すると、以下の内容に同意したものとみなします。',

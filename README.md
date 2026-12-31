@@ -37,6 +37,8 @@ An API provider may advertise one model and route your requests to another. Dubi
 > [!IMPORTANT]
 > **Dubias ranks only the models in its reference library.** If the actual model is missing, another model can still rank first. Neither the score nor the confidence proves which model answered. Run several rounds with the same request settings and compare the results with other evidence. Read the [disclaimer](https://lm.ikale.io/docs/en/disclaimer) before use.
 
+Try our new project: [Monoize](https://github.com/Ikaleio/monoize), a friendly, self-hosted LLM gateway. Use all your API providers in Claude Code and Codex.
+
 ## Quick start
 
 ### Website

@@ -63,9 +63,15 @@
 .fp-cli-command code span { color: var(--primary); font-weight: 600; }
 .fp-cli-command > svg { color: var(--muted-foreground); }
 .fp-cli-command:hover > svg { color: var(--primary); }
-.fp-cli-resources { display: flex; flex: 1 0 100%; align-items: center; min-width: 0; gap: .75rem; }
+.fp-cli-resources { display: flex; flex: 1 0 100%; align-items: center; min-width: 0; gap: 1.5rem; }
 .fp-cli-links { display: inline-flex; flex-shrink: 0; align-items: center; gap: .75rem; margin-inline-start: auto; }
-@media (min-width: 640px) { .fp-cli-resources { gap: 1.5rem; } }
+/* Phones have no terminal to paste the command into: the title and the links, then the sponsor on its own line. */
+@media (max-width: 639px) {
+  .fp-cli-intro, .fp-cli-resources { display: contents; }
+  .fp-cli-links { order: 1; }
+  .fp-cli-command { display: none; }
+  .fp-cli-resources > .fp-highlight-link { order: 2; flex: 1 0 100%; }
+}
 @media (min-width: 1280px) {
   .fp-cli-resources { flex-basis: auto; justify-content: flex-end; }
   .fp-cli-links { margin-inline-start: 0; }

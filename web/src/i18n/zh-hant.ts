@@ -148,6 +148,12 @@ export const zhHant: Messages = {
     dismiss: '略過一次',
     decline: '醜拒（一週內不再顯示）',
   },
+  monoize: {
+    label: '試試我們的新專案',
+    title: 'Monoize：好上手的 API 聚合閘道',
+    body: '把幾家 API 接到一起，給 Claude Code、Codex 用。開源，自己部署。',
+    link: '看看 Monoize',
+  },
   disclaimer: {
     title: '使用須知',
     intro: '本站是作者自用的個人研究專案，公開僅供研究和參考。繼續使用即表示你接受以下說明。',

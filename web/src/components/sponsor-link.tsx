@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react'
-import { trackEvent } from '@/lib/telemetry'
+import { useAdEvents } from '@/lib/use-ad-events'
 
 /** Sponsor copy stays as the sponsor wrote it, in every interface language. */
 const SPONSOR = {
@@ -11,30 +10,18 @@ type SponsorSlot = 'promo' | 'result'
 
 /**
  * A plain-text ad in the sponsor color, sized like the text around it, linking to the sponsor's site.
- * Each mount sends `sponsor-view` once at least half of the ad is on screen, and each click, middle clicks
- * included, sends `sponsor-click`. Both carry `slot`, so the click-through rate per slot is their ratio.
+ * Sends `sponsor-view` and `sponsor-click` with its `slot`.
  */
 export function SponsorLink({ slot }: { slot: SponsorSlot }) {
-  const link = useRef<HTMLAnchorElement>(null)
-  useEffect(() => {
-    const observer = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.intersectionRatio >= 0.5)) return
-      trackEvent('sponsor-view', { slot })
-      observer.disconnect()
-    }, { threshold: 0.5 })
-    observer.observe(link.current!)
-    return () => observer.disconnect()
-  }, [slot])
-  const trackClick = () => trackEvent('sponsor-click', { slot })
+  const { view, link } = useAdEvents<HTMLAnchorElement>('sponsor', 'slot', slot)
   return (
     <a
-      ref={link}
+      ref={view}
       href={SPONSOR.href}
       target="_blank"
       rel="sponsored noopener noreferrer"
       className="fp-highlight-link"
-      onClick={trackClick}
-      onAuxClick={event => { if (event.button === 1) trackClick() }}
+      {...link}
     >
       {SPONSOR.text}
     </a>

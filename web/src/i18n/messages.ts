@@ -175,6 +175,12 @@ export const zh = {
     dismiss: '忽略一次',
     decline: '丑拒 (忽略一周)',
   },
+  monoize: {
+    label: '试试我们的新项目',
+    title: 'Monoize：用户友好的 API 聚合网关',
+    body: '把几家 API 接到一起，给 Claude Code、Codex 用。开源，自己部署。',
+    link: '看看 Monoize',
+  },
   disclaimer: {
     title: '使用须知',
     intro: '本站是作者自用的个人研究项目，公开仅供研究和参考。继续使用即表示你接受以下说明。',
@@ -618,6 +624,12 @@ export const en: Messages = {
   star: {
     dismiss: 'Skip once',
     decline: 'Nope (hide for a week)',
+  },
+  monoize: {
+    label: 'Try our new project',
+    title: 'Monoize: a friendly LLM gateway',
+    body: 'Use all your API providers in Claude Code and Codex. Open source, self-hosted.',
+    link: 'See Monoize',
   },
   disclaimer: {
     title: 'Usage notice',

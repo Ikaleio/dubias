@@ -148,6 +148,12 @@ export const fr: Messages = {
     dismiss: 'Ignorer une fois',
     decline: 'Même pas en rêve (masquer une semaine)',
   },
+  monoize: {
+    label: 'Essayez notre nouveau projet',
+    title: 'Monoize : une passerelle LLM simple',
+    body: 'Tous vos fournisseurs d’API dans Claude Code et Codex. Open source, à héberger vous-même.',
+    link: 'Découvrir Monoize',
+  },
   disclaimer: {
     title: 'Avis d’utilisation',
     intro: 'Ce site est un projet de recherche personnel de l’auteur, rendu public à titre de recherche et d’information uniquement. En continuant, vous acceptez les conditions ci-dessous.',

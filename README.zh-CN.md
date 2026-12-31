@@ -37,6 +37,8 @@
 > [!IMPORTANT]
 > **Dubias 只在参考库内给候选模型排序。** 即使实际模型不在库里，也可能有另一个模型排在第一。排名分数和置信度都无法证明模型身份。判断渠道是否可信时，请固定请求参数、重复多轮，并结合其他证据。使用前请阅读[免责声明](https://lm.ikale.io/docs/disclaimer)。
 
+试试我们的新项目：[Monoize](https://github.com/Ikaleio/monoize/blob/master/README.zh-CN.md)，用户友好的 API 聚合网关。把几家 API 接到一起，给 Claude Code、Codex 用。
+
 ## 快速开始
 
 ### 网页
