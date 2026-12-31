@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { motion, useMotionValueEvent, useSpring } from 'framer-motion'
 import { Info, TriangleAlert } from 'lucide-react'
@@ -39,7 +39,8 @@ export function ConfidenceBar({ value }: { value: number | null }) {
   )
 }
 
-export function ResultPanel({ result, palette, warnings, mode, onReplacePrompts }: { result: Analysis; palette: string[] | null; warnings: ResultWarnings; mode: Mode; onReplacePrompts: () => void }) {
+export function ResultPanel({ result, palette, warnings, mode, onReplacePrompts }: { result: Analysis; palette: string[] | null; warnings: ResultWarnings; mode: Mode; onReplacePrompts?: () => void }) {
+  const titleId = useId()
   const { t, percent } = useI18n()
   const [all, setAll] = useState(false)
   const { reduced } = useMotionPreset()
@@ -56,13 +57,14 @@ export function ResultPanel({ result, palette, warnings, mode, onReplacePrompts 
   // The samples collapse when verification starts, so a page scrolled down to them would open below the result.
   useLayoutEffect(() => {
     const el = section.current!
+    if (el.closest('[role="dialog"]')) return
     const { top } = el.getBoundingClientRect()
     if (top < parseFloat(getComputedStyle(el).scrollMarginTop) || top > window.innerHeight / 2) el.scrollIntoView()
   }, [])
 
   return (
-    <section ref={section} className="flex scroll-mt-[calc(var(--fp-topbar-height)+1.5rem)] flex-col gap-6" aria-labelledby="result-title">
-      <h2 id="result-title" className="text-section-title">{t('detect.result')}</h2>
+    <section ref={section} className="flex scroll-mt-[calc(var(--fp-topbar-height)+1.5rem)] flex-col gap-6" aria-labelledby={titleId}>
+      <h2 id={titleId} className="text-section-title">{t('detect.result')}</h2>
       <div className="fp-card flex flex-col gap-1 overflow-hidden p-4">
         {unscorable ? (
           <>
@@ -100,10 +102,10 @@ export function ResultPanel({ result, palette, warnings, mode, onReplacePrompts 
         <Alert variant="warning" className="p-4">
           <TriangleAlert aria-hidden="true" />
           <AlertTitle>{t('detect.anomalousSamples', { samples: sampleNumbers.join(', ') })}</AlertTitle>
-          <AlertDescription>{t('detect.anomalousHelp')}</AlertDescription>
-          <div className="col-start-2 mt-3">
+          {onReplacePrompts && <AlertDescription>{t('detect.anomalousHelp')}</AlertDescription>}
+          {onReplacePrompts && <div className="col-start-2 mt-3">
             <Button variant="outline" size="sm" onClick={onReplacePrompts}>{t(mode === 'api' ? 'detect.anomalousReplace' : 'detect.anomalousReplaceManual')}</Button>
-          </div>
+          </div>}
         </Alert>
       )}
       {warnings?.low_confidence && (
@@ -122,7 +124,7 @@ export function ResultPanel({ result, palette, warnings, mode, onReplacePrompts 
       {!unscorable && (
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 text-body">
           <p className="text-muted-foreground">{result.used_outputs < 3 ? t('detect.partialNote', { n: result.used_outputs }) : t('detect.rankingNote')}</p>
-          <SponsorLink slot="result" />
+          {onReplacePrompts && <SponsorLink slot="result" />}
         </div>
       )}
       {!unscorable && (

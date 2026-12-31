@@ -1,7 +1,7 @@
 ---
 name: dubias-design
 description: 用于 Dubias 的网页工具界面（多卡片工作台、数据长列表、主从浏览）、文档站长文页、浏览器导出的结果图片和链接预览图。读者是逐条核对数字、标识符和百分比的技术用户；目标是中性灰阶表面、单一蓝色强调、像素指纹装饰和无回弹弹簧动效，中英文混排，浅色与深色主题。
-version: 2026-12-31
+version: 2026-12-31.1
 ---
 
 ## 1. 范围与优先级
@@ -65,7 +65,7 @@ version: 2026-12-31
 - [SHOULD] 候选列表放在一张 `fp-card` 里，每行用 `fp-result-row`：24px 序号列、名称列（font-medium）、120px 次要标签列（muted，单行省略）、`ConfidenceBar`、64px 右对齐百分比列，最小行高 48px，行间 1px 分隔线。默认显示前 8 行，末行用 ghost 小按钮展开全部。
 - [SHOULD] 768px 以下候选行改为序号、名称、百分比三列，置信度条移到第二行，隐藏次要标签列。
 - [MUST] 置信度不可用时显示破折号或“不可用”，不显示 0%，也不画空置信度条（该行加 `data-unscored`）。
-- [SHOULD] 结果区操作：主操作在右，次要操作在左，低频操作收进更多菜单。
+- [SHOULD] 结果区操作：主操作在右，次要操作在左，低频操作收进更多菜单。输入和结果两种状态的更多菜单放在操作栏同一侧。
 - [SHOULD] 需要警示的卡片和它的详情使用 `fp-card[data-warning]`：只换 warning 描边，不铺底色，卡片标题旁加警告图标；结果区同时用 `Alert variant="warning"` 说明原因，并排在其他警告之前。
 - [SHOULD] 可折叠配置卡片 `ApiConfigPanel`：收起时为一行 48px 等宽摘要 `fp-api-summary`，长值单行省略，完整值放在 `title`，不显示密钥；展开后为表单，桌面两列，窄屏一列。展开和收起用 220ms 高度与透明度过渡，摘要位置不动。
 - [SHOULD] 表单中的开关组之后用分隔线开始下一组。`Segmented` 下方用一行 `text-meta` muted 文字，只说明当前选中的选项。
@@ -190,6 +190,8 @@ version: 2026-12-31
 - [SHOULD] 断点只用以下四个：640px（容器内边距、顶栏双行）、768px（固定操作栏、候选行两行、列表与表格切换、触控尺寸）、1024px（三列网格、文档侧栏、主从分栏、证据两列）、1280px（文档本页目录、顶栏下载进度的方格与横线切换、检测页页头的新增模型列表位置、提示条的赞助文字位置）。文档站 Fumadocs 的 `md` 断点设为 1024px。
 
 ### 控件与状态
+
+- [SHOULD] 二次确认浮层使用 `DialogContent variant="confirmation"`，单独显示遮罩和 `--shadow-overlay` 阴影。标题使用 `text-section-title`，前置 20px 的 destructive 色 `TriangleAlert`。底部取消按钮用 `outline` 并优先获得焦点，最终确认危险操作用实底 `Button variant="destructiveSolid"`。
 
 - [SHOULD] 按钮 `Button`：每个操作区只有一个 `default`（primary）主按钮，放在最右；次要操作用 `outline`；工具栏和行内低优先级操作用 `ghost`；危险操作用 `destructive`。操作栏用默认尺寸（36px），行内用 `sm`，图标按钮用 `icon-*`。
 - [SHOULD] 状态徽标：`Badge` 高 22px、`--radius-badge`、`text-meta` font-medium，色调取 `toneClass` 的 muted、success、warning、destructive；进行中时在文字前加旋转的 lucide `Loader2`。
