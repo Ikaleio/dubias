@@ -16,7 +16,7 @@ import { isUnscorable, type ResultWarnings } from '@/lib/result-confidence'
 import type { Analysis } from '@lmfpd/shared/types'
 import { exactReplay } from '@lmfpd/shared/replay'
 
-const VISIBLE = 8
+const VISIBLE = 4
 // gpt-6.1-sol shares this fingerprint identity; the result explains why they cannot be separated.
 const ASTRA_MODEL = 'gpt-6-astra'
 
@@ -53,7 +53,17 @@ export function ResultPanel({ result, palette, warnings, mode, onReplacePrompts 
   const logo = top && brandLogos[top.family]
   const topConfidence = top?.probability ?? null
   const hasScores = result.results.some(r => r.probability !== null)
-  const rows = all ? result.results : result.results.slice(0, VISIBLE)
+  // Only collapse the trailing values that round to zero at the displayed precision.
+  // Unscored candidates still have a meaningful rank.
+  const zero = percent(0)
+  let ranked = result.results.length
+  while (ranked > 1) {
+    const value = result.results[ranked - 1].probability
+    if (value === null || percent(value) !== zero) break
+    ranked--
+  }
+  const preview = Math.min(VISIBLE, ranked)
+  const rows = all ? result.results : result.results.slice(0, preview)
   const section = useRef<HTMLElement>(null)
 
   // The samples collapse when verification starts, so a page scrolled down to them would open below the result.
@@ -148,11 +158,14 @@ export function ResultPanel({ result, palette, warnings, mode, onReplacePrompts 
                 </motion.li>
               )
             })}
-            {result.results.length > VISIBLE && (
-              <li className="flex h-12 items-center border-t border-border">
-                <Button variant="ghost" size="sm" className="h-7 px-2 text-primary hover:text-primary" onClick={() => setAll(a => !a)} aria-expanded={all}>
+            {result.results.length > preview && (
+              <li className="flex min-h-12 flex-wrap items-center gap-x-3 border-t border-border">
+                <Button variant="ghost" size="sm" className="h-11 px-2 text-primary hover:text-primary md:h-7" onClick={() => setAll(a => !a)} aria-expanded={all}>
                   {all ? t('detect.showLess') : t('detect.showAll', { n: result.results.length })}
                 </Button>
+                {!all && ranked < result.results.length && (
+                  <span className="text-meta text-muted-foreground">{t('detect.zeroTail', { n: result.results.length - ranked, value: zero })}</span>
+                )}
               </li>
             )}
           </motion.ol>

@@ -22,7 +22,7 @@ import { useI18n } from '@/i18n'
 import * as client from '@/lib/client'
 import { configComplete, useApiConfig, type WebApiConfig } from '@/lib/config'
 import { describeError, redactSecrets } from '@/lib/errors'
-import { exportResultImage } from '@/lib/export-image'
+import { downloadResultImage, renderResultImage } from '@/lib/export-image'
 import { resultWarnings } from '@/lib/result-confidence'
 import { useMotionPreset } from '@/lib/motion'
 import { useModelMatchCelebration } from '@/lib/use-model-match-celebration'
@@ -35,7 +35,6 @@ import { useConnectionRoute } from '@/lib/use-connection-route'
 import { docsHref } from '@/lib/docs'
 import { markStarVisited, REPOSITORY_URL, starPromptAllowed } from '@/lib/star'
 import { toastWithStar } from '@/components/star-prompt'
-import { cn } from '@/lib/utils'
 import type { Analysis, Challenge, CodedError, CollectionProgress } from '@lmfpd/shared/types'
 import { redactPrivateMetadata } from '@lmfpd/shared/privacy'
 import { anomalousSamples } from '@lmfpd/shared/sample-distribution'
@@ -82,6 +81,7 @@ export default function DetectRoute() {
   const warnings = result ? resultWarnings(result, anomalous) : undefined
   /** Palette of the answers behind `result`; it arrives after the result and stays null when it cannot be drawn. */
   const [palette, setPalette] = useState<string[] | null>(null)
+  const [exporting, setExporting] = useState(false)
   const [resultModel, setResultModel] = useState<string | null>(null)
   const [poll, setPoll] = useState<'open' | ManualAnswer | null>(null)
   const pollDrawn = useRef(false)
@@ -369,6 +369,7 @@ export default function DetectRoute() {
   /** After a finished detection, Start over asks for a Star once per page session. */
   function restartAfterResult() {
     restart()
+    window.scrollTo(0, 0)
     if (askedStar.current || !starPromptAllowed()) return
     askedStar.current = true
     toastWithStar(t('detect.restartReady'), t('detect.starAfterRestart'), 'message')
@@ -399,10 +400,25 @@ export default function DetectRoute() {
     setResult(null)
   }
 
-  async function saveImage() {
-    if (!result) return
-    try { await exportResultImage(result, palette, i18n, warnings); if (mounted.current) toastWithStar(t('detect.imageSaved'), t('detect.starAfterImage'), 'success') }
-    catch { if (mounted.current) toast.error(t('detect.imageFailed')) }
+  async function exportImage(action: 'copy' | 'save') {
+    if (!result || exporting) return
+    setExporting(true)
+    try {
+      if (action === 'copy') {
+        // Start the write during the click, before the canvas waits for fonts and the logo.
+        await navigator.clipboard.write([new ClipboardItem({
+          'image/png': renderResultImage(result, palette, i18n, warnings),
+        })])
+        if (mounted.current) toast.success(t('detect.imageCopied'))
+      } else {
+        downloadResultImage(await renderResultImage(result, palette, i18n, warnings))
+        if (mounted.current) toastWithStar(t('detect.imageSaved'), t('detect.starAfterImage'), 'success')
+      }
+    } catch {
+      if (mounted.current) toast.error(t(action === 'copy' ? 'detect.imageCopyFailed' : 'detect.imageFailed'))
+    } finally {
+      if (mounted.current) setExporting(false)
+    }
   }
 
   async function copyCliCommand() {
@@ -474,7 +490,7 @@ export default function DetectRoute() {
   }
 
   return (
-    <div className={cn('fp-page', 'has-actionbar')}>
+    <div className="fp-page">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <h1 className="text-h1">{t('detect.title')}</h1>
         {/* Between the title and the mode switch from 1280px; below that it takes its own line under them. */}
@@ -583,6 +599,7 @@ export default function DetectRoute() {
               <DropdownMenuTrigger render={<Button variant="ghost" size="icon-lg" aria-label={t('detect.more')} title={t('detect.more')} />}><MoreVertical /></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuGroup>
+                  {tokenizer.busy && <DropdownMenuItem className="lg:hidden" onClick={tokenizer.stop}>{t('tokenizer.stop')}</DropdownMenuItem>}
                   <DropdownMenuItem onClick={() => client.exportAnalysis(result, warnings, probeShown ? client.resultTokenizer(tokenizer.session) : undefined)}>
                     <Download />{t('detect.exportJson')}
                   </DropdownMenuItem>
@@ -592,8 +609,17 @@ export default function DetectRoute() {
           )}
           {phase === 'result' ? (
             <>
-              {stopProbe}
-              {result && result.results.length > 0 && <Button variant="outline" className="h-9" onClick={saveImage}>{t('detect.saveImage')}</Button>}
+              {stopProbe && <div className="hidden lg:block">{stopProbe}</div>}
+              {result && result.results.length > 0 && <>
+                <Button variant="outline" disabled={exporting} onClick={() => exportImage('save')} aria-label={t('detect.saveImage')} title={t('detect.saveImage')}>
+                  <Download className="sm:hidden" aria-hidden="true" />
+                  <span className="hidden sm:inline">{t('detect.saveImage')}</span>
+                </Button>
+                <Button variant="outline" disabled={exporting} onClick={() => exportImage('copy')} aria-label={t('detect.copyImage')} title={t('detect.copyImage')}>
+                  <Copy className="sm:hidden" aria-hidden="true" />
+                  <span className="hidden sm:inline">{t('detect.copyImage')}</span>
+                </Button>
+              </>}
               <Button className="h-9" onClick={restartAfterResult}>{t('detect.restart')}</Button>
             </>
           ) : phase === 'sampling' ? (
