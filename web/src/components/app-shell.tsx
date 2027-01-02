@@ -88,7 +88,7 @@ function LanguageMenu() {
 
 /**
  * Toasts line up with the right edge of the 1440px content column: `--fp-toast-gutter` is the page's side padding.
- * `--fp-toast-lift` raises them above the fixed action bar on narrow screens.
+ * `--fp-toast-lift` raises them above the fixed action bar on the detection page.
  */
 const toastOffset = {
   right: 'max(var(--fp-toast-gutter), calc((100% - 1440px) / 2 + var(--fp-toast-gutter)))',

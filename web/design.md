@@ -1,7 +1,7 @@
 ---
 name: dubias-design
 description: 用于 Dubias 的网页工具界面（多卡片工作台、数据长列表、主从浏览）、文档站长文页、浏览器导出的结果图片和链接预览图。读者是逐条核对数字、标识符和百分比的技术用户；目标是中性灰阶表面、单一蓝色强调、像素指纹装饰和无回弹弹簧动效，中英文混排，浅色与深色主题。
-version: 2026-12-31.4
+version: 2027-01-03.1
 ---
 
 ## 1. 范围与优先级
@@ -56,13 +56,13 @@ version: 2026-12-31.4
 - [SHOULD] 选择区内的长列表用 `PollModelPicker`。浮层在触发按钮上方，搜索栏固定在顶部，下面的候选列表独立滚动。过滤后保持搜索栏原位。当前项使用 `accent` 表面和 `accent-foreground` 文字。
 - [SHOULD] 输入区 `fp-reply` 固定 12rem 高，保留原始换行，内容超出时在区内滚动，不随内容增高，不可拖拽改变大小；空白等待区保持同一高度。流式追加文本时滚到底部，手动编辑时跟随光标。
 - [SHOULD] 操作行左侧是次要链接 `fp-star-link`，右侧是操作栏 `fp-actionbar`，两端与网格左右边缘对齐，同高 36px。
-- [SHOULD] 768px 以下操作栏固定在视口底部（最小高 64px，避开 safe-area-inset-bottom），页面底部留出同样的空间；次要链接留在内容流末尾。
+- [SHOULD] 操作行固定在视口底部（最小高 64px，避开 safe-area-inset-bottom），页面底部留出同样的空间。不同阶段的主按钮右缘对齐，最小宽度 96px。768px 以下只固定操作栏，次要链接留在内容流末尾。640px 以下图片操作用带可读名称的图标按钮。
 - [SHOULD] 结果状态：卡片网格收为一行摘要条 `SampleStrip`；点击一项在摘要条下方展开它的详情，一次只展开一项；再次点击该项或点详情右上角的“收起”关闭。640px 以下摘要条隐藏计数，不缩小文字。
 - [MUST] 计算要等检测器下载时明确说明：计算状态行改为两行，上行依次为 `PixelSpinner`、`text-body` muted 的“正在等待检测器下载完成”、行尾 `text-meta` 已下载量；下行是整行 `ProgressCells`。主按钮文字改为“等待检测器”，后接 `percent` 格式的进度。下载完成后恢复为普通计算状态行。（来源：2026-10-11 用户要求检测器阻塞计算时明确显示，检测按钮也要显示。）
 - [SHOULD] 结果区 `ResultPanel` 自上而下：`text-section-title` 区块标题、摘要卡片、整行警告、`text-body` muted 说明（行尾为赞助文字）、候选列表、限制说明。区块间隔 24px。
 - [SHOULD] 结果出现时，区块标题不在屏幕上半部分就直接定位到标题，标题距顶栏 24px，不做滚动动画。
 - [SHOULD] 摘要卡片分左右两栏。左栏依次为 `text-meta` 标签、`text-display` 名称（`overflow-wrap:anywhere`）、`text-body` muted 次级信息，名称旁放 `logo` 像素标识。右栏右对齐，依次为 `text-display-number` 主百分比、`text-meta` 标签和来源行，整组相对卡片垂直居中。窄屏保留两栏，名称和来源可以换行。两栏之间放 96px 的本次样本色图 `fp-result-palette`，由已采纳的回答计算，结果出来后单独加载，加载失败时不显示；640px 以下隐藏。
-- [SHOULD] 候选列表放在一张 `fp-card` 里，每行用 `fp-result-row`：24px 序号列、名称列（font-medium）、120px 次要标签列（muted，单行省略）、`ConfidenceBar`、64px 右对齐百分比列，最小行高 48px，行间 1px 分隔线。默认显示前 8 行，末行用 ghost 小按钮展开全部。
+- [SHOULD] 候选列表放在一张 `fp-card` 里，每行用 `fp-result-row`：24px 序号列、名称列（font-medium）、120px 次要标签列（muted，单行省略）、`ConfidenceBar`、64px 右对齐百分比列，最小行高 48px，行间 1px 分隔线。末行用 ghost 小按钮展开全部，折叠项说明用 `text-meta` muted 文字，空间不足时换行。
 - [SHOULD] 768px 以下候选行改为序号、名称、百分比三列，置信度条移到第二行，隐藏次要标签列。
 - [MUST] 置信度不可用时显示破折号或“不可用”，不显示 0%，也不画空置信度条（该行加 `data-unscored`）。
 - [SHOULD] 结果区操作：主操作在右，次要操作在左，低频操作收进更多菜单。
@@ -212,7 +212,7 @@ version: 2026-12-31.4
 - [SHOULD] 请求读者行动的 toast 用 `toastWithStar` 的 `fp-star-toast`：外观与 Sonner 默认 toast 相同（`popover` 表面、1px 边框、`--radius`、13px 文字，成功时标题前加 `CircleCheck`）；文字下方右对齐一行操作，依次为 muted ghost `sm` 的拒绝、ghost `sm` 的忽略，最右为 `fp-star-link[data-size="sm"]`。拒绝和忽略的文案写明各自的隐藏时长（一周、一次）。读者点过 Star 入口后，同一操作只显示普通 toast；拒绝后一周内也是如此。（来源：2026-10-06 用户要求 Star 请求带忽略和拒绝按钮，并给出两者的文案。）
 - [SHOULD] 须知弹窗用 `DisclaimerDialog`：短说明宽 `sm:max-w-md`，带确认题的长表单宽 `sm:max-w-xl`，不显示右上角关闭按钮。标题下一句 muted 说明，正文为前景色 `text-body` 要点列表。弹窗高度最多为视口动态高度减 32px，正文独立滚动，标题和底部操作区保持可见。`DialogFooter` 的次要操作用 `outline` 链接，primary 确认按钮在最右；短说明初始焦点放确认按钮，长表单放标题。（来源：2026-11-02 用户要求首次访问免责提示和简体中文加强阅读确认。）
 - [SHOULD] 确认题使用原生 `fieldset`、`legend` 和单选框，按一列排列；选项整行可点击，点击区域至少高 44px，单选框使用 primary 强调色。错误提示在对应题目下方用 destructive 正文，进度放在底部操作区上方，用 `text-meta` muted 文字和可访问的状态提示。（来源：2026-11-02 确认表单实现决策，兼顾鼠标、触屏和键盘操作。）
-- [SHOULD] toast 停在右下角：600px 以上右缘与 1440px 内容栏的右缘对齐（离视口右边至少等于页面左右内边距），离底边 32px；600px 及以下左右各 16px、离底边 16px。768px 以下的检测页再抬高 64px，停在固定操作栏上方。（来源：2026-10-06 用户要求 toast 离右下角留出更多距离。）
+- [SHOULD] toast 停在右下角：600px 以上右缘与 1440px 内容栏的右缘对齐（离视口右边至少等于页面左右内边距），离底边 32px；600px 及以下左右各 16px、离底边 16px。检测页再抬高 64px，停在固定操作栏上方。（来源：2026-10-06 用户要求 toast 离右下角留出更多距离。）
 - [MUST] 每个可聚焦元素有可见的焦点样式：控件原语用 3px `ring-ring/50` 加 `border-ring`；链接和其他元素用全局 2px `--ring` outline、偏移 2px；第三方控件去掉 outline 时补 2px ring。可滚动区域可以用键盘聚焦。
 
 ### 动效

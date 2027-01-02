@@ -13,7 +13,7 @@ const RUNNERS_UP = 3
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
 /** design.md「导出图片」：1200px 宽、2x、当前主题色；不含凭据、请求地址和用户输入的原文。 */
-export async function exportResultImage(result: Analysis, palette: string[] | null, i18n: I18n, warnings: ResultWarnings): Promise<void> {
+export async function renderResultImage(result: Analysis, palette: string[] | null, i18n: I18n, warnings: ResultWarnings): Promise<Blob> {
   const [top, ...others] = result.results
   if (!top) throw new Error('No scored candidates')
   const avatar = new Image()
@@ -116,6 +116,10 @@ export async function exportResultImage(result: Analysis, palette: string[] | nu
 
   const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
   if (!blob) throw new Error('canvas export failed')
+  return blob
+}
+
+export function downloadResultImage(blob: Blob) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
